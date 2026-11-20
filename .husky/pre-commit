@@ -1,1 +1,21 @@
+# Git hooks get a bare, non-interactive shell: nvm is not loaded and `node` is
+# whatever happens to be first on PATH. Load nvm and switch to the version in
+# .nvmrc so the checks below always run on the project's Node, regardless of the
+# committer's global default. Nothing outside this shell is changed.
+set +e
+export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
+if [ -s "$NVM_DIR/nvm.sh" ]; then
+  # --no-use: load nvm without activating the default version
+  . "$NVM_DIR/nvm.sh" --no-use
+  nvm use --silent
+  if [ $? -ne 0 ]; then
+    echo "pre-commit: cannot activate Node $(cat .nvmrc) — run \`nvm install\`" >&2
+    exit 1
+  fi
+else
+  echo "pre-commit: nvm not found at $NVM_DIR, using $(node -v) as found" >&2
+fi
+set -e
+
+echo "pre-commit: node $(node -v)"
 npm run check

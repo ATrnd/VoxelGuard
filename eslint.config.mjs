@@ -32,6 +32,27 @@ const entryPolicy = {
   allow: { to: { element: { types: ALL_LAYERS } } },
 };
 
+const THREE_MODULES = ['three', 'three/*', 'three/**'];
+
+/**
+ * External packages. `checkAllOrigins` brings non-local imports under the same
+ * rule, where `default: 'disallow'` would otherwise reject every npm package —
+ * so open externals up first, then carve `three` back out. Written as
+ * deny-then-allow rather than by listing the forbidden layers, so a layer added
+ * later is denied `three` until it is named here explicitly. Later policies win.
+ */
+const externalPolicies = [
+  { allow: { to: { module: { origin: ['external', 'core'] } } } },
+  {
+    disallow: { to: { module: { source: THREE_MODULES } } },
+    message: 'Only `scene` and `assets` may import three',
+  },
+  {
+    from: { element: { types: ['scene', 'assets'] } },
+    allow: { to: { module: { source: THREE_MODULES } } },
+  },
+];
+
 export default defineConfig([
   globalIgnores(['**/dist/**', '**/coverage/**', '**/node_modules/**']),
 
@@ -55,10 +76,10 @@ export default defineConfig([
     plugins: { boundaries },
     languageOptions: { globals: globals.browser },
     settings: {
-      // boundaries resolves import specifiers through eslint-module-utils, whose
-      // default node resolver only knows .js — teach it the TypeScript extensions
-      // so `../shared/index` resolves to a real file instead of "unknown".
-      'import/resolver': { node: { extensions: ['.ts', '.d.ts', '.js', '.json'] } },
+      // boundaries resolves import specifiers through eslint-module-utils; its
+      // default node resolver only knows .js, so every TypeScript import would
+      // come back "unknown". Resolve against web's tsconfig instead.
+      'import/resolver': { typescript: { project: 'web/tsconfig.json' } },
       'boundaries/include': ['web/src/**/*.ts'],
       'boundaries/files': [{ pattern: 'web/src/*.ts', category: 'entry' }],
       'boundaries/elements': [
@@ -74,7 +95,11 @@ export default defineConfig([
     rules: {
       'boundaries/dependencies': [
         'error',
-        { default: 'disallow', policies: [entryPolicy, ...layerPolicies] },
+        {
+          default: 'disallow',
+          checkAllOrigins: true,
+          policies: [entryPolicy, ...layerPolicies, ...externalPolicies],
+        },
       ],
       'boundaries/no-unknown-dependencies': 'error',
       'boundaries/no-unknown-files': 'error',
