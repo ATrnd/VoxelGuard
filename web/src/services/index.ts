@@ -1,0 +1,7 @@
+import { createGuardState } from '../game/index';
+import { PROJECT_NAME } from '../shared/index';
+
+export function describeNewGuard(): string {
+  const state = createGuardState(100);
+  return `${PROJECT_NAME}: guard at ${state.health} hp`;
+}
