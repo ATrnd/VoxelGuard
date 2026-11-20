@@ -3,3 +3,10 @@ dist/
 build/
 coverage/
 package-lock.json
+
+# OpenSpec-generated skills (rewritten by `openspec update`) and agent-authored
+# specs and changes, both in OpenSpec's own markdown format.
+# openspec/config.yaml is NOT ignored — it is hand-written and stays checked.
+.agents/
+openspec/changes/
+openspec/specs/

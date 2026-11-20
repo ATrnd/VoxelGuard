@@ -1,0 +1,67 @@
+schema: spec-driven
+
+# Project context, applied by the OpenSpec skills when proposing and applying
+# changes. Constraints and decisions only — things an agent cannot infer by
+# reading the code. Discoverable facts stay in the code and the README.
+# Optional `rules:` (per-artifact) and `operations:` (per-operation guidance)
+# keys are also supported; see a fresh `openspec init` template for examples.
+context: |
+  # Voxel Guard
+
+  ## What it is
+  A game that makes trusting AI agents simple for everyday users, built on
+  Concordium testnet. Long term: a gamified B2B template that turns a
+  business's core service into a guided, step-by-step journey.
+
+  ## The round
+  Six steps, each numbered and labelled on screen:
+  1 Request, 2 Choose a service, 3 Pick an agent, 4 Verify, 5 Pay, 6 Receive.
+
+  ## Roles
+  - Legit: Concordium-certified, badge valid.
+  - Villain: broken credentials.
+  - Stranger: no on-chain record.
+  - Player.
+  Agents only show their real role after Verify.
+
+  ## Core rules (must never be broken)
+  - No payment without a passed verification in the current round.
+  - The player is always in control: agents never leave on their own. Closing a
+    card or clicking away only closes it; an agent leaves only when the player
+    sends it away.
+  - The round ends with a real delivery the user can view and download.
+  - Design for features, not for the demo: no demo-only screens or code paths.
+  - Verification results come from the server, never decided in the browser.
+
+  ## MVP scope
+  In scope: one service (market data report), fine-tuned end to end; age
+  verification as a real unlock that gates other, locked features; a
+  hash-chained log of every action.
+  Out of scope for now: more services, PLT rewards, levels, mobile.
+
+  ## Architecture
+  npm workspaces `web` and `server`. The layers in `web/src` (game, services,
+  assets, shared, scene, ui, dev), their permitted import directions, and the
+  rule that only `scene` and `assets` may import `three` are all enforced by
+  lint: read `eslint.config.mjs` as the authoritative source instead of
+  restating them. The server holds the secrets (facilitator key) and talks to
+  Concordium; the browser never holds keys.
+
+  ## Concordium
+  Testnet. EUDemo (PLT, 6 decimals) paid over x402 with a sponsored fee. Agent
+  registry and badge check via the Concordium MCP. Legit merchant agent token
+  1309.
+
+  ## Working rules
+  - Small changes, about 30 minutes each. Each ends with `npm run check`,
+    commit, push, archive.
+  - Never print, log or commit secrets.
+  - UI specs (roadmap, Agent Card, delivery and so on) are not written yet.
+    Never invent UI layout or visuals; they will be specified together, one
+    change at a time.
+
+  ## Open decisions — never guessed in code or specs
+  - The agents' starting look (neutral or player theme).
+  - Whether paid agents leave by themselves after delivery.
+  - How the villain's credentials are broken.
+  - The delivered service's exact content.
