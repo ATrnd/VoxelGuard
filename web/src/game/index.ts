@@ -1,4 +1,6 @@
 export * from './agent';
+export * from './event';
+export * from './round';
 
 import { clamp } from '../shared/index';
 
