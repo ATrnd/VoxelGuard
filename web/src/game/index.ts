@@ -1,3 +1,5 @@
+export * from './agent';
+
 import { clamp } from '../shared/index';
 
 export interface GuardState {
