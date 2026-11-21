@@ -11,6 +11,16 @@ export const PROJECT_NAME = 'voxel-guard';
 export type JsonValue =
   string | number | boolean | null | readonly JsonValue[] | { readonly [key: string]: JsonValue };
 
+declare const brand: unique symbol;
+
+/**
+ * Nominal wrapper: two `Branded` types never accept each other's values, even
+ * when their underlying types are identical. The brand is phantom — it exists
+ * only at compile time, so a branded string stays a plain string at runtime
+ * and remains assignable to `string` and to {@link JsonValue}.
+ */
+export type Branded<TBase, TTag extends string> = TBase & { readonly [brand]: TTag };
+
 /** Clamp `value` into the inclusive range [`min`, `max`]. */
 export function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);

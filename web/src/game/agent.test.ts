@@ -9,6 +9,7 @@ import {
   type Agent,
   type AgentRole,
   type AgentRoleKnowledge,
+  type LegitAgent,
 } from './agent';
 
 function anAgent(overrides: Partial<Agent> = {}): Agent {
@@ -78,6 +79,23 @@ describe('isLegit', () => {
 
   it('is false for an agent established as stranger', () => {
     expect(isLegit(anAgent({ roleKnowledge: established('stranger') }))).toBe(false);
+  });
+
+  it('narrows a general agent to one usable where a legit agent is required', () => {
+    // The four cases above pin the runtime answer, unchanged by the narrowing.
+    // This case covers what the type predicate adds: after the guard, the same
+    // value satisfies `LegitAgent`, which is what gates payment.
+    const agent = anAgent({ roleKnowledge: established('legit') });
+
+    const takesLegitAgent = (legit: LegitAgent): AgentRole => legit.roleKnowledge.role;
+
+    expect(isLegit(agent) ? takesLegitAgent(agent) : 'not-narrowed').toBe('legit');
+  });
+
+  it('does not narrow an agent that is not legit', () => {
+    const villain = anAgent({ roleKnowledge: established('villain') });
+
+    expect(isLegit(villain) ? 'narrowed' : 'not-narrowed').toBe('not-narrowed');
   });
 
   it('is false — never true — for an agent nobody has verified yet', () => {

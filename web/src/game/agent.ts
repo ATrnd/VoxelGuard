@@ -8,10 +8,7 @@
  * producer. See openspec/specs/agent-identity.
  */
 
-declare const brand: unique symbol;
-
-/** Nominal wrapper: two `Branded` types never accept each other's values. */
-type Branded<TBase, TTag extends string> = TBase & { readonly [brand]: TTag };
+import type { Branded } from '../shared/index';
 
 /** An agent's identity inside the game. Never an on-chain identifier. */
 export type AgentId = Branded<string, 'AgentId'>;
@@ -54,12 +51,27 @@ export interface Agent {
   readonly roleKnowledge: AgentRoleKnowledge;
 }
 
+/**
+ * An agent already known to be legit. Narrower than {@link Agent}: its role
+ * knowledge is fixed to established legit, so a function requiring one cannot
+ * be handed an unverified agent, a villain or a stranger.
+ */
+export type LegitAgent = Agent & {
+  readonly roleKnowledge: { readonly kind: 'established'; readonly role: 'legit' };
+};
+
 /** Whether this agent's role has been established yet. */
 export function hasEstablishedRole(agent: Agent): boolean {
   return agent.roleKnowledge.kind === 'established';
 }
 
-/** Whether this agent is legit. An unverified agent is never legit. */
-export function isLegit(agent: Agent): boolean {
+/**
+ * Whether this agent is legit. An unverified agent is never legit.
+ *
+ * Narrows to {@link LegitAgent}, so the answer is usable where a legit agent is
+ * required rather than only readable as a boolean. The runtime behavior is
+ * exactly as before.
+ */
+export function isLegit(agent: Agent): agent is LegitAgent {
   return agent.roleKnowledge.kind === 'established' && agent.roleKnowledge.role === 'legit';
 }

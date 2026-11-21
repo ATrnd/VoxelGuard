@@ -1,6 +1,10 @@
 export * from './agent';
+export * from './delivery';
 export * from './event';
+export * from './ids';
+export * from './payment';
 export * from './round';
+export * from './verification';
 
 import { clamp } from '../shared/index';
 
