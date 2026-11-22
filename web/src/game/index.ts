@@ -4,6 +4,7 @@ export * from './event';
 export * from './ids';
 export * from './payment';
 export * from './round';
+export * from './round-state';
 export * from './verification';
 
 import { clamp } from '../shared/index';

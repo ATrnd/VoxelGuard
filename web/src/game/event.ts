@@ -62,6 +62,20 @@ export type VerificationFinished = {
   readonly outcome: 'passed' | 'failed';
 };
 
+/**
+ * A verification that could not be run at all — the network or the server was
+ * down. Its own kind rather than an outcome of verification-finished: a finish
+ * means a verdict was reached, and an outage is not a finish. Carries no role
+ * and no pass-or-fail, because no check completed.
+ */
+export type VerificationUnavailable = {
+  readonly type: 'verification-unavailable';
+  readonly round: number;
+  readonly agentId: AgentId;
+  /** Why the check could not run, in plain words. */
+  readonly reason: string;
+};
+
 export type PaymentMade = {
   readonly type: 'payment-made';
   readonly round: number;
@@ -110,6 +124,7 @@ export type GameEvent =
   | AgentPicked
   | VerificationStarted
   | VerificationFinished
+  | VerificationUnavailable
   | PaymentMade
   | DeliveryReceived
   | DeliveryCollected
@@ -127,6 +142,7 @@ export const GAME_EVENT_TYPES = [
   'agent-picked',
   'verification-started',
   'verification-finished',
+  'verification-unavailable',
   'payment-made',
   'delivery-received',
   'delivery-collected',

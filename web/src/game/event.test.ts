@@ -17,6 +17,12 @@ const SAMPLES: { readonly [K in GameEventType]: Extract<GameEvent, { type: K }> 
   'agent-picked': { type: 'agent-picked', round, agentId },
   'verification-started': { type: 'verification-started', round, agentId },
   'verification-finished': { type: 'verification-finished', round, agentId, outcome: 'passed' },
+  'verification-unavailable': {
+    type: 'verification-unavailable',
+    round,
+    agentId,
+    reason: 'server down',
+  },
   'payment-made': { type: 'payment-made', round, agentId, orderId: 'order-7', amount: '12.500000' },
   'delivery-received': { type: 'delivery-received', round, agentId, deliveryRef: 'delivery-7' },
   'delivery-collected': { type: 'delivery-collected', round, agentId, deliveryRef: 'delivery-7' },
@@ -33,8 +39,8 @@ const ROUND_ONLY_KINDS: readonly GameEventType[] = [
 ];
 
 describe('the known event kinds', () => {
-  it('are exactly the eleven listed', () => {
-    expect([...GAME_EVENT_TYPES]).toHaveLength(11);
+  it('are exactly the twelve listed', () => {
+    expect([...GAME_EVENT_TYPES]).toHaveLength(12);
     expect(Object.keys(SAMPLES).sort()).toEqual([...GAME_EVENT_TYPES].sort());
   });
 
@@ -87,7 +93,7 @@ describe('events about a particular agent name that agent', () => {
   it('names the agent on agent-related events', () => {
     const agentKinds = GAME_EVENT_TYPES.filter((kind) => !ROUND_ONLY_KINDS.includes(kind));
 
-    expect(agentKinds).toHaveLength(8);
+    expect(agentKinds).toHaveLength(9);
     agentKinds.forEach((kind) => {
       expect(SAMPLES[kind]).toHaveProperty('agentId', agentId);
     });
@@ -114,6 +120,32 @@ describe('verification finished', () => {
     expect(Object.keys(event).sort()).toEqual(['agentId', 'outcome', 'round', 'type']);
     expect(event).not.toHaveProperty('role');
     expect(JSON.stringify(event)).not.toMatch(/legit|villain|stranger/);
+  });
+});
+
+describe('verification unavailable', () => {
+  it('names the agent and says why the check could not run', () => {
+    const event = SAMPLES['verification-unavailable'];
+
+    expect(event.agentId).toBe(agentId);
+    expect(event.reason).toBe('server down');
+  });
+
+  it('states no role and no pass-or-fail outcome', () => {
+    const event: Record<string, unknown> = { ...SAMPLES['verification-unavailable'] };
+
+    expect(Object.keys(event).sort()).toEqual(['agentId', 'reason', 'round', 'type']);
+    expect(event).not.toHaveProperty('role');
+    expect(event).not.toHaveProperty('outcome');
+    expect(JSON.stringify(event)).not.toMatch(/legit|villain|stranger|passed|failed/);
+  });
+
+  it('is a different kind of event from a verification finishing', () => {
+    expect(SAMPLES['verification-unavailable'].type).not.toBe(
+      SAMPLES['verification-finished'].type,
+    );
+    expect(GAME_EVENT_TYPES).toContain('verification-unavailable');
+    expect(GAME_EVENT_TYPES).toContain('verification-finished');
   });
 });
 
