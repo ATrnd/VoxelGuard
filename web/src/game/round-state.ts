@@ -23,7 +23,9 @@ export type AgentStatus =
   | 'check-unavailable'
   | 'paid'
   | 'delivered'
-  | 'collected';
+  | 'collected'
+  /** Dismissed by the player. The only way an agent leaves a round. */
+  | 'sent-away';
 
 export type AgentInRound = {
   readonly agentId: AgentId;
@@ -34,16 +36,30 @@ export type AgentInRound = {
  * A round so far. Read-only and plain, because it is logged alongside the
  * events that produced it.
  *
- * Progress is recorded only in each agent's status — there is deliberately no
- * separate "paid" or "delivered" flag that could disagree with it.
+ * Each agent's progress is recorded only in its status, with no parallel flag
+ * that could disagree. The one exception is `deliveryCollected`, and only
+ * because dismissal overwrites the status it would otherwise be read from — see
+ * the field below.
  */
 export type RoundState = {
   readonly round: number;
   readonly phase: RoundPhase;
   /** `null` until a service is chosen. */
   readonly chosenService: string | null;
-  /** The agents present, in arrival order. No number of agents is assumed. */
+  /**
+   * Everyone who has been in the round, in arrival order, including those sent
+   * away. No number of agents is assumed.
+   */
   readonly agents: readonly AgentInRound[];
+  /**
+   * Whether a delivery was collected in this round.
+   *
+   * Recorded separately because sending an agent away overwrites its status,
+   * destroying the fact that it had collected — so the agents are no longer a
+   * source of truth for this. Set on collection and never unset. See
+   * design.md: this is the only record of it, not a second one.
+   */
+  readonly deliveryCollected: boolean;
 };
 
 /** Why an event was refused. A fixed set, so tests, the log and the UI agree. */
@@ -58,7 +74,10 @@ export type RejectionReason =
   | 'already-paid'
   | 'not-paid'
   | 'not-delivered'
-  | 'rule-not-defined';
+  | 'round-already-finished'
+  | 'agent-sent-away'
+  | 'agents-still-present'
+  | 'not-reached-picking';
 
 export type ApplyEventResult =
   | { readonly outcome: 'accepted'; readonly state: RoundState }
@@ -75,22 +94,28 @@ export type ApplyEventResultIsRecordable = AssertRecordable<ApplyEventResult>;
 
 /** The starting state for a round, so every round begins identically. */
 export function createRoundState(round: number): RoundState {
-  return { round, phase: 'request', chosenService: null, agents: [] };
+  return { round, phase: 'request', chosenService: null, agents: [], deliveryCollected: false };
 }
 
-/** Event kinds whose rules this capability does not define yet. */
-const RULES_NOT_DEFINED_FOR = ['agent-sent-away', 'round-finished'] as const;
-
-type UnruledEventType = (typeof RULES_NOT_DEFINED_FOR)[number];
-
-/** Every other event kind; `GameEvent` narrowed to those this function judges. */
-type JudgedEvent = Exclude<GameEvent, { type: UnruledEventType }>;
+/**
+ * An event not tied to any step of the round, governed by its own preconditions
+ * instead of by position.
+ */
+const NOT_STEP_BOUND = 'not-step-bound';
 
 /**
- * Which step of the round an event belongs to. The mapped type means a new
- * event kind cannot be added without deciding its step here.
+ * Which step of the round an event belongs to. The mapped type covers every
+ * event kind, so a new one cannot be added without deciding its step or
+ * explicitly exempting it.
+ *
+ * Sending away is exempt because it is allowed at any step by rule. Finishing
+ * is exempt because it is governed by its own preconditions — tying it to the
+ * last step would refuse a finish at the picking step as out of order, which
+ * contradicts the rule that a round may finish once everyone has gone.
  */
-const EVENT_STEP: { readonly [K in JudgedEvent['type']]: RoundStep } = {
+const EVENT_STEP: {
+  readonly [K in GameEvent['type']]: RoundStep | typeof NOT_STEP_BOUND;
+} = {
   'round-requested': 'request',
   'service-chosen': 'choose-service',
   'agent-arrived': 'pick-agent',
@@ -101,6 +126,8 @@ const EVENT_STEP: { readonly [K in JudgedEvent['type']]: RoundStep } = {
   'payment-made': 'pay',
   'delivery-received': 'receive',
   'delivery-collected': 'receive',
+  'agent-sent-away': NOT_STEP_BOUND,
+  'round-finished': NOT_STEP_BOUND,
 };
 
 /** The statuses at or past a payment. */
@@ -120,12 +147,74 @@ function rejected(reason: RejectionReason): ApplyEventResult {
   return { outcome: 'rejected', reason };
 }
 
-function isUnruled(event: GameEvent): event is Extract<GameEvent, { type: UnruledEventType }> {
-  return (RULES_NOT_DEFINED_FOR as readonly string[]).includes(event.type);
-}
-
 function find(state: RoundState, agentId: AgentId): AgentInRound | undefined {
   return state.agents.find((agent) => agent.agentId === agentId);
+}
+
+/** Whether this agent is still in the round. A dismissed agent is not. */
+function isPresent(agent: AgentInRound): boolean {
+  return agent.status !== 'sent-away';
+}
+
+/** Whether the round has got as far as picking an agent. */
+function hasReachedPicking(phase: RoundPhase): boolean {
+  if (phase === 'round-finished') {
+    return true;
+  }
+  return roundStepPosition(phase) >= roundStepPosition('pick-agent');
+}
+
+/** The agents still in the round, in arrival order. */
+function presentAgents(state: RoundState): readonly AgentInRound[] {
+  return state.agents.filter(isPresent);
+}
+
+/**
+ * Which agents the player can send away right now.
+ *
+ * Nothing blocks a dismissal, so this is exactly the agents still present
+ * whatever their status. Exposed so no UI re-derives the rule.
+ */
+export function agentsThatCanBeSentAway(state: RoundState): readonly AgentId[] {
+  if (state.phase === 'round-finished') {
+    return [];
+  }
+  return presentAgents(state).map((agent) => agent.agentId);
+}
+
+/**
+ * Whether the round can finish right now: everyone has been sent away, the
+ * picking step has been reached, and it has not finished already. Reads the
+ * same predicates as the rule itself.
+ */
+export function canRoundFinishNow(state: RoundState): boolean {
+  return (
+    state.phase !== 'round-finished' &&
+    hasReachedPicking(state.phase) &&
+    presentAgents(state).length === 0
+  );
+}
+
+/**
+ * Look up an agent that an event names, applying the two preconditions every
+ * agent-bearing event shares, in the same order: an agent the round never met
+ * is not present, and a dismissed one was sent away. Written once so no branch
+ * can report them the other way round.
+ */
+function requirePresent(
+  state: RoundState,
+  agentId: AgentId,
+):
+  | { readonly found: true; readonly agent: AgentInRound }
+  | { readonly found: false; readonly reason: RejectionReason } {
+  const agent = find(state, agentId);
+  if (agent === undefined) {
+    return { found: false, reason: 'agent-not-present' };
+  }
+  if (!isPresent(agent)) {
+    return { found: false, reason: 'agent-sent-away' };
+  }
+  return { found: true, agent };
 }
 
 /** A new agent list with one agent's status replaced. Never mutates. */
@@ -144,9 +233,11 @@ function withStatus(
  * agents keep arriving after the round has moved on, and a verification is
  * retried after an outage.
  */
-function isLaterStep(phase: RoundPhase, step: RoundStep): boolean {
-  if (phase === 'round-finished') {
-    return true;
+function isLaterStep(phase: RoundPhase, step: RoundStep | typeof NOT_STEP_BOUND): boolean {
+  // A finished round needs no branch here: it is refused earlier, before the
+  // step check runs at all.
+  if (step === NOT_STEP_BOUND || phase === 'round-finished') {
+    return false;
   }
   return roundStepPosition(step) > roundStepPosition(phase);
 }
@@ -156,33 +247,32 @@ function isLaterStep(phase: RoundPhase, step: RoundStep): boolean {
  * the current step keeps an accepted earlier-step event from dragging the round
  * backwards.
  */
-function advancedFrom(phase: RoundPhase, step: RoundStep): RoundPhase {
-  if (phase !== step) {
+function advancedFrom(phase: RoundPhase, step: RoundStep | typeof NOT_STEP_BOUND): RoundPhase {
+  if (step === NOT_STEP_BOUND || phase !== step) {
     return phase;
   }
   // `roundStepPosition` is 1-based, so it already indexes the *next* step.
-  // There is nothing after the last step: moving past it is the round-end
-  // question, which this capability does not answer yet.
+  // There is nothing after the last step: the round ends by the player sending
+  // everyone away and finishing, not by advancing past receive.
   return ROUND_STEPS.at(roundStepPosition(step)) ?? phase;
 }
 
 /**
  * Decide whether `event` is allowed in `state`.
  *
- * Checks run in a fixed order — round number, then step order, then the
- * event's own preconditions — so an event breaking two rules at once always
- * names the same reason.
+ * Checks run in a fixed order — round number, then whether the round has
+ * finished, then step order, then the event's own preconditions — so an event
+ * breaking two rules at once always names the same reason.
  */
 export function applyEvent(state: RoundState, event: GameEvent): ApplyEventResult {
   if (event.round !== state.round) {
     return rejected('wrong-round');
   }
 
-  // Refused rather than accepted-unchanged: silently allowing these would let a
-  // round be recorded as finished with no payment. The follow-up change that
-  // adds sending away and round end replaces this.
-  if (isUnruled(event)) {
-    return rejected('rule-not-defined');
+  // Second, before everything else: a finished round accepts nothing at all, so
+  // this reason wins even over an event that would have been refused anyway.
+  if (state.phase === 'round-finished') {
+    return rejected('round-already-finished');
   }
 
   const step = EVENT_STEP[event.type];
@@ -202,8 +292,10 @@ export function applyEvent(state: RoundState, event: GameEvent): ApplyEventResul
       });
 
     case 'agent-arrived': {
-      if (find(state, event.agentId) !== undefined) {
-        return rejected('agent-already-present');
+      const existing = find(state, event.agentId);
+      if (existing !== undefined) {
+        // A dismissed agent does not get to arrive again, and says so.
+        return rejected(isPresent(existing) ? 'agent-already-present' : 'agent-sent-away');
       }
       return accepted({
         ...state,
@@ -212,10 +304,11 @@ export function applyEvent(state: RoundState, event: GameEvent): ApplyEventResul
     }
 
     case 'agent-picked': {
-      const agent = find(state, event.agentId);
-      if (agent === undefined) {
-        return rejected('agent-not-present');
+      const lookup = requirePresent(state, event.agentId);
+      if (!lookup.found) {
+        return rejected(lookup.reason);
       }
+      const agent = lookup.agent;
       if (agent.status !== 'arrived') {
         return rejected('agent-not-arrived');
       }
@@ -227,10 +320,11 @@ export function applyEvent(state: RoundState, event: GameEvent): ApplyEventResul
     }
 
     case 'verification-started': {
-      const agent = find(state, event.agentId);
-      if (agent === undefined) {
-        return rejected('agent-not-present');
+      const lookup = requirePresent(state, event.agentId);
+      if (!lookup.found) {
+        return rejected(lookup.reason);
       }
+      const agent = lookup.agent;
       if (!VERIFIABLE_FROM.includes(agent.status)) {
         return rejected('agent-not-arrived');
       }
@@ -238,10 +332,11 @@ export function applyEvent(state: RoundState, event: GameEvent): ApplyEventResul
     }
 
     case 'verification-finished': {
-      const agent = find(state, event.agentId);
-      if (agent === undefined) {
-        return rejected('agent-not-present');
+      const lookup = requirePresent(state, event.agentId);
+      if (!lookup.found) {
+        return rejected(lookup.reason);
       }
+      const agent = lookup.agent;
       if (agent.status !== 'verifying') {
         return rejected('verification-not-started');
       }
@@ -262,10 +357,11 @@ export function applyEvent(state: RoundState, event: GameEvent): ApplyEventResul
     }
 
     case 'verification-unavailable': {
-      const agent = find(state, event.agentId);
-      if (agent === undefined) {
-        return rejected('agent-not-present');
+      const lookup = requirePresent(state, event.agentId);
+      if (!lookup.found) {
+        return rejected(lookup.reason);
       }
+      const agent = lookup.agent;
       if (agent.status !== 'verifying') {
         return rejected('verification-not-started');
       }
@@ -281,10 +377,11 @@ export function applyEvent(state: RoundState, event: GameEvent): ApplyEventResul
       if (state.agents.some((agent) => PAID_OR_BEYOND.includes(agent.status))) {
         return rejected('already-paid');
       }
-      const agent = find(state, event.agentId);
-      if (agent === undefined) {
-        return rejected('agent-not-present');
+      const lookup = requirePresent(state, event.agentId);
+      if (!lookup.found) {
+        return rejected(lookup.reason);
       }
+      const agent = lookup.agent;
       if (agent.status !== 'verified-passed') {
         return rejected('not-verified');
       }
@@ -296,10 +393,11 @@ export function applyEvent(state: RoundState, event: GameEvent): ApplyEventResul
     }
 
     case 'delivery-received': {
-      const agent = find(state, event.agentId);
-      if (agent === undefined) {
-        return rejected('agent-not-present');
+      const lookup = requirePresent(state, event.agentId);
+      if (!lookup.found) {
+        return rejected(lookup.reason);
       }
+      const agent = lookup.agent;
       if (agent.status !== 'paid') {
         return rejected('not-paid');
       }
@@ -307,14 +405,48 @@ export function applyEvent(state: RoundState, event: GameEvent): ApplyEventResul
     }
 
     case 'delivery-collected': {
-      const agent = find(state, event.agentId);
-      if (agent === undefined) {
-        return rejected('agent-not-present');
+      const lookup = requirePresent(state, event.agentId);
+      if (!lookup.found) {
+        return rejected(lookup.reason);
       }
+      const agent = lookup.agent;
       if (!DELIVERED_OR_BEYOND.includes(agent.status)) {
         return rejected('not-delivered');
       }
-      return accepted({ ...state, agents: withStatus(state, event.agentId, 'collected') });
+      return accepted({
+        ...state,
+        agents: withStatus(state, event.agentId, 'collected'),
+        // Recorded here because dismissing this agent later overwrites the
+        // status this would otherwise be read from.
+        deliveryCollected: true,
+      });
+    }
+
+    case 'agent-sent-away': {
+      const lookup = requirePresent(state, event.agentId);
+      if (!lookup.found) {
+        return rejected(lookup.reason);
+      }
+      const wasInPlay = lookup.agent.status === 'picked' || lookup.agent.status === 'verifying';
+      const agents = withStatus(state, event.agentId, 'sent-away');
+      const othersRemain = agents.some(isPresent);
+      return accepted({
+        ...state,
+        agents,
+        // Returning to picking only helps if there is somebody to pick. With
+        // nobody left the round stays put and becomes finishable instead.
+        phase: wasInPlay && othersRemain ? 'pick-agent' : state.phase,
+      });
+    }
+
+    case 'round-finished': {
+      if (!hasReachedPicking(state.phase)) {
+        return rejected('not-reached-picking');
+      }
+      if (presentAgents(state).length > 0) {
+        return rejected('agents-still-present');
+      }
+      return accepted({ ...state, phase: 'round-finished' });
     }
 
     default: {

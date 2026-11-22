@@ -4,7 +4,9 @@ import { toAgentId } from './agent';
 import type { GameEvent } from './event';
 import { ROUND_STEPS } from './round';
 import {
+  agentsThatCanBeSentAway,
   applyEvent,
+  canRoundFinishNow,
   createRoundState,
   type ApplyEventResult,
   type RejectionReason,
@@ -86,6 +88,9 @@ const collectedA: GameEvent = {
   agentId: A,
   deliveryRef: 'delivery-7',
 };
+const sentAwayA: GameEvent = { type: 'agent-sent-away', round: ROUND, agentId: A };
+const sentAwayB: GameEvent = { type: 'agent-sent-away', round: ROUND, agentId: B };
+const roundFinished: GameEvent = { type: 'round-finished', round: ROUND };
 
 /** A round at the pay step: A passed verification, B has merely arrived. */
 function atPayStep(): RoundState {
@@ -109,11 +114,20 @@ describe('createRoundState', () => {
     expect(state.phase).toBe(ROUND_STEPS[0]);
     expect(state.chosenService).toBeNull();
     expect(state.agents).toEqual([]);
+    expect(state.deliveryCollected).toBe(false);
   });
 
   it('round-trips through JSON unchanged', () => {
     const state = atPayStep();
 
+    expect(JSON.parse(JSON.stringify(state))).toEqual(state);
+  });
+
+  it('round-trips a dismissed agent and a collected delivery unchanged', () => {
+    const state = applyAll(atPayStep(), [paymentA, deliveredA, collectedA, sentAwayB]);
+
+    expect(state.deliveryCollected).toBe(true);
+    expect(statusOf(state, B)).toBe('sent-away');
     expect(JSON.parse(JSON.stringify(state))).toEqual(state);
   });
 });
@@ -382,20 +396,349 @@ describe('delivery follows payment, and collecting follows delivery', () => {
   });
 });
 
-describe('events whose rules are not defined yet', () => {
-  it('refuses sending an agent away rather than quietly doing nothing', () => {
-    const state = atPayStep();
+// The two tests that stood here asserted the placeholder `rule-not-defined`
+// refusal for these same two events. They are replaced, not deleted, by the
+// real rules below.
 
-    expectRefused(
-      applyEvent(state, { type: 'agent-sent-away', round: ROUND, agentId: A }),
-      'rule-not-defined',
-    );
+describe('sending an agent away', () => {
+  it('accepts dismissing an agent that has just arrived', () => {
+    const picking = applyAll(createRoundState(ROUND), [requested, serviceChosen, arrivedA]);
+
+    const after = applyAll(picking, [sentAwayA]);
+
+    expect(statusOf(after, A)).toBe('sent-away');
   });
 
-  it('refuses finishing a round, so none can be recorded as finished without a rule', () => {
-    const state = atPayStep();
+  it('accepts dismissing an agent mid-verification', () => {
+    const verifying = applyAll(createRoundState(ROUND), [
+      requested,
+      serviceChosen,
+      arrivedA,
+      pickedA,
+      startedA,
+    ]);
 
-    expectRefused(applyEvent(state, { type: 'round-finished', round: ROUND }), 'rule-not-defined');
+    expect(applyEvent(verifying, sentAwayA).outcome).toBe('accepted');
+  });
+
+  it('accepts dismissing a paid agent whose delivery was not collected', () => {
+    const paid = applyAll(atPayStep(), [paymentA]);
+
+    const after = applyAll(paid, [sentAwayA]);
+
+    expect(statusOf(after, A)).toBe('sent-away');
+    expect(after.deliveryCollected).toBe(false);
+  });
+
+  it('refuses dismissing an agent the round has never seen', () => {
+    const picking = applyAll(createRoundState(ROUND), [requested, serviceChosen]);
+
+    expectRefused(applyEvent(picking, sentAwayA), 'agent-not-present');
+  });
+
+  it('leaves an agent that collected a delivery present until the player dismisses it', () => {
+    const collected = applyAll(atPayStep(), [paymentA, deliveredA, collectedA]);
+
+    expect(statusOf(collected, A)).toBe('collected');
+    expect(agentsThatCanBeSentAway(collected)).toContain(A);
+  });
+});
+
+describe('a sent-away agent is gone for the rest of the round', () => {
+  it('refuses a verification result arriving after the dismissal', () => {
+    // Nobody else is present, so the phase stays at verify and the agent check
+    // is the operative one.
+    const dismissedMidCheck = applyAll(createRoundState(ROUND), [
+      requested,
+      serviceChosen,
+      arrivedA,
+      pickedA,
+      startedA,
+      sentAwayA,
+    ]);
+    expect(dismissedMidCheck.phase).toBe('verify');
+
+    // Not `verification-not-started`: the refusal says the agent was dismissed.
+    expectRefused(applyEvent(dismissedMidCheck, passedA), 'agent-sent-away');
+  });
+
+  it('refuses a late result as out of order once the round has returned to picking', () => {
+    // With another agent waiting, dismissing the one in play sends the round
+    // back to picking — and the fixed check order puts step order first, so
+    // that is what the late result reports.
+    const returnedToPicking = applyAll(createRoundState(ROUND), [
+      requested,
+      serviceChosen,
+      arrivedA,
+      arrivedB,
+      pickedA,
+      startedA,
+      sentAwayA,
+    ]);
+    expect(returnedToPicking.phase).toBe('pick-agent');
+
+    expectRefused(applyEvent(returnedToPicking, passedA), 'out-of-order');
+  });
+
+  it('refuses dismissing the same agent twice', () => {
+    const dismissed = applyAll(createRoundState(ROUND), [
+      requested,
+      serviceChosen,
+      arrivedA,
+      sentAwayA,
+    ]);
+
+    expectRefused(applyEvent(dismissed, sentAwayA), 'agent-sent-away');
+  });
+
+  it('tells a dismissal apart from an agent the round never met', () => {
+    const dismissed = applyAll(createRoundState(ROUND), [
+      requested,
+      serviceChosen,
+      arrivedA,
+      sentAwayA,
+    ]);
+
+    const forDismissed = applyEvent(dismissed, pickedA);
+    const forStranger = applyEvent(dismissed, pickedB);
+
+    expectRefused(forDismissed, 'agent-sent-away');
+    expectRefused(forStranger, 'agent-not-present');
+  });
+
+  it('refuses a dismissed agent arriving again', () => {
+    const dismissed = applyAll(createRoundState(ROUND), [
+      requested,
+      serviceChosen,
+      arrivedA,
+      sentAwayA,
+    ]);
+
+    expectRefused(applyEvent(dismissed, arrivedA), 'agent-sent-away');
+  });
+});
+
+describe('dismissing the agent in play', () => {
+  it('returns the round to picking when others are still present', () => {
+    const verifying = applyAll(createRoundState(ROUND), [
+      requested,
+      serviceChosen,
+      arrivedA,
+      arrivedB,
+      pickedA,
+      startedA,
+    ]);
+    expect(verifying.phase).toBe('verify');
+
+    const after = applyAll(verifying, [sentAwayA]);
+
+    expect(after.phase).toBe('pick-agent');
+  });
+
+  it('lets the player pick someone else afterwards', () => {
+    const after = applyAll(createRoundState(ROUND), [
+      requested,
+      serviceChosen,
+      arrivedA,
+      arrivedB,
+      pickedA,
+      startedA,
+      sentAwayA,
+      pickedB,
+    ]);
+
+    expect(after.phase).toBe('verify');
+    expect(statusOf(after, B)).toBe('picked');
+  });
+
+  it('leaves the phase where it is when the last agent goes', () => {
+    const verifying = applyAll(createRoundState(ROUND), [
+      requested,
+      serviceChosen,
+      arrivedA,
+      pickedA,
+      startedA,
+    ]);
+
+    const after = applyAll(verifying, [sentAwayA]);
+
+    expect(after.phase).toBe('verify');
+    expect(canRoundFinishNow(after)).toBe(true);
+  });
+});
+
+describe('finishing the round', () => {
+  it('refuses while any agent is still present', () => {
+    const picking = applyAll(createRoundState(ROUND), [requested, serviceChosen, arrivedA]);
+
+    expectRefused(applyEvent(picking, roundFinished), 'agents-still-present');
+  });
+
+  it('accepts once everyone has been sent away past the picking step', () => {
+    const emptied = applyAll(createRoundState(ROUND), [
+      requested,
+      serviceChosen,
+      arrivedA,
+      sentAwayA,
+    ]);
+
+    const finished = applyAll(emptied, [roundFinished]);
+
+    expect(finished.phase).toBe('round-finished');
+  });
+
+  it('refuses before the picking step has been reached', () => {
+    const justRequested = createRoundState(ROUND);
+    expectRefused(applyEvent(justRequested, roundFinished), 'not-reached-picking');
+
+    const choosing = applyAll(justRequested, [requested]);
+    expect(choosing.phase).toBe('choose-service');
+    // Nobody is present here either, so this proves the reason is the step and
+    // not merely the absence of agents.
+    expectRefused(applyEvent(choosing, roundFinished), 'not-reached-picking');
+  });
+
+  it('records no delivery when every agent was caught or dismissed', () => {
+    const caughtAndCleared = applyAll(createRoundState(ROUND), [
+      requested,
+      serviceChosen,
+      arrivedA,
+      pickedA,
+      startedA,
+      failedA,
+      sentAwayA,
+      roundFinished,
+    ]);
+
+    expect(caughtAndCleared.phase).toBe('round-finished');
+    expect(caughtAndCleared.deliveryCollected).toBe(false);
+  });
+
+  it('still records a collected delivery after that agent was sent away', () => {
+    const finished = applyAll(atPayStep(), [
+      paymentA,
+      deliveredA,
+      collectedA,
+      sentAwayA,
+      sentAwayB,
+      roundFinished,
+    ]);
+
+    expect(finished.phase).toBe('round-finished');
+    expect(finished.deliveryCollected).toBe(true);
+    expect(statusOf(finished, A)).toBe('sent-away');
+  });
+});
+
+describe('a finished round accepts nothing further', () => {
+  function finishedRound(): RoundState {
+    return applyAll(createRoundState(ROUND), [
+      requested,
+      serviceChosen,
+      arrivedA,
+      sentAwayA,
+      roundFinished,
+    ]);
+  }
+
+  it('refuses any event after the end, including another finish', () => {
+    const finished = finishedRound();
+
+    expectRefused(applyEvent(finished, roundFinished), 'round-already-finished');
+    expectRefused(applyEvent(finished, arrivedB), 'round-already-finished');
+    expectRefused(applyEvent(finished, paymentA), 'round-already-finished');
+  });
+
+  it('reports the round, not the event, for something that would have failed anyway', () => {
+    const finished = finishedRound();
+
+    // Dismissing an already-dismissed agent would be `agent-sent-away`, and
+    // picking an unknown agent `agent-not-present` — but the round wins.
+    expectRefused(applyEvent(finished, sentAwayA), 'round-already-finished');
+    expectRefused(applyEvent(finished, pickedB), 'round-already-finished');
+  });
+
+  it('still refuses an event for a different round as the wrong round', () => {
+    // The round-number check stays first.
+    expectRefused(applyEvent(finishedRound(), { ...arrivedB, round: 99 }), 'wrong-round');
+  });
+});
+
+describe('the helpers the UI will ask', () => {
+  it('names exactly the agents still present, whatever their status', () => {
+    const mixed = applyAll(atPayStep(), [paymentA, sentAwayB]);
+
+    expect(agentsThatCanBeSentAway(mixed)).toEqual([A]);
+    expect(statusOf(mixed, A)).toBe('paid');
+    expect(statusOf(mixed, B)).toBe('sent-away');
+  });
+
+  it('says the round cannot finish while an agent remains', () => {
+    expect(canRoundFinishNow(atPayStep())).toBe(false);
+  });
+
+  it('says the round can finish once everyone has gone past picking', () => {
+    const emptied = applyAll(createRoundState(ROUND), [
+      requested,
+      serviceChosen,
+      arrivedA,
+      sentAwayA,
+    ]);
+
+    expect(canRoundFinishNow(emptied)).toBe(true);
+  });
+
+  it('says the round cannot finish before picking has been reached', () => {
+    expect(canRoundFinishNow(createRoundState(ROUND))).toBe(false);
+    expect(canRoundFinishNow(applyAll(createRoundState(ROUND), [requested]))).toBe(false);
+  });
+
+  it('offers nobody and no finish once the round is over', () => {
+    const finished = applyAll(createRoundState(ROUND), [
+      requested,
+      serviceChosen,
+      arrivedA,
+      sentAwayA,
+      roundFinished,
+    ]);
+
+    expect(agentsThatCanBeSentAway(finished)).toEqual([]);
+    expect(canRoundFinishNow(finished)).toBe(false);
+  });
+
+  it('agrees with what applying the matching event actually does', () => {
+    const rounds: readonly RoundState[] = [
+      createRoundState(ROUND),
+      applyAll(createRoundState(ROUND), [requested]),
+      applyAll(createRoundState(ROUND), [requested, serviceChosen]),
+      applyAll(createRoundState(ROUND), [requested, serviceChosen, arrivedA]),
+      applyAll(createRoundState(ROUND), [requested, serviceChosen, arrivedA, sentAwayA]),
+      atPayStep(),
+      applyAll(atPayStep(), [paymentA, deliveredA, collectedA]),
+      applyAll(createRoundState(ROUND), [
+        requested,
+        serviceChosen,
+        arrivedA,
+        sentAwayA,
+        roundFinished,
+      ]),
+    ];
+
+    rounds.forEach((state) => {
+      // Can the round finish? Compare the helper with the real decision.
+      expect(canRoundFinishNow(state)).toBe(
+        applyEvent(state, roundFinished).outcome === 'accepted',
+      );
+
+      // Can each agent be sent away? Compare the helper with the real decision.
+      const sayable = agentsThatCanBeSentAway(state);
+      state.agents.forEach((agent) => {
+        const accepted =
+          applyEvent(state, { type: 'agent-sent-away', round: ROUND, agentId: agent.agentId })
+            .outcome === 'accepted';
+        expect(sayable.includes(agent.agentId)).toBe(accepted);
+      });
+    });
   });
 });
 
