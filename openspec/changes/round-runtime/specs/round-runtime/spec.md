@@ -1,0 +1,243 @@
+# Spec Delta
+
+## Purpose
+
+Describes how a round is actually driven: the actions the player can take, how
+each becomes game events, how the verify, pay and deliver services are called
+and their answers fed back, which decisions each event is put to, and what
+anyone watching is told.
+
+## ADDED Requirements
+
+### Requirement: The player's actions are the only way in
+
+The runtime SHALL offer the player exactly these actions: request a round,
+choose a service, pick an agent, verify an agent, pay an agent, send an agent
+away, end the round, collect a delivery, and try a failed delivery again. Agents
+arriving SHALL be supplied from outside; the runtime SHALL NOT decide who
+arrives or how many.
+
+#### Scenario: Playing a round
+
+- **GIVEN** a runtime with a fresh round
+- **WHEN** the player requests a round, chooses a service, and an agent arrives
+- **THEN** each is accepted and the round moves on accordingly
+
+#### Scenario: Nobody arrives on their own
+
+- **GIVEN** a runtime that has been left alone
+- **WHEN** the round is examined
+- **THEN** no agent has arrived, because arrivals come from outside
+
+### Requirement: The runtime decides no rule of its own
+
+Every change to the round or to the orders SHALL be made by putting an event to
+the rules. When the rules refuse an event, the runtime SHALL report the refusal
+and change nothing.
+
+#### Scenario: An action the rules refuse
+
+- **GIVEN** a round in which an action is not allowed
+- **WHEN** the player takes it anyway
+- **THEN** the refusal is reported with the rules' own reason
+- **AND** the round and the orders read exactly as they did
+
+#### Scenario: The core rule still holds through the runtime
+
+- **GIVEN** an agent whose verification has not passed
+- **WHEN** the player tries to pay that agent
+- **THEN** it is refused, and no payment is attempted
+
+### Requirement: Verifying, paying and delivering are asked for and answered later
+
+The runtime SHALL ask the verify, pay and deliver services for an answer and
+feed each answer back as an event once it arrives. A service reporting failure
+SHALL be treated as an answer, never as a breakage.
+
+#### Scenario: A verification that passes
+
+- **GIVEN** an agent that has been picked
+- **WHEN** the player verifies that agent
+- **THEN** the round first records that the verification started
+- **AND** when the answer comes back it records that it passed
+
+#### Scenario: A service that reports a failure
+
+- **GIVEN** a payment that the service reports as failed
+- **WHEN** the answer comes back
+- **THEN** it is recorded as a failed payment and nothing is thrown
+
+#### Scenario: A service that could not be reached
+
+- **GIVEN** a verification the service could not run
+- **WHEN** the answer comes back
+- **THEN** it is recorded as unavailable, and the agent is left unverified
+
+### Requirement: Each event is put to every decision that claims it, independently
+
+A payment event SHALL be put to both the round and the orders. A delivery event
+SHALL be put only to the orders. Each SHALL decide independently, and one
+refusing SHALL NOT prevent the other from accepting.
+
+#### Scenario: A payment reaches both
+
+- **GIVEN** a round at the paying step with a verified agent
+- **WHEN** the payment succeeds
+- **THEN** the round records its order, and the orders hold a new order
+
+#### Scenario: A payment landing after the round ended
+
+- **GIVEN** a round that has finished while a payment was still running
+- **WHEN** the payment succeeds afterwards
+- **THEN** the round refuses it because it has finished
+- **AND** the orders still create the order, because an order does not depend on
+  its round
+
+#### Scenario: A delivery never troubles the round
+
+- **GIVEN** an order whose delivery arrives
+- **WHEN** the event is put to the decisions
+- **THEN** only the orders are asked, and the round is untouched
+
+### Requirement: A successful payment starts its delivery by itself
+
+As soon as a payment succeeds, the runtime SHALL ask for its delivery without
+the player doing anything, and SHALL do so without making the player wait.
+
+#### Scenario: The delivery starts itself
+
+- **GIVEN** a payment that has just succeeded
+- **WHEN** nothing further is done
+- **THEN** the delivery has already been asked for
+
+#### Scenario: Nothing waits for a delivery
+
+- **GIVEN** a delivery that has been asked for and has not yet answered
+- **WHEN** the player ends the round and starts a new one
+- **THEN** both succeed, and the delivery is still on its way
+
+### Requirement: A service is never asked twice for the same thing at once
+
+Before asking any service, the runtime SHALL refuse a request that duplicates
+one already running: a second verification of the same agent, a second payment
+in the same round, or a second delivery for the same order. The refusal SHALL
+happen before the service is asked.
+
+#### Scenario: Double-clicking Pay
+
+- **GIVEN** a payment already running
+- **WHEN** the player presses Pay again
+- **THEN** the second press is refused, and the payment service is asked only
+  once
+
+#### Scenario: Paying someone else mid-payment
+
+- **GIVEN** a payment already running for one agent
+- **WHEN** the player tries to pay a different agent
+- **THEN** it is refused, so a round can never end up with two payments
+
+#### Scenario: Double-clicking retry or collect
+
+- **GIVEN** a delivery already running for an order
+- **WHEN** the player asks again for that order
+- **THEN** it is refused, and the delivery service is asked only once
+
+#### Scenario: Verifying two different agents at once
+
+- **GIVEN** one agent being verified
+- **WHEN** the player verifies a different agent
+- **THEN** it is allowed, because the limit is one per agent, not one at a time
+
+### Requirement: Ending the round is one action, all of it or none
+
+Ending the round SHALL send every remaining agent away and then finish the
+round, as ordinary events. If any of them is refused, nothing SHALL change.
+
+#### Scenario: Ending a round with agents still present
+
+- **GIVEN** a round with two agents still present
+- **WHEN** the player ends the round
+- **THEN** both are sent away and the round reads as finished
+
+#### Scenario: An ending that cannot complete
+
+- **GIVEN** a round where ending would be refused partway
+- **WHEN** the player ends the round
+- **THEN** the refusal is reported, and the round is exactly as it was — not
+  half-ended
+
+### Requirement: Dismissing an agent never disturbs its order
+
+Sending an agent away SHALL NOT cancel, refuse or delay any order, and an answer
+arriving for a dismissed agent's order SHALL still reach the orders.
+
+#### Scenario: A delivery for a dismissed agent's order
+
+- **GIVEN** an order whose agent has been sent away
+- **WHEN** its delivery arrives
+- **THEN** the orders accept it as normal
+
+#### Scenario: A late verification for a dismissed agent
+
+- **GIVEN** an agent sent away while its verification was running
+- **WHEN** the answer comes back
+- **THEN** the refusal is reported rather than silently dropped, and nothing
+  changes
+
+### Requirement: Anyone can follow along without being able to break anything
+
+The runtime SHALL let others subscribe to accepted events, to refusals, and to
+changes of state. One subscriber failing SHALL NOT break the round or the
+orders, and SHALL NOT stop the others being told.
+
+#### Scenario: Following a round
+
+- **GIVEN** a subscriber
+- **WHEN** the player acts and the rules accept it
+- **THEN** the subscriber is told the event and the new state
+
+#### Scenario: Being told about refusals
+
+- **GIVEN** a subscriber
+- **WHEN** an action is refused
+- **THEN** the subscriber is told, including the reason
+
+#### Scenario: A subscriber that breaks
+
+- **GIVEN** two subscribers, the first of which fails when told
+- **WHEN** an event is accepted
+- **THEN** the second is still told, the round and the orders are unaffected,
+  and nothing is thrown to the player
+
+### Requirement: Everything impure is supplied from outside
+
+The three services and the source of new order references SHALL be supplied to
+the runtime rather than created by it. The runtime SHALL read no clock and use
+no randomness.
+
+#### Scenario: Running on supplied parts
+
+- **GIVEN** a runtime supplied with stand-in services and a known source of
+  order references
+- **WHEN** the same actions are taken twice from a fresh runtime
+- **THEN** the results are identical both times, because nothing varies on its
+  own
+
+### Requirement: What is in flight is visible without being part of the game
+
+The runtime SHALL make it possible to see which agents are being verified,
+whether a payment is running, and which orders are being delivered. That SHALL
+NOT be part of the round or the orders, and SHALL NOT be recorded as an event.
+
+#### Scenario: Showing that something is in progress
+
+- **GIVEN** a payment that has been asked for and not yet answered
+- **WHEN** the runtime is examined
+- **THEN** it says a payment is running
+
+#### Scenario: In-progress is not game history
+
+- **GIVEN** a payment in progress
+- **WHEN** the round, the orders and the accepted events are examined
+- **THEN** none of them mentions it, because it is not something that happened
+  in the game
