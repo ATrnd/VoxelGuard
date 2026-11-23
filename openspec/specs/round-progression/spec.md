@@ -18,7 +18,7 @@ way.
 
 - **WHEN** the starting state for a round is produced
 - **THEN** it is on the first step, no service has been chosen, no agents are
-  present, and no delivery has been collected
+  present, and no order has been placed
 
 ### Requirement: Deciding never changes the round it was given
 
@@ -200,35 +200,6 @@ player can pick another agent that has arrived and the round never gets stuck.
 - **WHEN** that other agent is picked
 - **THEN** it is accepted, so the round continues rather than dead-ending
 
-### Requirement: A delivery only follows a payment, and collecting only follows a delivery
-
-A delivery SHALL be accepted only after a payment in this round, and a
-collection SHALL be accepted only after a delivery in this round.
-
-#### Scenario: A delivery before any payment
-
-- **GIVEN** a round in which nothing has been paid
-- **WHEN** a delivery is applied
-- **THEN** it is refused because nothing has been paid
-
-#### Scenario: A delivery after payment
-
-- **GIVEN** a round in which a payment has been made
-- **WHEN** the delivery is applied
-- **THEN** it is accepted
-
-#### Scenario: Collecting before anything arrived
-
-- **GIVEN** a round in which no delivery has arrived
-- **WHEN** a collection is applied
-- **THEN** it is refused because nothing has been delivered
-
-#### Scenario: Collecting after the delivery arrived
-
-- **GIVEN** a round in which the delivery has arrived
-- **WHEN** the collection is applied
-- **THEN** it is accepted
-
 ### Requirement: The round state is plain, recordable data
 
 The round state SHALL be read-only and consist only of text, numbers, true or
@@ -367,27 +338,6 @@ that has not yet met anybody cannot be finished straight away.
 - **THEN** it is refused for the same reason, not merely because nobody is
   present
 
-### Requirement: A round can finish with or without a delivery, and records which
-
-A round SHALL be able to finish whether or not a delivery was collected, and the
-round SHALL record whether one was. The record SHALL survive the agent that
-collected it being sent away.
-
-#### Scenario: Finishing after catching every impostor
-
-- **GIVEN** a round, past picking, in which every agent failed verification or
-  was sent away and nothing was paid
-- **WHEN** the round finishes
-- **THEN** it is accepted, and the round records that no delivery was collected
-
-#### Scenario: Finishing after a successful order
-
-- **GIVEN** a round in which a delivery was collected and that agent was then
-  sent away
-- **WHEN** the round finishes
-- **THEN** it is accepted, and the round still records that a delivery was
-  collected
-
 ### Requirement: A finished round accepts nothing further
 
 Once a round has finished, every later event for that round SHALL be refused,
@@ -437,3 +387,71 @@ outside the game core re-derives either rule.
 - **WHEN** the helpers are compared with what applying the matching event
   actually does
 - **THEN** they agree, because both read the same rules
+
+### Requirement: A round records the order its payment created, if any
+
+A round SHALL record the reference of the order its payment created, and SHALL
+record that no order was placed when no payment went through. The record SHALL
+survive the agent that was paid being sent away.
+
+#### Scenario: Finishing after catching every impostor
+
+- **GIVEN** a round, past picking, in which every agent failed verification or
+  was sent away and nothing was paid
+- **WHEN** the round finishes
+- **THEN** it is accepted, and the round records that no order was placed
+
+#### Scenario: Finishing after a successful payment
+
+- **GIVEN** a round in which a payment went through and that agent was then sent
+  away
+- **WHEN** the round finishes
+- **THEN** it is accepted, and the round still records the order that payment
+  created
+
+### Requirement: A round never waits for its order
+
+A round SHALL be able to finish while the order it created is still running, and
+a new round SHALL be able to begin immediately. Nothing about a round SHALL
+depend on a delivery having arrived or been collected.
+
+#### Scenario: Finishing with a delivery still on its way
+
+- **GIVEN** a round whose payment created an order that has not been delivered
+- **WHEN** every agent is sent away and the round finishes
+- **THEN** it is accepted, and the order is untouched
+
+#### Scenario: Starting the next round straight away
+
+- **GIVEN** a round that has just finished with its order still running
+- **WHEN** a new round is started
+- **THEN** it begins normally, with its own starting state
+
+#### Scenario: Deliveries are not the round's business
+
+- **WHEN** a delivery or a collection is offered to the round's decision
+- **THEN** the game core does not accept it, because those belong to the order
+
+### Requirement: A payment that did not go through is not the round's payment
+
+A payment that failed SHALL NOT count as the round's one payment, SHALL change
+nothing about the round, and SHALL leave the player free to pay again.
+
+#### Scenario: A payment that failed
+
+- **GIVEN** a round at the paying step
+- **WHEN** a payment for the verified agent fails
+- **THEN** it is accepted, and the round records no order and no agent as paid
+
+#### Scenario: Paying again after a failure
+
+- **GIVEN** a round in which a payment failed
+- **WHEN** a payment for the verified agent is made again and goes through
+- **THEN** it is accepted, because the failure did not use up the round's one
+  payment
+
+#### Scenario: Still only one payment that went through
+
+- **GIVEN** a round in which a payment has gone through
+- **WHEN** another payment is applied
+- **THEN** it is refused because the round is already paid, exactly as before
