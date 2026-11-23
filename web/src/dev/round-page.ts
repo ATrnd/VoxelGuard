@@ -154,6 +154,11 @@ function describeNotice(notice: RuntimeNotice): string | null {
  * claim about how things stand.
  */
 export function mountDevRoundPage(host: HTMLElement): void {
+  // Logged rather than merely exported, so the sentinel is part of the mount
+  // path: a build that contains the harness contains this string, and the grep
+  // that looks for it in `dist` is proving something.
+  console.info(`[voxel-guard] round harness mounted: ${DEV_ROUND_PAGE_SENTINEL}`);
+
   let cast: Cast = defaultCast();
   let session: RoundSession = createRoundSession(cast);
   let unsubscribe: Unsubscribe = () => undefined;

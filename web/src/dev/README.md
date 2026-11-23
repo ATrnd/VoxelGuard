@@ -8,9 +8,12 @@ A page for playing a whole round by hand against the stand-in services.
 
 ```
 npm run dev:web
-# then open, with the marker:
+# then open the address it prints, with the marker appended:
 http://localhost:5173/?dev-round
 ```
+
+Vite takes the next free port if 5173 is busy, so use whichever address it
+prints — the `?dev-round` part is the bit that matters.
 
 Without `?dev-round` the page is the ordinary development page; the harness only
 appears when it is asked for.

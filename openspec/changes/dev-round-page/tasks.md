@@ -146,14 +146,14 @@ a payment was running. Agreed with the user before doing it, and recorded as a
 - [x] 8.1 Add a pure `shouldMountRoundPage(search)` predicate reading the
       `dev-round` marker, and verify `npm run test` passes with cases for the
       marker present, absent, and alongside other parameters
-- [ ] 8.2 Have `web/src/dev/index.ts` mount the page into a fresh element
+- [x] 8.2 Have `web/src/dev/index.ts` mount the page into a fresh element
       appended to `document.body` when the predicate says so, leaving its
       sentinel log and the app's own container untouched; verify
       `npm run typecheck` passes
-- [ ] 8.3 Confirm `web/src/main.ts` is unchanged — still one
+- [x] 8.3 Confirm `web/src/main.ts` is unchanged — still one
       `import.meta.env.DEV` import of `dev` and nothing more; verify
       `git diff web/src/main.ts` is empty
-- [ ] 8.4 Rewrite `web/src/dev/README.md` to name the address that opens the
+- [x] 8.4 Rewrite `web/src/dev/README.md` to name the address that opens the
       harness, what it is for, and what it is explicitly not (not the roadmap,
       the Agent Card, the service window or the order tracker); verify a reader
       following it can open the page from the README alone
@@ -164,41 +164,115 @@ a payment was running. Agreed with the user before doing it, and recorded as a
 
 ## 9. One scripted round, end to end
 
-- [ ] 9.1 Add `web/src/dev/round-page.test.ts` with
+- [x] 9.1 Add `web/src/dev/round-page.test.ts` with
       `/** @vitest-environment happy-dom */`, mounting the page into a host
       element and playing one round through its controls alone — request, choose
       the service, arrive, pick, verify, pay, collect — with answers instant so
       it can never hang; verify `npm run test` passes and the final readout shows
       the order collected with its delivery reference
-- [ ] 9.2 Confirm the smoke test drives nothing but the page: grep it for any use
+- [x] 9.2 Confirm the smoke test drives nothing but the page: grep it for any use
       of the runtime, the session or a stand-in directly, and verify every action
       goes through a control it pressed
-- [ ] 9.3 Confirm the smoke test fails when the harness breaks: temporarily point
+- [x] 9.3 Confirm the smoke test fails when the harness breaks: temporarily point
       one control at the wrong action, confirm `npm run test` fails, record the
       failure text in the change, then restore it and verify `npm run test`
       passes — **commit or stash before this probe**
 
 ## 10. Integration checks
 
-- [ ] 10.1 Prove the harness is absent from what players receive: give the page
+- [x] 10.1 Prove the harness is absent from what players receive: give the page
       module its own sentinel string, run the web build, and grep `web/dist` for
       that sentinel, the dev sentinel and the fakes' sentinel, confirming zero
       matches each while the production code is still present
-- [ ] 10.2 Prove the harness cannot be reached from production code: temporarily
+- [x] 10.2 Prove the harness cannot be reached from production code: temporarily
       import the page from `web/src/ui/`, confirm `npm run lint` refuses it on
       the boundaries rule, record the error text in the change, then delete the
       temporary import and verify `npm run lint` passes — **commit or stash
       before this probe**
-- [ ] 10.3 Confirm no design crept in: verify there is no stylesheet, no `style`
+- [x] 10.3 Confirm no design crept in: verify there is no stylesheet, no `style`
       attribute, no CSS import and no layout container in the new modules, and
       that no agent is rendered as anything but text
-- [ ] 10.4 Confirm nothing out of scope crept in: grep the new modules for
+- [x] 10.4 Confirm nothing out of scope crept in: grep the new modules for
       persistence, storage, Concordium, a hash-chained log, and generated
       arrivals, and verify there are no matches
-- [ ] 10.5 Confirm the layer rules still hold: verify `npm run lint` passes with
+- [x] 10.5 Confirm the layer rules still hold: verify `npm run lint` passes with
       the boundaries rules unchanged, and that nothing outside `main.ts` imports
       `dev`
-- [ ] 10.6 Run `npm run check` and verify it exits 0 across both workspaces
+- [x] 10.6 Run `npm run check` and verify it exits 0 across both workspaces
+
+## Verification evidence
+
+Task 3.5 — the page reaching for a stand-in and for the services layer. This is
+the claim the whole session seam rests on, now proven rather than asserted:
+
+```
+41:1  error  './fake-services' import is restricted from being used by a pattern.
+             The round page talks to the game only through RoundRuntime. Build the
+             runtime in round-session.ts                      no-restricted-imports
+42:1  error  '../services/round-runtime' import is restricted from being used by a
+             pattern. …                                       no-restricted-imports
+```
+
+Task 9.3 — the pay control pointed at `sendAgentAway` instead. **Ten** of the
+page's twenty-one tests fail, including the scripted round:
+
+```
+FAIL  every action has a control … > verifies, pays and collects
+  expected [ 'accepted: round-requested', …(6) ] to include 'accepted: payment-made'
+FAIL  nothing is hidden … > lets a payment be pressed for an agent never verified
+  expected [ 'accepted: round-requested', …(3) ] to include 'refused: not-verified'
+```
+
+Task 10.1 — the harness is absent from what players receive:
+
+```
+VG_DEV_ROUND_PAGE_ONLY_3c7d04    0 files
+VG_DEV_ONLY_SENTINEL_4f1c9a      0 files
+VG_FAKE_SERVICES_ONLY_7b2e51     0 files
+mountDevRoundPage                0 files
+production code present          1 file
+```
+
+The page's sentinel is **logged** by `mountDevRoundPage`, not merely exported.
+Found while running this task: an exported-but-unreferenced constant would be
+tree-shaken on its own, so its absence from `dist` would have proven nothing.
+
+Task 10.2 — the real interface reaching for the harness:
+
+```
+error  There is no policy allowing dependencies from elements of type "ui"
+       to elements of type "dev"                        boundaries/dependencies
+```
+
+Task 10.3 — the elements the page creates, in full: `div`, `p`, `span`, `label`,
+`input`, `ul`, `li`, `pre`, `h1`, `button`. No stylesheet, no `style`, no class
+attribute, no flex or grid. Every agent is text.
+
+Task 10.4 — no match for storage, persistence, Concordium, x402, a hash-chained
+log, `fetch`, a timer or randomness in any new module.
+
+Per the standing rule, the work was committed before every probe, so reverting
+could not discard anything.
+
+### Deviations worth noting
+
+- **Task 7a did not exist when the change was approved.** The harness showed
+  `paying: no` while a payment ran; the cause was in the runtime, not the page.
+  Agreed with the user before changing `services`, and recorded as a
+  `round-runtime` spec delta. See design.md — Found while building.
+- **A spec scenario was wrong and was corrected**: ending a round with an agent
+  still present is *accepted* — `endRound` dismisses everyone first. The
+  scenario now uses `not-reached-picking`, the refusal the rules actually give.
+- **Task 4.5 found two status reads in the page, both legitimate.**
+  `describeStep` compares the phase against the finished state because
+  `roundStepPosition` accepts only one of the six steps — the compiler forces
+  that narrowing — and `describeOrderStatus` switches on an order's status kind
+  to put it into words. Neither gates a control: no comparison decides whether
+  an action may be taken, which is what the task is really asking.
+- **Task 8.5 is not done and cannot be done from here.** It needs a person at a
+  browser. Everything up to that point is verified: the dev server serves the
+  page, `/src/dev/index.ts` is transformed with the marker check intact, and the
+  harness module is served. The click-through is left for the user.
 
 ## Workflow follow-up
 
