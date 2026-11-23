@@ -19,6 +19,7 @@
  */
 
 import {
+  agentsThatCanBeSentAway,
   applyEvent,
   applyOrderEvent,
   createOrderBook,
@@ -197,13 +198,13 @@ export function createRoundRuntime(parts: RoundRuntimeParts): RoundRuntime {
    */
   function endRound(): ActionResult {
     const events: RoundEvent[] = [
-      ...round.agents
-        .filter((agent) => agent.status !== 'sent-away')
-        .map((agent): RoundEvent => ({
-          type: 'agent-sent-away',
-          round: round.round,
-          agentId: agent.agentId,
-        })),
+      // The game layer exposes who may be sent away, so nothing here
+      // re-derives that rule from agent statuses.
+      ...agentsThatCanBeSentAway(round).map((agentId): RoundEvent => ({
+        type: 'agent-sent-away',
+        round: round.round,
+        agentId,
+      })),
       { type: 'round-finished', round: round.round },
     ];
 
