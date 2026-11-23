@@ -12,6 +12,7 @@
 import type { JsonValue } from '../shared/index';
 
 import type { AgentId } from './agent';
+import type { Amount, OrderRef, ServiceId } from './ids';
 
 /*
  * Every event below is declared as a `type` alias, never an `interface`.
@@ -76,29 +77,71 @@ export type VerificationUnavailable = {
   readonly reason: string;
 };
 
+/**
+ * A payment that went through. Carries everything the order it creates has to
+ * remember about where it came from.
+ */
 export type PaymentMade = {
   readonly type: 'payment-made';
   readonly round: number;
   readonly agentId: AgentId;
+  /** Identifies the order this payment creates. */
+  readonly orderRef: OrderRef;
+  /** The service paid for. */
+  readonly service: ServiceId;
   /** Plain text, in no blockchain-specific format. */
-  readonly orderId: string;
-  /** Plain text, in no blockchain-specific format. */
-  readonly amount: string;
+  readonly amount: Amount;
+  /** Identifies the payment itself. Opaque text to the game core. */
+  readonly receiptRef: string;
 };
 
+/**
+ * A payment that did not go through. Carries no order reference and no receipt,
+ * because neither exists: no order was created and no money moved.
+ */
+export type PaymentFailed = {
+  readonly type: 'payment-failed';
+  readonly round: number;
+  readonly agentId: AgentId;
+  /** Why the payment did not go through, in plain words. */
+  readonly reason: string;
+};
+
+/**
+ * A delivery that arrived. Names the order it belongs to, never an agent: a
+ * delivery does not depend on its agent still being present.
+ */
 export type DeliveryReceived = {
   readonly type: 'delivery-received';
   readonly round: number;
-  readonly agentId: AgentId;
+  readonly orderRef: OrderRef;
   /** An opaque handle on the delivery. What it contains is not stated here. */
   readonly deliveryRef: string;
+};
+
+/** A delivery that did not arrive. Its own kind, never read as an arrival. */
+export type DeliveryFailed = {
+  readonly type: 'delivery-failed';
+  readonly round: number;
+  readonly orderRef: OrderRef;
+  /** Why the delivery did not arrive, in plain words. */
+  readonly reason: string;
+};
+
+/**
+ * The player asking for an order's delivery to be tried again. Carries no
+ * amount and no receipt, because a retry costs nothing.
+ */
+export type DeliveryRetryRequested = {
+  readonly type: 'delivery-retry-requested';
+  readonly round: number;
+  readonly orderRef: OrderRef;
 };
 
 export type DeliveryCollected = {
   readonly type: 'delivery-collected';
   readonly round: number;
-  readonly agentId: AgentId;
-  readonly deliveryRef: string;
+  readonly orderRef: OrderRef;
 };
 
 /**
@@ -126,7 +169,10 @@ export type GameEvent =
   | VerificationFinished
   | VerificationUnavailable
   | PaymentMade
+  | PaymentFailed
   | DeliveryReceived
+  | DeliveryFailed
+  | DeliveryRetryRequested
   | DeliveryCollected
   | AgentSentAway
   | RoundFinished;
@@ -144,7 +190,10 @@ export const GAME_EVENT_TYPES = [
   'verification-finished',
   'verification-unavailable',
   'payment-made',
+  'payment-failed',
   'delivery-received',
+  'delivery-failed',
+  'delivery-retry-requested',
   'delivery-collected',
   'agent-sent-away',
   'round-finished',
@@ -173,4 +222,44 @@ type AssertTrue<T extends true> = T;
 /** Compile-time proof that `GAME_EVENT_TYPES` lists every event kind, and no others. */
 export type GameEventTypesAreExhaustive = AssertTrue<
   IsSame<(typeof GAME_EVENT_TYPES)[number], GameEventType>
+>;
+
+/**
+ * The events a round decides about.
+ *
+ * The two payment events appear here and in {@link OrderEvent}: a payment is
+ * the round's one payment *and* the thing that creates an order.
+ */
+export type RoundEvent =
+  | RoundRequested
+  | ServiceChosen
+  | AgentArrived
+  | AgentPicked
+  | VerificationStarted
+  | VerificationFinished
+  | VerificationUnavailable
+  | PaymentMade
+  | PaymentFailed
+  | AgentSentAway
+  | RoundFinished;
+
+/** The events an order book decides about. Deliveries belong to orders, not rounds. */
+export type OrderEvent =
+  | PaymentMade
+  | PaymentFailed
+  | DeliveryReceived
+  | DeliveryFailed
+  | DeliveryRetryRequested
+  | DeliveryCollected;
+
+/**
+ * Compile-time proof that the two machines' event sets cover every kind
+ * exactly — none missing, none invented.
+ *
+ * This is what keeps the guarantee that every event kind has a decision now
+ * that there are two decision functions rather than one. Each machine has its
+ * own exhaustiveness guard; this closes the gap between them.
+ */
+export type EventSetsCoverEveryKind = AssertTrue<
+  IsSame<RoundEvent['type'] | OrderEvent['type'], GameEventType>
 >;

@@ -10,7 +10,8 @@
 import type { JsonValue } from '../shared/index';
 
 import type { AgentId } from './agent';
-import type { GameEvent } from './event';
+import type { OrderRef } from './ids';
+import type { RoundEvent } from './event';
 import { ROUND_STEPS, roundStepPosition, type RoundPhase, type RoundStep } from './round';
 
 /** How far an agent has got in this round. */
@@ -22,8 +23,6 @@ export type AgentStatus =
   | 'verified-failed'
   | 'check-unavailable'
   | 'paid'
-  | 'delivered'
-  | 'collected'
   /** Dismissed by the player. The only way an agent leaves a round. */
   | 'sent-away';
 
@@ -37,9 +36,9 @@ export type AgentInRound = {
  * events that produced it.
  *
  * Each agent's progress is recorded only in its status, with no parallel flag
- * that could disagree. The one exception is `deliveryCollected`, and only
- * because dismissal overwrites the status it would otherwise be read from — see
- * the field below.
+ * that could disagree. The one exception is `orderRef`, and only because
+ * dismissal overwrites the status it would otherwise be read from — see the
+ * field below.
  */
 export type RoundState = {
   readonly round: number;
@@ -52,14 +51,15 @@ export type RoundState = {
    */
   readonly agents: readonly AgentInRound[];
   /**
-   * Whether a delivery was collected in this round.
+   * The order this round's payment created, or `null` when no payment went
+   * through.
    *
    * Recorded separately because sending an agent away overwrites its status,
-   * destroying the fact that it had collected — so the agents are no longer a
-   * source of truth for this. Set on collection and never unset. See
-   * design.md: this is the only record of it, not a second one.
+   * so the agents are not a source of truth for it. A round cannot observe
+   * whether the delivery was ever collected — by then the round may be long
+   * finished — so it records which order it produced instead.
    */
-  readonly deliveryCollected: boolean;
+  readonly orderRef: OrderRef | null;
 };
 
 /** Why an event was refused. A fixed set, so tests, the log and the UI agree. */
@@ -72,8 +72,6 @@ export type RejectionReason =
   | 'verification-not-started'
   | 'not-verified'
   | 'already-paid'
-  | 'not-paid'
-  | 'not-delivered'
   | 'round-already-finished'
   | 'agent-sent-away'
   | 'agents-still-present'
@@ -94,7 +92,7 @@ export type ApplyEventResultIsRecordable = AssertRecordable<ApplyEventResult>;
 
 /** The starting state for a round, so every round begins identically. */
 export function createRoundState(round: number): RoundState {
-  return { round, phase: 'request', chosenService: null, agents: [], deliveryCollected: false };
+  return { round, phase: 'request', chosenService: null, agents: [], orderRef: null };
 }
 
 /**
@@ -114,7 +112,7 @@ const NOT_STEP_BOUND = 'not-step-bound';
  * contradicts the rule that a round may finish once everyone has gone.
  */
 const EVENT_STEP: {
-  readonly [K in GameEvent['type']]: RoundStep | typeof NOT_STEP_BOUND;
+  readonly [K in RoundEvent['type']]: RoundStep | typeof NOT_STEP_BOUND;
 } = {
   'round-requested': 'request',
   'service-chosen': 'choose-service',
@@ -124,17 +122,10 @@ const EVENT_STEP: {
   'verification-finished': 'verify',
   'verification-unavailable': 'verify',
   'payment-made': 'pay',
-  'delivery-received': 'receive',
-  'delivery-collected': 'receive',
+  'payment-failed': 'pay',
   'agent-sent-away': NOT_STEP_BOUND,
   'round-finished': NOT_STEP_BOUND,
 };
-
-/** The statuses at or past a payment. */
-const PAID_OR_BEYOND: readonly AgentStatus[] = ['paid', 'delivered', 'collected'];
-
-/** The statuses at or past a delivery. */
-const DELIVERED_OR_BEYOND: readonly AgentStatus[] = ['delivered', 'collected'];
 
 /** Statuses from which a verification may be started. An agent already judged may not. */
 const VERIFIABLE_FROM: readonly AgentStatus[] = ['arrived', 'picked', 'check-unavailable'];
@@ -264,7 +255,7 @@ function advancedFrom(phase: RoundPhase, step: RoundStep | typeof NOT_STEP_BOUND
  * finished, then step order, then the event's own preconditions — so an event
  * breaking two rules at once always names the same reason.
  */
-export function applyEvent(state: RoundState, event: GameEvent): ApplyEventResult {
+export function applyEvent(state: RoundState, event: RoundEvent): ApplyEventResult {
   if (event.round !== state.round) {
     return rejected('wrong-round');
   }
@@ -374,7 +365,7 @@ export function applyEvent(state: RoundState, event: GameEvent): ApplyEventResul
     }
 
     case 'payment-made': {
-      if (state.agents.some((agent) => PAID_OR_BEYOND.includes(agent.status))) {
+      if (state.agents.some((agent) => agent.status === 'paid')) {
         return rejected('already-paid');
       }
       const lookup = requirePresent(state, event.agentId);
@@ -388,39 +379,16 @@ export function applyEvent(state: RoundState, event: GameEvent): ApplyEventResul
       return accepted({
         ...state,
         agents: withStatus(state, event.agentId, 'paid'),
+        orderRef: event.orderRef,
         phase: advancedFrom(state.phase, step),
       });
     }
 
-    case 'delivery-received': {
-      const lookup = requirePresent(state, event.agentId);
-      if (!lookup.found) {
-        return rejected(lookup.reason);
-      }
-      const agent = lookup.agent;
-      if (agent.status !== 'paid') {
-        return rejected('not-paid');
-      }
-      return accepted({ ...state, agents: withStatus(state, event.agentId, 'delivered') });
-    }
-
-    case 'delivery-collected': {
-      const lookup = requirePresent(state, event.agentId);
-      if (!lookup.found) {
-        return rejected(lookup.reason);
-      }
-      const agent = lookup.agent;
-      if (!DELIVERED_OR_BEYOND.includes(agent.status)) {
-        return rejected('not-delivered');
-      }
-      return accepted({
-        ...state,
-        agents: withStatus(state, event.agentId, 'collected'),
-        // Recorded here because dismissing this agent later overwrites the
-        // status this would otherwise be read from.
-        deliveryCollected: true,
-      });
-    }
+    // A payment that did not go through is not the round's payment: no agent
+    // becomes paid and no order is recorded, so the player can pay again.
+    // Accepted rather than refused — it legitimately happened and is logged.
+    case 'payment-failed':
+      return accepted(state);
 
     case 'agent-sent-away': {
       const lookup = requirePresent(state, event.agentId);

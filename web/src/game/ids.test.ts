@@ -12,7 +12,7 @@ describe('branded identifiers', () => {
     expect(typeof toOrderRef('order-7')).toBe('string');
   });
 
-  it('flow into the plain-text fields of existing events without conversion', () => {
+  it('flow into the fields of the events that carry them', () => {
     // The point of this test is that it compiles: a branded value is
     // assignable to a plain `string` field, so the archived event types need
     // no edit to accept these identifiers.
@@ -25,12 +25,14 @@ describe('branded identifiers', () => {
       type: 'payment-made',
       round: 1,
       agentId: toAgentId('agent-1'),
-      orderId: toOrderRef('order-7'),
+      orderRef: toOrderRef('order-7'),
+      service: toServiceId('market-data'),
       amount: toAmount('12.500000'),
+      receiptRef: 'tx-abc123',
     };
 
     expect(chosen).toHaveProperty('service', 'market-data');
-    expect(paid).toHaveProperty('orderId', 'order-7');
+    expect(paid).toHaveProperty('orderRef', 'order-7');
     expect(paid).toHaveProperty('amount', '12.500000');
   });
 
@@ -39,8 +41,10 @@ describe('branded identifiers', () => {
       type: 'payment-made',
       round: 1,
       agentId: toAgentId('agent-1'),
-      orderId: toOrderRef('order-7'),
+      orderRef: toOrderRef('order-7'),
+      service: toServiceId('market-data'),
       amount: toAmount('12.500000'),
+      receiptRef: 'tx-abc123',
     };
 
     expect(JSON.parse(JSON.stringify(paid))).toEqual(paid);

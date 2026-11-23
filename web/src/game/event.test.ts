@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { toAgentId } from './agent';
+import { toAmount, toOrderRef, toServiceId } from './ids';
 import { GAME_EVENT_TYPES, type GameEvent, type GameEventType } from './event';
 
 const agentId = toAgentId('agent-1');
@@ -23,24 +24,54 @@ const SAMPLES: { readonly [K in GameEventType]: Extract<GameEvent, { type: K }> 
     agentId,
     reason: 'server down',
   },
-  'payment-made': { type: 'payment-made', round, agentId, orderId: 'order-7', amount: '12.500000' },
-  'delivery-received': { type: 'delivery-received', round, agentId, deliveryRef: 'delivery-7' },
-  'delivery-collected': { type: 'delivery-collected', round, agentId, deliveryRef: 'delivery-7' },
+  'payment-made': {
+    type: 'payment-made',
+    round,
+    agentId,
+    orderRef: toOrderRef('order-7'),
+    service: toServiceId('market-data'),
+    amount: toAmount('12.500000'),
+    receiptRef: 'tx-abc123',
+  },
+  'payment-failed': { type: 'payment-failed', round, agentId, reason: 'insufficient funds' },
+  'delivery-received': {
+    type: 'delivery-received',
+    round,
+    orderRef: toOrderRef('order-7'),
+    deliveryRef: 'delivery-7',
+  },
+  'delivery-failed': {
+    type: 'delivery-failed',
+    round,
+    orderRef: toOrderRef('order-7'),
+    reason: 'report not ready',
+  },
+  'delivery-retry-requested': {
+    type: 'delivery-retry-requested',
+    round,
+    orderRef: toOrderRef('order-7'),
+  },
+  'delivery-collected': { type: 'delivery-collected', round, orderRef: toOrderRef('order-7') },
   'agent-sent-away': { type: 'agent-sent-away', round, agentId },
   'round-finished': { type: 'round-finished', round },
 };
 
 const ALL_EVENTS: readonly GameEvent[] = Object.values(SAMPLES);
 
-const ROUND_ONLY_KINDS: readonly GameEventType[] = [
+/** Kinds that name no agent: the round-only ones plus the order-bearing ones. */
+const AGENTLESS_KINDS: readonly GameEventType[] = [
   'round-requested',
   'service-chosen',
   'round-finished',
+  'delivery-received',
+  'delivery-failed',
+  'delivery-retry-requested',
+  'delivery-collected',
 ];
 
 describe('the known event kinds', () => {
-  it('are exactly the twelve listed', () => {
-    expect([...GAME_EVENT_TYPES]).toHaveLength(12);
+  it('are exactly the fifteen listed', () => {
+    expect([...GAME_EVENT_TYPES]).toHaveLength(15);
     expect(Object.keys(SAMPLES).sort()).toEqual([...GAME_EVENT_TYPES].sort());
   });
 
@@ -91,16 +122,16 @@ describe('every event says which round it belongs to', () => {
 
 describe('events about a particular agent name that agent', () => {
   it('names the agent on agent-related events', () => {
-    const agentKinds = GAME_EVENT_TYPES.filter((kind) => !ROUND_ONLY_KINDS.includes(kind));
+    const agentKinds = GAME_EVENT_TYPES.filter((kind) => !AGENTLESS_KINDS.includes(kind));
 
-    expect(agentKinds).toHaveLength(9);
+    expect(agentKinds).toHaveLength(8);
     agentKinds.forEach((kind) => {
       expect(SAMPLES[kind]).toHaveProperty('agentId', agentId);
     });
   });
 
-  it('names no agent on events that concern the round only', () => {
-    ROUND_ONLY_KINDS.forEach((kind) => {
+  it('names no agent on events that concern the round or an order only', () => {
+    AGENTLESS_KINDS.forEach((kind) => {
       expect('agentId' in SAMPLES[kind]).toBe(false);
     });
   });
@@ -149,11 +180,57 @@ describe('verification unavailable', () => {
   });
 });
 
+describe('the three order-related events', () => {
+  it('records a failed payment with no order reference and no receipt', () => {
+    const event: Record<string, unknown> = { ...SAMPLES['payment-failed'] };
+
+    expect(Object.keys(event).sort()).toEqual(['agentId', 'reason', 'round', 'type']);
+    expect(event).not.toHaveProperty('orderRef');
+    expect(event).not.toHaveProperty('receiptRef');
+    expect(event).not.toHaveProperty('amount');
+  });
+
+  it('records a failed delivery naming its order and its reason', () => {
+    const event = SAMPLES['delivery-failed'];
+
+    expect(event.orderRef).toBe('order-7');
+    expect(event.reason).toBe('report not ready');
+  });
+
+  it('keeps a failed delivery a different kind from one arriving', () => {
+    expect(SAMPLES['delivery-failed'].type).not.toBe(SAMPLES['delivery-received'].type);
+    expect(GAME_EVENT_TYPES).toContain('delivery-failed');
+    expect(GAME_EVENT_TYPES).toContain('delivery-received');
+  });
+
+  it('records a retry request with no amount and no receipt, because it is free', () => {
+    const event: Record<string, unknown> = { ...SAMPLES['delivery-retry-requested'] };
+
+    expect(Object.keys(event).sort()).toEqual(['orderRef', 'round', 'type']);
+    expect(event).not.toHaveProperty('amount');
+    expect(event).not.toHaveProperty('receiptRef');
+  });
+
+  it('names an order rather than an agent on every delivery event', () => {
+    (
+      [
+        'delivery-received',
+        'delivery-failed',
+        'delivery-retry-requested',
+        'delivery-collected',
+      ] as const
+    ).forEach((kind) => {
+      expect(SAMPLES[kind]).toHaveProperty('orderRef', 'order-7');
+      expect('agentId' in SAMPLES[kind]).toBe(false);
+    });
+  });
+});
+
 describe('payment and delivery carry plain details only', () => {
   it('records a payment as an order reference and an amount in text', () => {
     const payment = SAMPLES['payment-made'];
 
-    expect(typeof payment.orderId).toBe('string');
+    expect(typeof payment.orderRef).toBe('string');
     expect(typeof payment.amount).toBe('string');
   });
 
@@ -161,6 +238,6 @@ describe('payment and delivery carry plain details only', () => {
     const received = SAMPLES['delivery-received'];
 
     expect(typeof received.deliveryRef).toBe('string');
-    expect(Object.keys(received).sort()).toEqual(['agentId', 'deliveryRef', 'round', 'type']);
+    expect(Object.keys(received).sort()).toEqual(['deliveryRef', 'orderRef', 'round', 'type']);
   });
 });

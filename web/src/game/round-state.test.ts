@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { toAgentId } from './agent';
-import type { GameEvent } from './event';
+import { toAmount, toOrderRef, toServiceId } from './ids';
+import type { RoundEvent } from './event';
 import { ROUND_STEPS } from './round';
 import {
   agentsThatCanBeSentAway,
@@ -18,7 +19,7 @@ const A = toAgentId('agent-a');
 const B = toAgentId('agent-b');
 
 /** Apply a sequence that is expected to be accepted throughout. */
-function applyAll(state: RoundState, events: readonly GameEvent[]): RoundState {
+function applyAll(state: RoundState, events: readonly RoundEvent[]): RoundState {
   return events.reduce<RoundState>((current, event) => {
     const result = applyEvent(current, event);
     if (result.outcome !== 'accepted') {
@@ -37,60 +38,56 @@ function statusOf(state: RoundState, agentId: typeof A): string {
   return state.agents.find((agent) => agent.agentId === agentId)?.status ?? 'absent';
 }
 
-const requested: GameEvent = { type: 'round-requested', round: ROUND };
-const serviceChosen: GameEvent = {
+const requested: RoundEvent = { type: 'round-requested', round: ROUND };
+const serviceChosen: RoundEvent = {
   type: 'service-chosen',
   round: ROUND,
   service: 'market data report',
 };
-const arrivedA: GameEvent = { type: 'agent-arrived', round: ROUND, agentId: A };
-const arrivedB: GameEvent = { type: 'agent-arrived', round: ROUND, agentId: B };
-const pickedA: GameEvent = { type: 'agent-picked', round: ROUND, agentId: A };
-const pickedB: GameEvent = { type: 'agent-picked', round: ROUND, agentId: B };
-const startedA: GameEvent = { type: 'verification-started', round: ROUND, agentId: A };
-const startedB: GameEvent = { type: 'verification-started', round: ROUND, agentId: B };
-const passedA: GameEvent = {
+const arrivedA: RoundEvent = { type: 'agent-arrived', round: ROUND, agentId: A };
+const arrivedB: RoundEvent = { type: 'agent-arrived', round: ROUND, agentId: B };
+const pickedA: RoundEvent = { type: 'agent-picked', round: ROUND, agentId: A };
+const pickedB: RoundEvent = { type: 'agent-picked', round: ROUND, agentId: B };
+const startedA: RoundEvent = { type: 'verification-started', round: ROUND, agentId: A };
+const startedB: RoundEvent = { type: 'verification-started', round: ROUND, agentId: B };
+const passedA: RoundEvent = {
   type: 'verification-finished',
   round: ROUND,
   agentId: A,
   outcome: 'passed',
 };
-const failedA: GameEvent = {
+const failedA: RoundEvent = {
   type: 'verification-finished',
   round: ROUND,
   agentId: A,
   outcome: 'failed',
 };
-const unavailableB: GameEvent = {
+const unavailableB: RoundEvent = {
   type: 'verification-unavailable',
   round: ROUND,
   agentId: B,
   reason: 'server down',
 };
-const paymentA: GameEvent = {
+const ORDER = toOrderRef('order-7');
+const paymentA: RoundEvent = {
   type: 'payment-made',
   round: ROUND,
   agentId: A,
-  orderId: 'order-7',
-  amount: '12.500000',
+  orderRef: ORDER,
+  service: toServiceId('market-data'),
+  amount: toAmount('12.500000'),
+  receiptRef: 'tx-abc123',
 };
-const paymentB: GameEvent = { ...paymentA, agentId: B };
-const deliveredA: GameEvent = {
-  type: 'delivery-received',
+const paymentB: RoundEvent = { ...paymentA, agentId: B };
+const paymentFailedA: RoundEvent = {
+  type: 'payment-failed',
   round: ROUND,
   agentId: A,
-  deliveryRef: 'delivery-7',
+  reason: 'insufficient funds',
 };
-const deliveredB: GameEvent = { ...deliveredA, agentId: B };
-const collectedA: GameEvent = {
-  type: 'delivery-collected',
-  round: ROUND,
-  agentId: A,
-  deliveryRef: 'delivery-7',
-};
-const sentAwayA: GameEvent = { type: 'agent-sent-away', round: ROUND, agentId: A };
-const sentAwayB: GameEvent = { type: 'agent-sent-away', round: ROUND, agentId: B };
-const roundFinished: GameEvent = { type: 'round-finished', round: ROUND };
+const sentAwayA: RoundEvent = { type: 'agent-sent-away', round: ROUND, agentId: A };
+const sentAwayB: RoundEvent = { type: 'agent-sent-away', round: ROUND, agentId: B };
+const roundFinished: RoundEvent = { type: 'round-finished', round: ROUND };
 
 /** A round at the pay step: A passed verification, B has merely arrived. */
 function atPayStep(): RoundState {
@@ -114,7 +111,7 @@ describe('createRoundState', () => {
     expect(state.phase).toBe(ROUND_STEPS[0]);
     expect(state.chosenService).toBeNull();
     expect(state.agents).toEqual([]);
-    expect(state.deliveryCollected).toBe(false);
+    expect(state.orderRef).toBeNull();
   });
 
   it('round-trips through JSON unchanged', () => {
@@ -123,10 +120,10 @@ describe('createRoundState', () => {
     expect(JSON.parse(JSON.stringify(state))).toEqual(state);
   });
 
-  it('round-trips a dismissed agent and a collected delivery unchanged', () => {
-    const state = applyAll(atPayStep(), [paymentA, deliveredA, collectedA, sentAwayB]);
+  it('round-trips a dismissed agent and a recorded order unchanged', () => {
+    const state = applyAll(atPayStep(), [paymentA, sentAwayB]);
 
-    expect(state.deliveryCollected).toBe(true);
+    expect(state.orderRef).toBe(ORDER);
     expect(statusOf(state, B)).toBe('sent-away');
     expect(JSON.parse(JSON.stringify(state))).toEqual(state);
   });
@@ -369,30 +366,73 @@ describe('a failed verification returns the round to picking', () => {
   });
 });
 
-describe('delivery follows payment, and collecting follows delivery', () => {
-  it('refuses a delivery for an agent that was not paid', () => {
+describe('a round never waits for its order', () => {
+  it('records the order its payment created', () => {
     const paid = applyAll(atPayStep(), [paymentA]);
 
-    expectRefused(applyEvent(paid, deliveredB), 'not-paid');
+    expect(paid.orderRef).toBe(ORDER);
+    expect(statusOf(paid, A)).toBe('paid');
   });
 
-  it('accepts the delivery for the agent that was paid', () => {
-    const delivered = applyAll(atPayStep(), [paymentA, deliveredA]);
+  it('finishes with its order still running, leaving the record intact', () => {
+    const finished = applyAll(atPayStep(), [paymentA, sentAwayA, sentAwayB, roundFinished]);
 
-    expect(statusOf(delivered, A)).toBe('delivered');
+    expect(finished.phase).toBe('round-finished');
+    expect(finished.orderRef).toBe(ORDER);
+    expect(statusOf(finished, A)).toBe('sent-away');
   });
 
-  it('refuses collecting before anything was delivered', () => {
+  it('lets the next round start straight away with its own starting state', () => {
+    const finished = applyAll(atPayStep(), [paymentA, sentAwayA, sentAwayB, roundFinished]);
+    expect(finished.phase).toBe('round-finished');
+
+    const next = createRoundState(ROUND + 1);
+
+    expect(next.round).toBe(ROUND + 1);
+    expect(next.phase).toBe('request');
+    expect(next.orderRef).toBeNull();
+    expect(next.agents).toEqual([]);
+  });
+
+  it('records no order when no payment went through', () => {
+    const caughtAndCleared = applyAll(createRoundState(ROUND), [
+      requested,
+      serviceChosen,
+      arrivedA,
+      pickedA,
+      startedA,
+      failedA,
+      sentAwayA,
+      roundFinished,
+    ]);
+
+    expect(caughtAndCleared.phase).toBe('round-finished');
+    expect(caughtAndCleared.orderRef).toBeNull();
+  });
+});
+
+describe('a payment that did not go through', () => {
+  it('leaves the round unpaid with no order', () => {
+    const after = applyAll(atPayStep(), [paymentFailedA]);
+
+    expect(after.orderRef).toBeNull();
+    expect(statusOf(after, A)).toBe('verified-passed');
+  });
+
+  it('does not use up the round"s one payment', () => {
+    const afterFailure = applyAll(atPayStep(), [paymentFailedA]);
+
+    const paid = applyAll(afterFailure, [paymentA]);
+
+    expect(paid.orderRef).toBe(ORDER);
+    expect(statusOf(paid, A)).toBe('paid');
+  });
+
+  it('still refuses a second payment that went through', () => {
     const paid = applyAll(atPayStep(), [paymentA]);
 
-    expectRefused(applyEvent(paid, collectedA), 'not-delivered');
-  });
-
-  it('accepts collecting after the delivery arrived', () => {
-    const collected = applyAll(atPayStep(), [paymentA, deliveredA, collectedA]);
-
-    expect(statusOf(collected, A)).toBe('collected');
-    expect(collected.phase).toBe('receive');
+    expectRefused(applyEvent(paid, paymentA), 'already-paid');
+    expectRefused(applyEvent(paid, paymentB), 'already-paid');
   });
 });
 
@@ -421,13 +461,14 @@ describe('sending an agent away', () => {
     expect(applyEvent(verifying, sentAwayA).outcome).toBe('accepted');
   });
 
-  it('accepts dismissing a paid agent whose delivery was not collected', () => {
+  it('accepts dismissing a paid agent whose order is still running', () => {
     const paid = applyAll(atPayStep(), [paymentA]);
 
     const after = applyAll(paid, [sentAwayA]);
 
     expect(statusOf(after, A)).toBe('sent-away');
-    expect(after.deliveryCollected).toBe(false);
+    // The dismissal does not erase what the round bought.
+    expect(after.orderRef).toBe(ORDER);
   });
 
   it('refuses dismissing an agent the round has never seen', () => {
@@ -437,9 +478,9 @@ describe('sending an agent away', () => {
   });
 
   it('leaves an agent that collected a delivery present until the player dismisses it', () => {
-    const collected = applyAll(atPayStep(), [paymentA, deliveredA, collectedA]);
+    const collected = applyAll(atPayStep(), [paymentA]);
 
-    expect(statusOf(collected, A)).toBe('collected');
+    expect(statusOf(collected, A)).toBe('paid');
     expect(agentsThatCanBeSentAway(collected)).toContain(A);
   });
 });
@@ -611,21 +652,14 @@ describe('finishing the round', () => {
     ]);
 
     expect(caughtAndCleared.phase).toBe('round-finished');
-    expect(caughtAndCleared.deliveryCollected).toBe(false);
+    expect(caughtAndCleared.orderRef).toBeNull();
   });
 
-  it('still records a collected delivery after that agent was sent away', () => {
-    const finished = applyAll(atPayStep(), [
-      paymentA,
-      deliveredA,
-      collectedA,
-      sentAwayA,
-      sentAwayB,
-      roundFinished,
-    ]);
+  it('still records its order after the paid agent was sent away', () => {
+    const finished = applyAll(atPayStep(), [paymentA, sentAwayA, sentAwayB, roundFinished]);
 
     expect(finished.phase).toBe('round-finished');
-    expect(finished.deliveryCollected).toBe(true);
+    expect(finished.orderRef).toBe(ORDER);
     expect(statusOf(finished, A)).toBe('sent-away');
   });
 });
@@ -714,7 +748,7 @@ describe('the helpers the UI will ask', () => {
       applyAll(createRoundState(ROUND), [requested, serviceChosen, arrivedA]),
       applyAll(createRoundState(ROUND), [requested, serviceChosen, arrivedA, sentAwayA]),
       atPayStep(),
-      applyAll(atPayStep(), [paymentA, deliveredA, collectedA]),
+      applyAll(atPayStep(), [paymentA]),
       applyAll(createRoundState(ROUND), [
         requested,
         serviceChosen,
@@ -756,8 +790,6 @@ describe('a whole successful round', () => {
       startedA,
       passedA,
       paymentA,
-      deliveredA,
-      collectedA,
     ]) {
       const result = applyEvent(state, event);
       expect(result.outcome).toBe('accepted');
@@ -767,7 +799,9 @@ describe('a whole successful round', () => {
 
     // Every one of the six steps was visited, in order.
     expect([...new Set(phases)]).toEqual([...ROUND_STEPS]);
-    expect(statusOf(state, A)).toBe('collected');
+    expect(statusOf(state, A)).toBe('paid');
+    expect(state.phase).toBe('receive');
+    expect(state.orderRef).toBe(ORDER);
     expect(state.chosenService).toBe('market data report');
   });
 });

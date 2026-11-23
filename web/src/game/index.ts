@@ -2,6 +2,7 @@ export * from './agent';
 export * from './delivery';
 export * from './event';
 export * from './ids';
+export * from './order-book';
 export * from './payment';
 export * from './round';
 export * from './round-state';
