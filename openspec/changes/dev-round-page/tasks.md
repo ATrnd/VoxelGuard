@@ -50,82 +50,100 @@ over uncommitted work.
       page module only, forbidding it the stand-ins and the `services` layer,
       with the session module exempt and the existing boundaries rules
       untouched; verify `npm run lint` passes
-- [ ] 3.5 Prove the rule bites: temporarily import `createFakeServices` into the
+- [x] 3.5 Prove the rule bites: temporarily import `createFakeServices` into the
       page module, confirm `npm run lint` refuses it, record the error text in
       the change, then delete the temporary import and verify `npm run lint`
       passes — **commit or stash before this probe**
 
 ## 4. The controls
 
-- [ ] 4.1 Add `web/src/dev/round-page.ts` with `mountDevRoundPage(host)` that
+- [x] 4.1 Add `web/src/dev/round-page.ts` with `mountDevRoundPage(host)` that
       takes a host element, builds a session from the cast chosen on the page,
       and renders the cast controls — which agents are in the round and what
       each turns out to be, plus payment-fails and delivery-fails switches;
       verify `npm run typecheck` passes
-- [ ] 4.2 Add a control for each action the runtime offers — request a round,
+- [x] 4.2 Add a control for each action the runtime offers — request a round,
       choose the service, an agent arrives, pick, verify, pay, send away, end
       the round, collect, retry — each carrying a `data-action` attribute, and
       the per-agent and per-order ones carrying the id they act on; verify
       `npm run typecheck` passes
-- [ ] 4.3 Verify `npm run test` passes with a case per control that pressing it
+- [x] 4.3 Verify `npm run test` passes with a case per control that pressing it
       reaches the runtime, found by its `data-action` rather than by its label
-- [ ] 4.4 Confirm nothing is disabled or hidden: verify `npm run test` passes
+- [x] 4.4 Confirm nothing is disabled or hidden: verify `npm run test` passes
       with cases that pay is pressable on an unverified agent and the refusal is
       shown with its reason, and that end-round is pressable with an agent still
       present and reports the rules' own reason
-- [ ] 4.5 Grep the page module for `disabled`, `hidden` and any comparison
+- [x] 4.5 Grep the page module for `disabled`, `hidden` and any comparison
       against an agent status, a round phase or an order status, and verify there
       is none — the harness re-derives no rule
 
 ## 5. The readouts
 
-- [ ] 5.1 Render the round readout from the runtime on every notice — the step
+- [x] 5.1 Render the round readout from the runtime on every notice — the step
       with its number and label, each agent with its status, every order with
       its status, and what is in flight — rewritten whole as plain text with no
       value kept beside the runtime; verify `npm run typecheck` passes
-- [ ] 5.2 Add the activity list: one line per notice — accepted event, rejected
+- [x] 5.2 Add the activity list: one line per notice — accepted event, rejected
       event, refused action — each naming the reason it carries; verify
       `npm run typecheck` passes
-- [ ] 5.3 Verify `npm run test` passes with cases that a round at verifying
+- [x] 5.3 Verify `npm run test` passes with cases that a round at verifying
       reads as step 4 with its label and the picked agent as verifying, and that
       a finished round still lists an order whose delivery is in flight
-- [ ] 5.4 Verify `npm run test` passes with a case that a delivery arriving by
+- [x] 5.4 Verify `npm run test` passes with a case that a delivery arriving by
       itself, with no control pressed, updates the readouts — proving they
       follow the subscription and not the controls
-- [ ] 5.5 Verify `npm run test` passes with a case that a caught villain's
+- [x] 5.5 Verify `npm run test` passes with a case that a caught villain's
       activity list shows the verification starting and then failing, revealing
       villain, and that every refusal entry names its reason
-- [ ] 5.6 Grep the page module for any state held outside the render — no
+- [x] 5.6 Grep the page module for any state held outside the render — no
       variable tracking the round, the orders or what is in flight, the activity
       list excepted — and verify there is none
 
 ## 6. Starting again, both ways
 
-- [ ] 6.1 Add the new-round control (`requestRound`, order book kept) and the
+- [x] 6.1 Add the new-round control (`requestRound`, order book kept) and the
       reset control (session discarded, old listener unsubscribed, a fresh
       session built from the cast as currently chosen, activity list cleared),
       labelled so the difference is plain; verify `npm run typecheck` passes
-- [ ] 6.2 Verify `npm run test` passes with a case that after a collected
+- [x] 6.2 Verify `npm run test` passes with a case that after a collected
       delivery, reset leaves a fresh first round, no orders, an empty activity
       list and nothing in flight
-- [ ] 6.3 Verify `npm run test` passes with a case that new-round keeps an
+- [x] 6.3 Verify `npm run test` passes with a case that new-round keeps an
       earlier order listed while starting a second round — the behaviour reset
       deliberately does not have
 
 ## 7. Watching an answer that has not arrived
 
-- [ ] 7.1 Add the hold switch (answers instant by default, `createHoldingGate`
+- [x] 7.1 Add the hold switch (answers instant by default, `createHoldingGate`
       when held) and a release control that is always present and never
       disabled; verify `npm run typecheck` passes
-- [ ] 7.2 Verify `npm run test` passes with a case that with answers held, a
+- [x] 7.2 Verify `npm run test` passes with a case that with answers held, a
       verification shows as in flight with no outcome recorded, and releasing
       produces the outcome
-- [ ] 7.3 Verify `npm run test` passes with a case that a payment asked for after
+- [x] 7.3 Verify `npm run test` passes with a case that a payment asked for after
       an earlier release is held in its turn rather than answering immediately
+
+## 7a. The runtime announces a wait when it starts
+
+Added during implementation, not planned: the harness showed `paying: no` while
+a payment was running. Agreed with the user before doing it, and recorded as a
+`round-runtime` spec delta. See design.md — Found while building.
+
+- [x] 7a.1 Route every change to what the runtime is waiting on through one
+      place in `web/src/services/round-runtime.ts` that mutates and then tells
+      watchers — the three starts and the three finishes — with no new state and
+      no rule touched; verify `npm run typecheck` passes
+- [x] 7a.2 Verify `npm run test` passes with cases that a watcher told about a
+      starting payment reads a payment in progress, that the delivery a payment
+      starts by itself is announced the same way, and that the existing
+      end-to-end tests are unaffected
+- [x] 7a.3 Confirm the runtime still decides no rule and records nothing new:
+      grep the module for a new event kind or status comparison, and verify the
+      in-flight view is still absent from the round, the orders and the events
 
 ## 8. Opening it, and saying how
 
-- [ ] 8.1 Add a pure `shouldMountRoundPage(search)` predicate reading the
+- [x] 8.1 Add a pure `shouldMountRoundPage(search)` predicate reading the
       `dev-round` marker, and verify `npm run test` passes with cases for the
       marker present, absent, and alongside other parameters
 - [ ] 8.2 Have `web/src/dev/index.ts` mount the page into a fresh element

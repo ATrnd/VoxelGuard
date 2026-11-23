@@ -487,4 +487,52 @@ describe('what is in flight', () => {
     await settle();
     expect(runtime.inFlight().verifying).toEqual([]);
   });
+
+  it('tells watchers when it starts waiting, not only when it stops', async () => {
+    const gate = createGate();
+    const { runtime } = build({}, gate);
+    openRound(runtime);
+    runtime.pickAgent(LEGIT);
+    runtime.verifyAgent(LEGIT);
+    await settle();
+    gate.release();
+    await settle();
+
+    // What the watcher could see each time it was told something changed.
+    const seen: boolean[] = [];
+    runtime.subscribe((notice) => {
+      if (notice.kind === 'state-changed') {
+        seen.push(runtime.inFlight().paying);
+      }
+    });
+
+    runtime.payAgent(LEGIT, AMOUNT);
+
+    // A payment starting is announced, and the announcement is not a notice
+    // behind: a watcher told about it reads a payment in progress, which is
+    // what a spinner needs.
+    expect(seen).toContain(true);
+  });
+
+  it('tells watchers when a delivery starts', async () => {
+    const gate = createGate();
+    const { runtime } = build({}, gate);
+    const delivering: (readonly OrderRef[])[] = [];
+    runtime.subscribe((notice) => {
+      if (notice.kind === 'state-changed') {
+        delivering.push(runtime.inFlight().delivering);
+      }
+    });
+
+    openRound(runtime);
+    runtime.pickAgent(LEGIT);
+    runtime.verifyAgent(LEGIT);
+    gate.release();
+    await settle();
+    runtime.payAgent(LEGIT, AMOUNT);
+    await settle();
+
+    // The delivery a payment starts by itself is announced the same way.
+    expect(delivering.some((orders) => orders.length > 0)).toBe(true);
+  });
 });

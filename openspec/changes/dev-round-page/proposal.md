@@ -79,6 +79,13 @@ beside the real one and lies about it. This one cannot ship at all.
   waiting gains a second way to hold answers — a gate that releases everyone
   waiting now and then holds again, so a sequence of asynchronous steps can be
   watched one at a time rather than only the first.
+- `round-runtime`: the requirement that what is in flight is visible gains the
+  obligation to **announce a wait when it starts**, not only when it ends. Found
+  by building the harness: the runtime sent `verification-started` before adding
+  the agent to its in-flight set, and started a payment with no notice at all,
+  so a watcher told "something changed" always read the previous answer. A
+  spinner would have appeared only once it was no longer needed. See design.md
+  — Found while building.
 
 ## Impact
 
@@ -87,7 +94,13 @@ beside the real one and lies about it. This one cannot ship at all.
   rewrite of `web/src/dev/README.md`, and the mount decision in
   `web/src/dev/index.ts`. `web/src/main.ts` keeps its single
   `import.meta.env.DEV` import of `dev` and gains nothing else. **No file in
-  `game`, `services`, `ui`, `scene`, `assets` or `shared` changes.**
+  `game`, `ui`, `scene`, `assets` or `shared` changes.**
+- **One change in `services`**, agreed during implementation rather than
+  planned: `round-runtime.ts` routes every change to what it is waiting on
+  through one place that then tells watchers. Six call sites, no new state, no
+  rule touched. The alternative — having the page re-render after each press —
+  would have hidden the gap from the harness while leaving it in place for the
+  real interface.
 - **Lint**: one rule added to `eslint.config.mjs`, restricting what the page
   module itself may import. The layer boundaries cannot help here — the page and
   the stand-ins are both in `dev`, so lint permits the import — and "the page

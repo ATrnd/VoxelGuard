@@ -147,6 +147,21 @@ export function createRoundRuntime(parts: RoundRuntimeParts): RoundRuntime {
     return refused(refusal);
   }
 
+  /**
+   * Change what the runtime is waiting on, and say so.
+   *
+   * Every start and finish of a wait goes through here. Without it the
+   * in-flight view is announced a notice late — the `verification-started`
+   * event is sent before the agent joins `verifying`, and a payment starts with
+   * no event at all — so a watcher told "something changed" would read the
+   * previous answer and a spinner would appear only once it was no longer
+   * needed. This is not game state and is still never recorded as an event.
+   */
+  function waiting(change: () => void): void {
+    change();
+    tell({ kind: 'state-changed' });
+  }
+
   function agentOf(agentId: AgentId): Agent | undefined {
     return roster[agentId];
   }
@@ -243,7 +258,7 @@ export function createRoundRuntime(parts: RoundRuntimeParts): RoundRuntime {
     }
 
     const askedInRound = round.round;
-    verifying.add(agentId);
+    waiting(() => verifying.add(agentId));
     void (async () => {
       let result: VerificationResult;
       try {
@@ -252,7 +267,7 @@ export function createRoundRuntime(parts: RoundRuntimeParts): RoundRuntime {
         // A service that throws is still an answer: the check could not be run.
         result = { outcome: 'unavailable', reason: 'the verification service failed' };
       }
-      verifying.delete(agentId);
+      waiting(() => verifying.delete(agentId));
 
       if (result.outcome === 'unavailable') {
         dispatch({
@@ -303,7 +318,9 @@ export function createRoundRuntime(parts: RoundRuntimeParts): RoundRuntime {
     const order = parts.newOrderRef();
     const askedInRound = round.round;
     const service = chosenService;
-    paying = true;
+    waiting(() => {
+      paying = true;
+    });
     void (async () => {
       let paid = false;
       try {
@@ -330,7 +347,9 @@ export function createRoundRuntime(parts: RoundRuntimeParts): RoundRuntime {
           reason: 'the payment service failed',
         });
       }
-      paying = false;
+      waiting(() => {
+        paying = false;
+      });
 
       // A successful payment starts its delivery by itself, in the background.
       if (paid) {
@@ -346,7 +365,7 @@ export function createRoundRuntime(parts: RoundRuntimeParts): RoundRuntime {
     if (delivering.has(order)) {
       return;
     }
-    delivering.add(order);
+    waiting(() => delivering.add(order));
     void (async () => {
       try {
         const result = await parts.delivery.collect(order);
@@ -373,7 +392,7 @@ export function createRoundRuntime(parts: RoundRuntimeParts): RoundRuntime {
           reason: 'the delivery service failed',
         });
       }
-      delivering.delete(order);
+      waiting(() => delivering.delete(order));
     })();
   }
 

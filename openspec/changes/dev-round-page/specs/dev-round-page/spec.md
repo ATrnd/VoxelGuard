@@ -136,9 +136,16 @@ to exercise a refusal.
 
 #### Scenario: Ending a round too early
 
-- **GIVEN** a round with an agent still present
+- **GIVEN** a round that has not yet reached picking an agent
 - **WHEN** the end-round control is pressed
 - **THEN** it is refused with the rules' own reason, and the round is unchanged
+
+#### Scenario: Watching something the runtime has only just started
+
+- **GIVEN** a payment that has been asked for and not yet answered
+- **WHEN** the readouts are read
+- **THEN** they say a payment is running, rather than catching up only once it
+  has finished
 
 ### Requirement: An answer that has not arrived yet can be watched
 

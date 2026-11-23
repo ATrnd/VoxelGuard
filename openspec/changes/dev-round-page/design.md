@@ -156,6 +156,43 @@ Both exist and they are not the same, so the page labels them plainly:
 - **Reset** throws the session away and builds another. Everything goes,
   including the orders — the closest thing to a reload, which is the point.
 
+## Found while building
+
+Two things the plan had wrong, both found by pressing the page's own buttons.
+Recorded here rather than quietly fixed.
+
+### The runtime announced a wait too late, so it fixed the runtime
+
+The in-flight readout showed `paying: no` while a payment was running. The cause
+was ordering, in three places: `verifyAgent` dispatched `verification-started`
+— which tells watchers — *before* adding the agent to `verifying`; `payAgent`
+set `paying = true` with no notice at all; and `askForDelivery` added to
+`delivering` after the event that had already been announced. A watcher told
+"something changed" therefore always read the previous answer, and a payment
+starting was never announced at all.
+
+That is a defect against what `round-runtime` already intended — "in-flight
+calls are reported in state changes, which is what a spinner needs" — so the
+fix belongs in the runtime, not in the page: every start and finish of a wait
+now goes through one `waiting(change)` helper that mutates and then tells. Six
+call sites, no new state, no rule touched, and a `round-runtime` spec delta
+records the obligation.
+
+The rejected alternative was re-rendering the page after each press. It would
+have made the harness look right while leaving the real interface with a
+spinner that appears only once it is no longer needed.
+
+### A spec scenario was wrong about the rules
+
+The first draft had "ending a round with an agent still present is refused". It
+is not: `endRound` is all-or-nothing and dismisses everyone present first, so it
+is accepted — the page's own `ends the round` test proves it. The scenario now
+uses the refusal the rules actually give, `not-reached-picking`, which a round
+earns by trying to finish before it has reached picking an agent.
+
+Worth noting what caught it: a scenario stated as given/when/then, turned
+straight into a test, failed. Prose would not have.
+
 ## Risks / Trade-offs
 
 - **The harness drifts into looking like a design** → the spec forbids it, the
