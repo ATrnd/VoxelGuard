@@ -2,9 +2,26 @@ import { describe, expect, it } from 'vitest';
 
 import { toAgentId, toAgentTokenId, toAmount, toOrderRef, UNESTABLISHED_ROLE } from '../game/index';
 import type { Agent, LegitAgent } from '../game/index';
-import { createFakeServices, createGate } from './fake-services';
+import { createFakeServices, createGate, createHoldingGate } from './fake-services';
 
 const A = toAgentId('agent-a');
+
+/** Let every pending microtask settle. No timers, so this is instant. */
+async function settle(): Promise<void> {
+  for (let i = 0; i < 25; i += 1) {
+    await Promise.resolve();
+  }
+}
+
+/** Watch whether a promise has answered yet, without waiting on it. */
+function track<T>(promise: Promise<T>): { readonly pending: Promise<T>; answered: boolean } {
+  const watched = { pending: promise, answered: false };
+  watched.pending = promise.then((value) => {
+    watched.answered = true;
+    return value;
+  });
+  return watched;
+}
 
 function anAgent(overrides: Partial<Agent> = {}): Agent {
   return {
@@ -144,5 +161,56 @@ describe('waiting is simulated without really waiting', () => {
 
     await expect(pending).resolves.toEqual({ outcome: 'passed', role: 'legit' });
     expect(answered).toBe(true);
+  });
+
+  it('is open from then on once released', async () => {
+    const gate = createGate();
+    const fakes = createFakeServices({ roles: { [A]: 'legit' } }, gate);
+
+    gate.release();
+
+    // Asked for after the release, and never released again.
+    await expect(fakes.verification.verify(anAgent())).resolves.toEqual({
+      outcome: 'passed',
+      role: 'legit',
+    });
+  });
+});
+
+describe('a gate that holds again', () => {
+  it('releases what is waiting and holds the next answer', async () => {
+    const gate = createHoldingGate();
+    const fakes = createFakeServices({ roles: { [A]: 'legit' } }, gate);
+
+    const first = track(fakes.verification.verify(anAgent()));
+    await settle();
+    expect(first.answered).toBe(false);
+
+    gate.release();
+    await expect(first.pending).resolves.toEqual({ outcome: 'passed', role: 'legit' });
+
+    // The second answer is asked for after that release, so it is held in its
+    // turn rather than passing straight through.
+    const second = track(fakes.verification.verify(anAgent()));
+    await settle();
+    expect(second.answered).toBe(false);
+
+    gate.release();
+    await expect(second.pending).resolves.toEqual({ outcome: 'passed', role: 'legit' });
+  });
+
+  it('does nothing when released with nothing waiting', async () => {
+    const gate = createHoldingGate();
+    const fakes = createFakeServices({ roles: { [A]: 'legit' } }, gate);
+
+    gate.release();
+
+    // The release was not stored up: the next answer is still held back.
+    const held = track(fakes.verification.verify(anAgent()));
+    await settle();
+    expect(held.answered).toBe(false);
+
+    gate.release();
+    await expect(held.pending).resolves.toEqual({ outcome: 'passed', role: 'legit' });
   });
 });

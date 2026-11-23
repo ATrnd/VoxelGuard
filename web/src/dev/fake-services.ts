@@ -54,7 +54,7 @@ export type Gate = {
   readonly release: () => void;
 };
 
-/** A gate that holds answers until `release` is called. */
+/** A gate that holds answers until `release` is called, and is open from then on. */
 export function createGate(): Gate {
   let waiters: (() => void)[] = [];
   let open = false;
@@ -69,6 +69,37 @@ export function createGate(): Gate {
       }),
     release: () => {
       open = true;
+      const pending = waiters;
+      waiters = [];
+      pending.forEach((resolve) => {
+        resolve();
+      });
+    },
+  };
+}
+
+/**
+ * A gate that lets through only what is waiting when it is released, and then
+ * holds again.
+ *
+ * The difference from {@link createGate} is the whole point: there, one release
+ * opens the gate for good, so only the first held answer can ever be watched.
+ * Here each release frees exactly the answers outstanding at that moment, so a
+ * verification, then a payment, then a delivery can be watched one at a time.
+ *
+ * Releasing with nothing waiting does nothing — it is not stored up for the
+ * next answer.
+ */
+export function createHoldingGate(): Gate {
+  let waiters: (() => void)[] = [];
+  return {
+    wait: () =>
+      new Promise<void>((resolve) => {
+        waiters.push(resolve);
+      }),
+    release: () => {
+      // Taken before resolving: a waiter that asks again in response to being
+      // freed must be held, not freed by the release that woke it.
       const pending = waiters;
       waiters = [];
       pending.forEach((resolve) => {

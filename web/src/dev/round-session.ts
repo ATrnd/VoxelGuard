@@ -1,0 +1,145 @@
+/**
+ * One session of the developer harness: the single place that builds a runtime.
+ *
+ * This is the only module in the harness that names the stand-in services or
+ * the runtime implementation. It hands back the runtime as the game-layer
+ * `RoundRuntime` interface — exactly what the real interface will be given by
+ * `main.ts` — plus an opaque way to release held answers. The page module can
+ * therefore reach nothing but the interface, which is enforced by a lint rule
+ * scoped to that module rather than left to good intentions.
+ *
+ * See openspec/specs/dev-round-page.
+ */
+
+import {
+  toAgentId,
+  toAgentTokenId,
+  UNESTABLISHED_ROLE,
+  type Agent,
+  type AgentId,
+  type RoundRuntime,
+} from '../game/index';
+import { createRoundRuntime } from '../services/round-runtime';
+
+import {
+  createFakeServices,
+  createGate,
+  createHoldingGate,
+  type FakeAgentRole,
+  type FakeServicesConfig,
+  type Gate,
+} from './fake-services';
+
+/**
+ * What an agent in the cast turns out to be, in the harness's own words.
+ *
+ * `outage` rather than the stand-ins' `unreachable`, because that is what the
+ * harness is showing: not a kind of agent, but a check that could not be run.
+ * The translation lives here, at the same seam the real interface will need it.
+ */
+export type CastRole = 'legit' | 'villain' | 'stranger' | 'outage';
+
+export const CAST_ROLES: readonly CastRole[] = ['legit', 'villain', 'stranger', 'outage'];
+
+/** Who is in the round, and what each turns out to be when verified. */
+export type CastMember = {
+  readonly agentId: AgentId;
+  readonly role: CastRole;
+};
+
+/** The whole setup of a round: who is in it and what the services do. */
+export type Cast = {
+  readonly members: readonly CastMember[];
+  /** When true, every payment fails. */
+  readonly paymentFails: boolean;
+  /** When true, every delivery fails. */
+  readonly deliveryFails: boolean;
+  /** When true, answers are held back until released. */
+  readonly holdAnswers: boolean;
+};
+
+/** The agent id the harness uses for each role, named for what it is. */
+export function castAgentId(role: CastRole): AgentId {
+  return toAgentId(`agent-${role}`);
+}
+
+/** The cast the harness starts with: one legit agent, everything succeeding. */
+export function defaultCast(): Cast {
+  return {
+    members: [{ agentId: castAgentId('legit'), role: 'legit' }],
+    paymentFails: false,
+    deliveryFails: false,
+    holdAnswers: false,
+  };
+}
+
+/** The stand-ins' word for what the harness calls `outage`. */
+function toFakeRole(role: CastRole): FakeAgentRole {
+  return role === 'outage' ? 'unreachable' : role;
+}
+
+/**
+ * The agent a cast member arrives as.
+ *
+ * A stranger claims no on-chain token, which the stand-ins treat as deciding
+ * the matter by itself; everyone else claims the legit merchant token. This is
+ * identity only — nothing here says what an agent looks like, which is still an
+ * open decision.
+ */
+export function castAgent(member: CastMember): Agent {
+  return {
+    id: member.agentId,
+    displayName: member.agentId,
+    claimedService: 'market data report',
+    claimedTokenId: member.role === 'stranger' ? null : toAgentTokenId('1309'),
+    roleKnowledge: UNESTABLISHED_ROLE,
+  };
+}
+
+/** A built runtime, and the only other thing the page is allowed to hold. */
+export type RoundSession = {
+  readonly runtime: RoundRuntime;
+  /** Let through whatever answer is waiting now. Does nothing when none is. */
+  readonly release: () => void;
+  /** The agents this session's cast can send in, in cast order. */
+  readonly arrivals: readonly Agent[];
+};
+
+export function createRoundSession(cast: Cast): RoundSession {
+  const roles: Record<string, FakeAgentRole> = {};
+  cast.members.forEach((member) => {
+    roles[member.agentId] = toFakeRole(member.role);
+  });
+
+  const config: FakeServicesConfig = {
+    roles,
+    ...(cast.paymentFails ? { paymentFails: 'the stand-in was set to fail payments' } : {}),
+    ...(cast.deliveryFails ? { deliveryFails: 'the stand-in was set to fail deliveries' } : {}),
+  };
+
+  const gate = gateFor(cast);
+  const fakes = createFakeServices(config, gate);
+
+  return {
+    runtime: createRoundRuntime(fakes),
+    release: gate.release,
+    arrivals: cast.members.map(castAgent),
+  };
+}
+
+/**
+ * How this session's answers arrive.
+ *
+ * Held: a gate that frees only what is waiting now, so a verification, then a
+ * payment, then a delivery can each be watched in progress. Not held: the
+ * one-shot gate, released before anything can wait on it, so every answer is
+ * instant and the release control has nothing to do.
+ */
+function gateFor(cast: Cast): Gate {
+  if (cast.holdAnswers) {
+    return createHoldingGate();
+  }
+  const open = createGate();
+  open.release();
+  return open;
+}

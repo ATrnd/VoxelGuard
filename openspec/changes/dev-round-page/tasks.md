@@ -6,47 +6,47 @@ over uncommitted work.
 
 ## 1. A DOM for the tests
 
-- [ ] 1.1 Add `happy-dom` to `web`'s dev dependencies, pinned to an exact
+- [x] 1.1 Add `happy-dom` to `web`'s dev dependencies, pinned to an exact
       version like every other dependency; verify `npm install` succeeds and
       `npm run check` still exits 0 with no test behaviour changed
-- [ ] 1.2 Confirm the workspace's test environment is untouched: verify
+- [x] 1.2 Confirm the workspace's test environment is untouched: verify
       `web/vite.config.ts` names no test environment and the existing 185 web
       tests still run in Node
 
 ## 2. A gate that holds again
 
-- [ ] 2.1 Add `createHoldingGate()` to `web/src/dev/fake-services.ts` — release
+- [x] 2.1 Add `createHoldingGate()` to `web/src/dev/fake-services.ts` — release
       resolves whoever is waiting at that moment and leaves the gate closed —
       exposed as the same `Gate` type the stand-ins already accept, with no
       change to `createGate`; verify `npm run typecheck` passes
-- [ ] 2.2 Verify `npm run test` passes with cases that a held answer is in
+- [x] 2.2 Verify `npm run test` passes with cases that a held answer is in
       progress until released, that an answer asked for after a release is held
       again, and that releasing with nothing waiting does nothing — the three
       scenarios the `fake-services` delta adds
-- [ ] 2.3 Verify `npm run test` passes with a case that `createGate` still opens
+- [x] 2.3 Verify `npm run test` passes with a case that `createGate` still opens
       for good, so the two gates are visibly different and the existing
       behaviour is unchanged
-- [ ] 2.4 Confirm neither gate reads a clock or uses randomness: grep
+- [x] 2.4 Confirm neither gate reads a clock or uses randomness: grep
       `fake-services.ts` for `Date`, `now`, `Math.random`, `setTimeout` and
       `setInterval`, and verify there are no matches
 
 ## 3. The session: the one place that builds a runtime
 
-- [ ] 3.1 Add `web/src/dev/round-session.ts` exporting a cast type in the
+- [x] 3.1 Add `web/src/dev/round-session.ts` exporting a cast type in the
       harness's own vocabulary (`legit`, `villain`, `stranger`, `outage`) and
       `createRoundSession(cast)` returning `{ runtime: RoundRuntime, release }`,
       translating `outage` to the stand-ins' `unreachable`; verify
       `npm run typecheck` passes
-- [ ] 3.2 Have the session build the agents the cast names — `agent-legit`,
+- [x] 3.2 Have the session build the agents the cast names — `agent-legit`,
       `agent-villain`, `agent-stranger`, `agent-outage`, a stranger claiming no
       on-chain token and the rest claiming token 1309 — and expose them as
       game-layer `Agent` values for the arrival control to feed in; verify
       `npm run typecheck` passes
-- [ ] 3.3 Verify `npm run test` passes with cases that a session's runtime
+- [x] 3.3 Verify `npm run test` passes with cases that a session's runtime
       accepts a requested round, that each cast role verifies as exactly what it
       was chosen to be, and that a configured payment or delivery failure
       reaches the order
-- [ ] 3.4 Add a `no-restricted-imports` rule in `eslint.config.mjs` scoped to the
+- [x] 3.4 Add a `no-restricted-imports` rule in `eslint.config.mjs` scoped to the
       page module only, forbidding it the stand-ins and the `services` layer,
       with the session module exempt and the existing boundaries rules
       untouched; verify `npm run lint` passes

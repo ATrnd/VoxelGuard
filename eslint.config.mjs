@@ -106,6 +106,33 @@ export default defineConfig([
     },
   },
 
+  /**
+   * The developer round page reaches the game only through the runtime
+   * interface, exactly as the real UI will.
+   *
+   * The layer boundaries above cannot enforce this: the page and the stand-in
+   * services are both `dev`, so they are free to import each other. Building
+   * the runtime is `round-session.ts`'s job alone — it is the exemption, which
+   * is why this rule names one file rather than the layer.
+   */
+  {
+    files: ['web/src/dev/round-page.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['**/fake-services', '**/services', '**/services/*'],
+              message:
+                'The round page talks to the game only through RoundRuntime. Build the runtime in round-session.ts.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+
   {
     files: ['server/src/**/*.ts'],
     languageOptions: { globals: globals.node },
