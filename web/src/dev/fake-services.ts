@@ -1,0 +1,191 @@
+/**
+ * Stand-in verify, pay and deliver services, for tests and development only.
+ *
+ * They live in the dev layer because nothing but the entry file may import it,
+ * and the production build has been proven to exclude the layer entirely — so a
+ * stand-in cannot be wired into what players receive, even by accident.
+ *
+ * Deterministic by construction: the same configuration always answers the
+ * same way. Delays are gates the caller releases, never timers, so an async
+ * test is instant and never reads a clock.
+ *
+ * See openspec/specs/fake-services.
+ */
+
+import type {
+  Agent,
+  AgentId,
+  Amount,
+  DeliveryPort,
+  DeliveryResult,
+  LegitAgent,
+  OrderRef,
+  PaymentPort,
+  PaymentResult,
+  VerificationPort,
+  VerificationResult,
+} from '../game/index';
+
+/** Unique marker proving the stand-ins never reach a production build. */
+export const FAKE_SERVICES_SENTINEL = 'VG_FAKE_SERVICES_ONLY_7b2e51';
+
+/** What a configured agent turns out to be when verified. */
+export type FakeAgentRole = 'legit' | 'villain' | 'stranger' | 'unreachable';
+
+export type FakeServicesConfig = {
+  /** What each agent turns out to be. An unlisted agent is a stranger. */
+  readonly roles?: { readonly [agentId: string]: FakeAgentRole };
+  /** When set, every payment fails with this reason. */
+  readonly paymentFails?: string;
+  /** When set, every delivery fails with this reason. */
+  readonly deliveryFails?: string;
+  /** When set, the first delivery per order fails with this reason, then succeeds. */
+  readonly deliveryFailsOnce?: string;
+};
+
+/**
+ * Holds answers back until released, so a test can observe something being in
+ * progress without waiting for real time to pass.
+ */
+export type Gate = {
+  /** Called by the stand-ins before answering. */
+  readonly wait: () => Promise<void>;
+  /** Let every held answer through. */
+  readonly release: () => void;
+};
+
+/** A gate that holds answers until `release` is called. */
+export function createGate(): Gate {
+  let waiters: (() => void)[] = [];
+  let open = false;
+  return {
+    wait: () =>
+      new Promise<void>((resolve) => {
+        if (open) {
+          resolve();
+          return;
+        }
+        waiters.push(resolve);
+      }),
+    release: () => {
+      open = true;
+      const pending = waiters;
+      waiters = [];
+      pending.forEach((resolve) => {
+        resolve();
+      });
+    },
+  };
+}
+
+/** A gate that never holds anything back. */
+const openGate: Gate = { wait: () => Promise.resolve(), release: () => undefined };
+
+/** A payment the stand-in was asked to make. */
+export type PaymentAsked = {
+  readonly order: OrderRef;
+  readonly agentId: AgentId;
+  readonly amount: Amount;
+};
+
+export type FakeServices = {
+  readonly verification: VerificationPort;
+  readonly payment: PaymentPort;
+  readonly delivery: DeliveryPort;
+  /** A fresh order reference per call: order-1, order-2, and so on. */
+  readonly newOrderRef: () => OrderRef;
+  /** How many times each service was asked, for tests about double-clicking. */
+  readonly calls: () => { readonly verify: number; readonly pay: number; readonly collect: number };
+  /** What each payment was asked to do, in order, so a test can check it. */
+  readonly payments: () => readonly PaymentAsked[];
+};
+
+export function createFakeServices(
+  config: FakeServicesConfig = {},
+  gate: Gate = openGate,
+): FakeServices {
+  const roles = config.roles ?? {};
+  let verifyCalls = 0;
+  let payCalls = 0;
+  let collectCalls = 0;
+  let orderCount = 0;
+  const deliveriesAttempted = new Set<string>();
+  const paymentsAsked: PaymentAsked[] = [];
+
+  function roleOf(agentId: AgentId): FakeAgentRole {
+    return roles[agentId] ?? 'stranger';
+  }
+
+  const verification: VerificationPort = {
+    verify: async (agent: Agent): Promise<VerificationResult> => {
+      verifyCalls += 1;
+      await gate.wait();
+
+      // An agent with no on-chain record is a stranger, whatever it was
+      // configured as. The absence of a record decides it — the obligation
+      // recorded by the service interfaces change.
+      if (agent.claimedTokenId === null) {
+        return { outcome: 'failed', role: 'stranger' };
+      }
+
+      switch (roleOf(agent.id)) {
+        case 'legit':
+          return { outcome: 'passed', role: 'legit' };
+        case 'villain':
+          return { outcome: 'failed', role: 'villain' };
+        case 'stranger':
+          return { outcome: 'failed', role: 'stranger' };
+        case 'unreachable':
+          return { outcome: 'unavailable', reason: 'the stand-in was set to be unreachable' };
+      }
+    },
+  };
+
+  const payment: PaymentPort = {
+    pay: async (order: OrderRef, agent: LegitAgent, amount: Amount): Promise<PaymentResult> => {
+      payCalls += 1;
+      paymentsAsked.push({ order, agentId: agent.id, amount });
+      await gate.wait();
+      if (config.paymentFails !== undefined) {
+        return { outcome: 'failed', reason: config.paymentFails };
+      }
+      return { outcome: 'paid', transactionRef: `tx-for-${order}` };
+    },
+  };
+
+  const delivery: DeliveryPort = {
+    collect: async (order: OrderRef): Promise<DeliveryResult> => {
+      collectCalls += 1;
+      const firstAttempt = !deliveriesAttempted.has(order);
+      deliveriesAttempted.add(order);
+      await gate.wait();
+
+      if (config.deliveryFails !== undefined) {
+        return { outcome: 'failed', reason: config.deliveryFails };
+      }
+      if (config.deliveryFailsOnce !== undefined && firstAttempt) {
+        return { outcome: 'failed', reason: config.deliveryFailsOnce };
+      }
+      return {
+        outcome: 'delivered',
+        delivery: {
+          deliveryRef: `delivery-for-${order}`,
+          viewHandle: `view-${order}`,
+          downloadHandle: `download-${order}`,
+        },
+      };
+    },
+  };
+
+  return {
+    verification,
+    payment,
+    delivery,
+    newOrderRef: (): OrderRef => {
+      orderCount += 1;
+      return `order-${orderCount}` as OrderRef;
+    },
+    calls: () => ({ verify: verifyCalls, pay: payCalls, collect: collectCalls }),
+    payments: () => [...paymentsAsked],
+  };
+}

@@ -1,0 +1,490 @@
+/**
+ * Whole rounds driven through the runtime with the stand-in services.
+ *
+ * These live in the dev layer rather than beside the runtime because the lint
+ * boundaries govern test files too and nothing but the entry file may import
+ * `dev` — which is exactly what keeps a stand-in out of production. `dev` may
+ * import `services`, so the runtime is reachable from here.
+ */
+
+import { describe, expect, it } from 'vitest';
+
+import {
+  toAgentId,
+  toAgentTokenId,
+  toAmount,
+  toServiceId,
+  UNESTABLISHED_ROLE,
+  type Agent,
+  type AgentId,
+  type OrderRef,
+  type RoundRuntime,
+  type RuntimeNotice,
+} from '../game/index';
+import { createRoundRuntime } from '../services/round-runtime';
+import {
+  createFakeServices,
+  createGate,
+  type FakeServicesConfig,
+  type Gate,
+} from './fake-services';
+
+const LEGIT = toAgentId('agent-legit');
+const VILLAIN = toAgentId('agent-villain');
+const SERVICE = toServiceId('market-data');
+const AMOUNT = toAmount('12.500000');
+
+/** Let every pending microtask settle. No timers, so this is instant. */
+async function settle(): Promise<void> {
+  for (let i = 0; i < 25; i += 1) {
+    await Promise.resolve();
+  }
+}
+
+function anAgent(id: AgentId, hasToken = true): Agent {
+  return {
+    id,
+    displayName: id,
+    claimedService: 'market data report',
+    claimedTokenId: hasToken ? toAgentTokenId('1309') : null,
+    roleKnowledge: UNESTABLISHED_ROLE,
+  };
+}
+
+function build(config: FakeServicesConfig = {}, gate?: Gate) {
+  const fakes = createFakeServices(
+    { roles: { [LEGIT]: 'legit', [VILLAIN]: 'villain' }, ...config },
+    gate,
+  );
+  const runtime = createRoundRuntime(fakes);
+  const notices: RuntimeNotice[] = [];
+  runtime.subscribe((notice) => notices.push(notice));
+  return { fakes, runtime, notices };
+}
+
+/** Request, choose a service, and let the named agents arrive. */
+function openRound(runtime: RoundRuntime, agents: readonly AgentId[] = [LEGIT]): void {
+  runtime.requestRound();
+  runtime.chooseService(SERVICE);
+  agents.forEach((id) => runtime.agentArrives(anAgent(id)));
+}
+
+function onlyOrder(runtime: RoundRuntime): OrderRef {
+  const refs = Object.keys(runtime.orders());
+  expect(refs).toHaveLength(1);
+  return refs[0] as OrderRef;
+}
+
+describe('buying from the legit agent', () => {
+  it('runs the whole round and collects the delivery', async () => {
+    const { runtime } = build();
+    openRound(runtime);
+
+    runtime.pickAgent(LEGIT);
+    runtime.verifyAgent(LEGIT);
+    await settle();
+
+    expect(runtime.round().phase).toBe('pay');
+
+    runtime.payAgent(LEGIT, AMOUNT);
+    await settle();
+
+    // The delivery started by itself and has already arrived.
+    const order = onlyOrder(runtime);
+    expect(runtime.orders()[order]?.status.kind).toBe('delivered');
+
+    runtime.collectDelivery(order);
+    expect(runtime.orders()[order]?.status.kind).toBe('collected');
+    expect(runtime.round().orderRef).toBe(order);
+  });
+});
+
+describe('catching a villain', () => {
+  it('returns to picking and lets the legit agent be bought from instead', async () => {
+    const { runtime } = build();
+    openRound(runtime, [VILLAIN, LEGIT]);
+
+    runtime.pickAgent(VILLAIN);
+    runtime.verifyAgent(VILLAIN);
+    await settle();
+
+    expect(runtime.round().phase).toBe('pick-agent');
+
+    runtime.pickAgent(LEGIT);
+    runtime.verifyAgent(LEGIT);
+    await settle();
+    runtime.payAgent(LEGIT, AMOUNT);
+    await settle();
+
+    expect(runtime.orders()[onlyOrder(runtime)]?.agentId).toBe(LEGIT);
+  });
+});
+
+describe('an outage', () => {
+  it('leaves the agent unverified and lets the verification be retried', async () => {
+    const { runtime } = build({ roles: { [LEGIT]: 'unreachable' } });
+    openRound(runtime);
+    runtime.pickAgent(LEGIT);
+
+    runtime.verifyAgent(LEGIT);
+    await settle();
+
+    const status = runtime.round().agents.find((a) => a.agentId === LEGIT)?.status;
+    expect(status).toBe('check-unavailable');
+    expect(runtime.round().phase).toBe('verify');
+
+    // Paying is still refused: an outage is not a verdict.
+    expect(runtime.payAgent(LEGIT, AMOUNT)).toEqual({
+      outcome: 'refused',
+      refusal: 'not-verified',
+    });
+
+    // Retrying the verification is accepted.
+    expect(runtime.verifyAgent(LEGIT).outcome).toBe('accepted');
+  });
+});
+
+describe('a payment failure', () => {
+  it('leaves the round unpaid and lets the player pay again', async () => {
+    const { fakes, runtime } = build({ paymentFails: 'insufficient funds' });
+    openRound(runtime);
+    runtime.pickAgent(LEGIT);
+    runtime.verifyAgent(LEGIT);
+    await settle();
+
+    runtime.payAgent(LEGIT, AMOUNT);
+    await settle();
+
+    expect(runtime.round().orderRef).toBeNull();
+    expect(runtime.orders()).toEqual({});
+    // The failure did not use up the round's one payment.
+    expect(runtime.payAgent(LEGIT, AMOUNT).outcome).toBe('accepted');
+    await settle();
+    expect(fakes.calls().pay).toBe(2);
+  });
+});
+
+describe('a delivery failure', () => {
+  it('can be retried for free and then collected', async () => {
+    const { fakes, runtime } = build({ deliveryFailsOnce: 'report not ready' });
+    openRound(runtime);
+    runtime.pickAgent(LEGIT);
+    runtime.verifyAgent(LEGIT);
+    await settle();
+    runtime.payAgent(LEGIT, AMOUNT);
+    await settle();
+
+    const order = onlyOrder(runtime);
+    expect(runtime.orders()[order]?.status.kind).toBe('delivery-failed');
+
+    runtime.retryDelivery(order);
+    await settle();
+
+    expect(runtime.orders()[order]?.status.kind).toBe('delivered');
+    // Nothing further was paid for the retry.
+    expect(fakes.calls().pay).toBe(1);
+
+    runtime.collectDelivery(order);
+    expect(runtime.orders()[order]?.status.kind).toBe('collected');
+  });
+});
+
+describe('ending a round with nothing bought', () => {
+  it('sends everyone away, finishes, and records no order', () => {
+    const { runtime } = build();
+    openRound(runtime, [VILLAIN, LEGIT]);
+
+    expect(runtime.endRound().outcome).toBe('accepted');
+
+    expect(runtime.round().phase).toBe('round-finished');
+    expect(runtime.round().orderRef).toBeNull();
+    expect(runtime.round().agents.every((a) => a.status === 'sent-away')).toBe(true);
+  });
+});
+
+describe('an order outliving its round', () => {
+  it('delivers and is collected after the round is over', async () => {
+    const gate = createGate();
+    const { runtime } = build({}, gate);
+    openRound(runtime);
+    runtime.pickAgent(LEGIT);
+    runtime.verifyAgent(LEGIT);
+    gate.release();
+    await settle();
+
+    runtime.payAgent(LEGIT, AMOUNT);
+    await settle();
+    const order = onlyOrder(runtime);
+
+    runtime.endRound();
+    expect(runtime.round().phase).toBe('round-finished');
+
+    // The delivery already arrived; collecting still works after the end.
+    expect(runtime.collectDelivery(order).outcome).toBe('accepted');
+    expect(runtime.orders()[order]?.status.kind).toBe('collected');
+  });
+
+  it('lets a new round start while an earlier order is still delivering', async () => {
+    const gate = createGate();
+    const { runtime } = build({}, gate);
+
+    // First round: pay, with the delivery held back.
+    runtime.requestRound();
+    runtime.chooseService(SERVICE);
+    runtime.agentArrives(anAgent(LEGIT));
+    runtime.pickAgent(LEGIT);
+    runtime.verifyAgent(LEGIT);
+    gate.release();
+    await settle();
+    runtime.payAgent(LEGIT, AMOUNT);
+    await settle();
+
+    const order = onlyOrder(runtime);
+    runtime.endRound();
+
+    // A new round starts immediately, with its own state.
+    expect(runtime.requestRound().outcome).toBe('accepted');
+    expect(runtime.round().round).toBe(2);
+    expect(runtime.round().agents).toEqual([]);
+    expect(runtime.round().orderRef).toBeNull();
+
+    // The earlier order is still there and still collectable.
+    expect(runtime.orders()[order]?.round).toBe(1);
+    expect(runtime.collectDelivery(order).outcome).toBe('accepted');
+  });
+
+  it('keeps an order whose agent was sent away', async () => {
+    const { runtime } = build();
+    openRound(runtime);
+    runtime.pickAgent(LEGIT);
+    runtime.verifyAgent(LEGIT);
+    await settle();
+    runtime.payAgent(LEGIT, AMOUNT);
+    await settle();
+
+    const order = onlyOrder(runtime);
+    runtime.sendAgentAway(LEGIT);
+
+    expect(runtime.orders()[order]?.status.kind).toBe('delivered');
+    expect(runtime.collectDelivery(order).outcome).toBe('accepted');
+  });
+});
+
+describe('double-clicking', () => {
+  it('asks the payment service only once', async () => {
+    const gate = createGate();
+    const { fakes, runtime } = build({}, gate);
+    openRound(runtime, [LEGIT, VILLAIN]);
+    runtime.pickAgent(LEGIT);
+    runtime.verifyAgent(LEGIT);
+    gate.release();
+    await settle();
+
+    const first = runtime.payAgent(LEGIT, AMOUNT);
+    const again = runtime.payAgent(LEGIT, AMOUNT);
+
+    expect(first.outcome).toBe('accepted');
+    expect(again).toEqual({ outcome: 'refused', refusal: 'payment-already-running' });
+    expect(fakes.calls().pay).toBe(1);
+  });
+
+  it('refuses paying a different agent while a payment is running', async () => {
+    const gate = createGate();
+    const { fakes, runtime } = build({ roles: { [LEGIT]: 'legit', [VILLAIN]: 'legit' } }, gate);
+    openRound(runtime, [LEGIT, VILLAIN]);
+    runtime.pickAgent(LEGIT);
+    runtime.verifyAgent(LEGIT);
+    runtime.verifyAgent(VILLAIN);
+    gate.release();
+    await settle();
+
+    runtime.payAgent(LEGIT, AMOUNT);
+    const other = runtime.payAgent(VILLAIN, AMOUNT);
+
+    expect(other).toEqual({ outcome: 'refused', refusal: 'payment-already-running' });
+    expect(fakes.calls().pay).toBe(1);
+  });
+
+  it('asks the delivery service only once for retry and for collect', async () => {
+    const { fakes, runtime } = build({ deliveryFails: 'report not ready' });
+    openRound(runtime);
+    runtime.pickAgent(LEGIT);
+    runtime.verifyAgent(LEGIT);
+    await settle();
+    runtime.payAgent(LEGIT, AMOUNT);
+    await settle();
+
+    const order = onlyOrder(runtime);
+    const callsAfterAutoDelivery = fakes.calls().collect;
+
+    runtime.retryDelivery(order);
+    const againImmediately = runtime.retryDelivery(order);
+
+    expect(againImmediately).toEqual({ outcome: 'refused', refusal: 'delivery-already-running' });
+    expect(fakes.calls().collect).toBe(callsAfterAutoDelivery + 1);
+  });
+
+  it('refuses a second verification of the same agent while one is running', async () => {
+    const gate = createGate();
+    const { fakes, runtime } = build({}, gate);
+    openRound(runtime);
+    runtime.pickAgent(LEGIT);
+
+    runtime.verifyAgent(LEGIT);
+    const again = runtime.verifyAgent(LEGIT);
+
+    expect(again).toEqual({ outcome: 'refused', refusal: 'verification-already-running' });
+    expect(fakes.calls().verify).toBe(1);
+
+    gate.release();
+    await settle();
+  });
+});
+
+describe('the core rule, through the runtime', () => {
+  it('refuses paying an unverified agent and asks no payment service', () => {
+    const { fakes, runtime } = build();
+    openRound(runtime);
+    runtime.pickAgent(LEGIT);
+
+    expect(runtime.payAgent(LEGIT, AMOUNT)).toEqual({
+      outcome: 'refused',
+      refusal: 'not-verified',
+    });
+    expect(fakes.calls().pay).toBe(0);
+  });
+
+  it('refuses paying a villain whose verification failed', async () => {
+    const { fakes, runtime } = build();
+    openRound(runtime, [VILLAIN]);
+    runtime.pickAgent(VILLAIN);
+    runtime.verifyAgent(VILLAIN);
+    await settle();
+
+    expect(runtime.payAgent(VILLAIN, AMOUNT)).toEqual({
+      outcome: 'refused',
+      refusal: 'not-verified',
+    });
+    expect(fakes.calls().pay).toBe(0);
+  });
+});
+
+describe('watchers', () => {
+  it('are told about accepted events, refusals and state changes', () => {
+    const { runtime, notices } = build();
+
+    runtime.requestRound();
+
+    expect(notices.some((n) => n.kind === 'event-accepted')).toBe(true);
+    expect(notices.some((n) => n.kind === 'state-changed')).toBe(true);
+
+    runtime.payAgent(LEGIT, AMOUNT);
+
+    expect(notices.some((n) => n.kind === 'action-refused')).toBe(true);
+  });
+
+  it('are told the reason when the rules refuse an event', () => {
+    const { runtime, notices } = build();
+    openRound(runtime);
+
+    // Picking an agent the round has never met is refused by the rules.
+    runtime.pickAgent(toAgentId('nobody'));
+
+    const rejection = notices.find((n) => n.kind === 'event-rejected');
+    expect(rejection?.kind === 'event-rejected' ? rejection.reason : null).toBe(
+      'agent-not-present',
+    );
+  });
+
+  it('keep working when one of them fails', () => {
+    const { fakes } = build();
+    const runtime = createRoundRuntime(fakes);
+    const seen: string[] = [];
+
+    runtime.subscribe(() => {
+      throw new Error('this watcher is broken');
+    });
+    runtime.subscribe((notice) => seen.push(notice.kind));
+
+    expect(() => runtime.requestRound()).not.toThrow();
+    expect(seen).toContain('event-accepted');
+    expect(runtime.round().phase).toBe('choose-service');
+  });
+
+  it('stop being told once they unsubscribe', () => {
+    const { runtime } = build();
+    const seen: string[] = [];
+    const stop = runtime.subscribe((notice) => seen.push(notice.kind));
+
+    runtime.requestRound();
+    const countWhileSubscribed = seen.length;
+    stop();
+    runtime.chooseService(SERVICE);
+
+    expect(seen).toHaveLength(countWhileSubscribed);
+  });
+});
+
+describe('a service that throws rather than answering', () => {
+  it('records a verification it could not run', async () => {
+    const fakes = createFakeServices({ roles: { [LEGIT]: 'legit' } });
+    const throwing = {
+      ...fakes,
+      verification: {
+        verify: () => {
+          throw new Error('the network exploded');
+        },
+      },
+    };
+    const runtime = createRoundRuntime(throwing);
+    openRound(runtime);
+    runtime.pickAgent(LEGIT);
+
+    runtime.verifyAgent(LEGIT);
+    await settle();
+
+    const status = runtime.round().agents.find((a) => a.agentId === LEGIT)?.status;
+    expect(status).toBe('check-unavailable');
+  });
+
+  it('records a payment it could not make', async () => {
+    const fakes = createFakeServices({ roles: { [LEGIT]: 'legit' } });
+    const throwing = {
+      ...fakes,
+      payment: {
+        pay: () => {
+          throw new Error('the network exploded');
+        },
+      },
+    };
+    const runtime = createRoundRuntime(throwing);
+    openRound(runtime);
+    runtime.pickAgent(LEGIT);
+    runtime.verifyAgent(LEGIT);
+    await settle();
+
+    runtime.payAgent(LEGIT, AMOUNT);
+    await settle();
+
+    expect(runtime.round().orderRef).toBeNull();
+    expect(runtime.orders()).toEqual({});
+  });
+});
+
+describe('what is in flight', () => {
+  it('says a payment is running, without putting it in the game', async () => {
+    const gate = createGate();
+    const { runtime } = build({}, gate);
+    openRound(runtime);
+    runtime.pickAgent(LEGIT);
+    runtime.verifyAgent(LEGIT);
+
+    expect(runtime.inFlight().verifying).toContain(LEGIT);
+    // Not part of the round, and not an event.
+    expect(JSON.stringify(runtime.round())).not.toMatch(/verifying.*agent-legit/);
+
+    gate.release();
+    await settle();
+    expect(runtime.inFlight().verifying).toEqual([]);
+  });
+});

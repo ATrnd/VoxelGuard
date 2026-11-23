@@ -5,6 +5,7 @@ export * from './ids';
 export * from './order-book';
 export * from './payment';
 export * from './round';
+export * from './round-runtime';
 export * from './round-state';
 export * from './verification';
 

@@ -263,3 +263,41 @@ export type OrderEvent =
 export type EventSetsCoverEveryKind = AssertTrue<
   IsSame<RoundEvent['type'] | OrderEvent['type'], GameEventType>
 >;
+
+/**
+ * The kinds a round decides about, for callers that need the set at runtime —
+ * notably whoever routes an event to the machines that claim it.
+ */
+export const ROUND_EVENT_TYPES = [
+  'round-requested',
+  'service-chosen',
+  'agent-arrived',
+  'agent-picked',
+  'verification-started',
+  'verification-finished',
+  'verification-unavailable',
+  'payment-made',
+  'payment-failed',
+  'agent-sent-away',
+  'round-finished',
+] as const;
+
+/** The kinds an order book decides about, at runtime. */
+export const ORDER_EVENT_TYPES = [
+  'payment-made',
+  'payment-failed',
+  'delivery-received',
+  'delivery-failed',
+  'delivery-retry-requested',
+  'delivery-collected',
+] as const;
+
+/** Compile-time proof that `ROUND_EVENT_TYPES` lists exactly the round's kinds. */
+export type RoundEventTypesAreExhaustive = AssertTrue<
+  IsSame<(typeof ROUND_EVENT_TYPES)[number], RoundEvent['type']>
+>;
+
+/** Compile-time proof that `ORDER_EVENT_TYPES` lists exactly the order book's kinds. */
+export type OrderEventTypesAreExhaustive = AssertTrue<
+  IsSame<(typeof ORDER_EVENT_TYPES)[number], OrderEvent['type']>
+>;
