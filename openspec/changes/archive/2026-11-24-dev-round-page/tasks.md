@@ -157,7 +157,7 @@ a payment was running. Agreed with the user before doing it, and recorded as a
       harness, what it is for, and what it is explicitly not (not the roadmap,
       the Agent Card, the service window or the order tracker); verify a reader
       following it can open the page from the README alone
-- [ ] 8.5 Open the harness by hand in a real browser — `npm run dev:web`, the
+- [x] 8.5 Open the harness by hand in a real browser — `npm run dev:web`, the
       documented address — and play a round from request to a collected
       delivery; verify it behaves as the readouts in the tests say, and record
       anything that differed from happy-dom
@@ -269,10 +269,11 @@ could not discard anything.
   that narrowing — and `describeOrderStatus` switches on an order's status kind
   to put it into words. Neither gates a control: no comparison decides whether
   an action may be taken, which is what the task is really asking.
-- **Task 8.5 is not done and cannot be done from here.** It needs a person at a
-  browser. Everything up to that point is verified: the dev server serves the
-  page, `/src/dev/index.ts` is transformed with the marker check intact, and the
-  harness module is served. The click-through is left for the user.
+- **Task 8.5 was done by the user**, since it needs a person at a browser.
+  Confirmed by hand on the dev server: the happy path; a villain caught and the
+  payment then refused; an order collected after its round had ended; and
+  **hold answers** stepping through verify, pay and delivery one at a time.
+  Nothing behaved differently from happy-dom.
 
 ## Workflow follow-up
 

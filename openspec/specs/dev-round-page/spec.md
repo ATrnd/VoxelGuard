@@ -1,0 +1,282 @@
+# dev-round-page Specification
+
+## Purpose
+
+Describes the developer harness for playing a whole round by hand against the
+stand-in services: when it may load, how it reaches the game, the cast it can
+assemble, the controls it offers, what it shows, and the limits on what it is
+allowed to look like.
+
+## Requirements
+
+### Requirement: The harness never reaches players
+
+The harness SHALL live where the production build cannot include it, and nothing
+outside development SHALL be able to use it. It SHALL load only in development.
+
+#### Scenario: Looking for it in what players receive
+
+- **GIVEN** a production build of the web app
+- **WHEN** the build is searched for the harness
+- **THEN** no part of it appears
+
+#### Scenario: Trying to use it from the game
+
+- **GIVEN** any part of the game, the services, the scene or the real interface
+- **WHEN** it tries to use the harness
+- **THEN** it is not permitted, so the harness cannot be wired in by accident
+
+### Requirement: The harness opens only when it is asked for
+
+In development the harness SHALL load only when the person at the browser asks
+for it, by a marker in the address. Without that marker the development page
+SHALL look exactly as it did before. The harness SHALL place itself in its own
+area of the page and SHALL NOT replace or decorate what the app already shows.
+
+#### Scenario: An ordinary development page
+
+- **GIVEN** the web app running in development
+- **WHEN** it is opened without the marker
+- **THEN** the harness does not appear and the page is unchanged
+
+#### Scenario: Asking for the harness
+
+- **GIVEN** the web app running in development
+- **WHEN** it is opened with the marker in the address
+- **THEN** the harness appears in its own area, with whatever the app shows left
+  alone
+
+#### Scenario: Somebody opening it for the first time
+
+- **GIVEN** a developer who has never seen the harness
+- **WHEN** they read the development README
+- **THEN** it names the address that opens the harness and says what the harness
+  is for and what it is not
+
+### Requirement: The harness drives the real round, through the real way in
+
+The harness SHALL play the round by driving the same runtime the real interface
+will drive, built from the stand-in services. Exactly one place in the harness
+SHALL build that runtime; every control and every readout SHALL reach the game
+only through the runtime's own interface.
+
+#### Scenario: Pressing a control
+
+- **GIVEN** the harness with a round under way
+- **WHEN** any control is pressed
+- **THEN** the action is taken by asking the runtime, and nothing else decides it
+
+#### Scenario: Reaching past the runtime
+
+- **GIVEN** the harness
+- **WHEN** a control or readout tries to use a stand-in service, a payment or
+  delivery service, or the rules directly
+- **THEN** it is not permitted, because that would no longer rehearse how the
+  real interface is wired
+
+### Requirement: The cast of a round is chosen before it starts
+
+The harness SHALL let whoever is running it choose which agents arrive and what
+each one turns out to be when verified — legit, villain, stranger, or a check
+that cannot be run — and whether payments fail and whether deliveries fail. It
+SHALL NOT decide how many agents arrive or in what order.
+
+#### Scenario: Choosing a villain and a legit agent
+
+- **GIVEN** the harness before a round starts
+- **WHEN** a villain and a legit agent are chosen as the cast
+- **THEN** those two are the agents available to arrive in that round
+- **AND** verifying each reveals exactly what it was chosen to be
+
+#### Scenario: Making a delivery fail
+
+- **GIVEN** the harness with deliveries set to fail
+- **WHEN** a payment goes through
+- **THEN** the delivery that follows fails, and the order says why
+
+#### Scenario: Nobody arrives on their own
+
+- **GIVEN** a cast that has been chosen
+- **WHEN** the round is requested
+- **THEN** no agent has arrived yet, because each arrival is a control somebody
+  presses
+
+### Requirement: Every action the runtime offers has a control
+
+The harness SHALL offer a control for each of: request a round, choose a
+service, an agent arrives, pick an agent, verify an agent, pay an agent, send an
+agent away, end the round, collect a delivery, and try a failed delivery again.
+
+#### Scenario: Playing a round by hand
+
+- **GIVEN** the harness with a cast chosen
+- **WHEN** request, choose a service, arrive, pick, verify and pay are pressed in
+  turn
+- **THEN** each action is taken and the round moves on accordingly
+
+#### Scenario: Collecting what was delivered
+
+- **GIVEN** a round whose payment went through and whose delivery has arrived
+- **WHEN** the collect control is pressed for that order
+- **THEN** the order reads as collected
+
+### Requirement: Nothing is hidden to keep the player from being refused
+
+Every control SHALL stay available whether or not the action would be allowed,
+and the answer SHALL come from the runtime. The harness SHALL NOT decide for
+itself which actions are allowed, because a control it hid could never be used
+to exercise a refusal.
+
+#### Scenario: Paying an agent that was never verified
+
+- **GIVEN** an agent that has arrived but has not been verified
+- **WHEN** the pay control is pressed for that agent
+- **THEN** the control was available, the attempt was refused, and the refusal is
+  shown with its reason
+
+#### Scenario: Ending a round too early
+
+- **GIVEN** a round that has not yet reached picking an agent
+- **WHEN** the end-round control is pressed
+- **THEN** it is refused with the rules' own reason, and the round is unchanged
+
+#### Scenario: Watching something the runtime has only just started
+
+- **GIVEN** a payment that has been asked for and not yet answered
+- **WHEN** the readouts are read
+- **THEN** they say a payment is running, rather than catching up only once it
+  has finished
+
+### Requirement: An answer that has not arrived yet can be watched
+
+The harness SHALL be able to hold the stand-ins' answers back and release them
+on demand, one waiting step at a time, so a verification, payment or delivery can
+be seen in progress. Releasing SHALL let through only what is waiting at that
+moment.
+
+#### Scenario: Watching a verification in progress
+
+- **GIVEN** the harness with answers held back
+- **WHEN** an agent is verified
+- **THEN** that verification shows as in flight and no outcome has been recorded
+- **AND** pressing release produces the outcome
+
+#### Scenario: Two steps watched one after the other
+
+- **GIVEN** a verification that has been released and its outcome recorded
+- **WHEN** a payment is then asked for
+- **THEN** the payment is held back in its turn, rather than answering
+  immediately
+
+### Requirement: What is shown is only ever what the runtime says
+
+Every readout SHALL be built from what the runtime reports when it reports a
+change, and the harness SHALL keep no separate copy of the round, the orders or
+what is in flight. A readout SHALL NOT be able to disagree with the runtime.
+
+#### Scenario: A change anywhere
+
+- **GIVEN** the harness showing a round
+- **WHEN** anything about the round, the orders or what is in flight changes
+- **THEN** every readout is rebuilt from the runtime and matches it
+
+#### Scenario: Something that happened without a control being pressed
+
+- **GIVEN** a payment that has just gone through
+- **WHEN** its delivery arrives by itself, with nobody pressing anything
+- **THEN** the readouts show it, because they follow the runtime rather than the
+  controls
+
+### Requirement: The round, the agents, the orders and what is in flight are all visible
+
+The harness SHALL show, as plain text: which step the round is on with its number
+and label, each agent in the round with its status, every order with its status,
+and which verifications, payments and deliveries are in flight.
+
+#### Scenario: Reading where the round stands
+
+- **GIVEN** a round that has reached verifying
+- **WHEN** the readouts are read
+- **THEN** the step shows as number 4 and its label, and the picked agent shows
+  as being verified
+
+#### Scenario: An order that outlived its round
+
+- **GIVEN** a round that was paid for and then ended, with its delivery still
+  running
+- **WHEN** the readouts are read
+- **THEN** the round reads as finished and the order is still listed, with its
+  delivery in flight
+
+### Requirement: Everything that happened is listed with its reason
+
+The harness SHALL keep a running list, newest activity included, of every event
+the rules accepted, every event they refused, and every action the runtime
+refused before asking a service — each with the reason given for it.
+
+#### Scenario: A villain caught
+
+- **GIVEN** a round in which a villain has been verified
+- **WHEN** the list is read
+- **THEN** it shows the verification starting and then failing, revealing villain
+
+#### Scenario: A reason for every refusal
+
+- **GIVEN** any action that was refused
+- **WHEN** the list is read
+- **THEN** the entry names the reason it was refused, exactly as the runtime or
+  the rules gave it
+
+### Requirement: The harness can be started over without a reload
+
+A reset control SHALL discard the runtime, the round and the orders and build a
+fresh session with the currently chosen cast, so one experiment can follow
+another without the page being reloaded.
+
+#### Scenario: Running a second experiment
+
+- **GIVEN** a round that was played to a collected delivery
+- **WHEN** reset is pressed
+- **THEN** the round reads as a fresh first round, no orders are listed, the
+  activity list is empty, and nothing is in flight
+
+### Requirement: A whole round can be played through the controls alone
+
+The harness's controls SHALL be sufficient to take a round from being requested
+to a delivery collected, with nothing else touched. This SHALL be checked
+automatically, so the harness cannot stop working as the game changes without
+somebody noticing.
+
+#### Scenario: One round, start to finish
+
+- **GIVEN** the harness mounted with a legit agent in the cast
+- **WHEN** its controls are pressed in turn — request, choose a service, arrive,
+  pick, verify, pay, collect
+- **THEN** the round ends with the order collected and its delivery reference
+  shown
+
+#### Scenario: The game changes underneath it
+
+- **GIVEN** a change elsewhere that breaks how the harness drives a round
+- **WHEN** the project's checks are run
+- **THEN** they fail, rather than the harness quietly no longer working
+
+### Requirement: The harness looks like a harness and nothing more
+
+The harness SHALL present only plain controls and plain text readouts. It SHALL
+NOT present the roadmap, the Agent Card, the service window, the order tracker
+or any other player-facing screen, and SHALL NOT imply their layout or visuals.
+Whether an agent appears at all is a matter of text here, never of appearance.
+
+#### Scenario: Looking for a design in it
+
+- **GIVEN** the harness on screen
+- **WHEN** it is examined for the real interface
+- **THEN** none of the player-facing screens is present, in part or in outline
+
+#### Scenario: It starts to look designed
+
+- **GIVEN** work on the harness that begins to arrange it like a real screen
+- **WHEN** that is noticed
+- **THEN** the work stops and the real screen is specified instead, because UI is
+  never invented
