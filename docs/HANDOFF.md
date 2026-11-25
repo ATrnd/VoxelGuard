@@ -3,11 +3,11 @@
 ## Where the project stands
 
 The game core is complete as pure logic, a runtime drives it against injected
-services, and **a round can now be played by hand in a browser** — against the
-stand-ins, through a developer harness. Still no real UI, no Concordium code and
-no real service implementations.
+services, **a round can be played by hand in a browser** against the stand-ins,
+and **the server now reads the Concordium testnet**. Still no real UI, and no
+verification, payment or delivery service.
 
-**Eleven capabilities, 101 requirements** in `openspec/specs/`:
+**Twelve capabilities, 112 requirements** in `openspec/specs/`:
 
 | capability           | reqs | what it owns                                         |
 | -------------------- | ---- | ---------------------------------------------------- |
@@ -16,6 +16,7 @@ no real service implementations.
 | `game-events`        | 11   | the fifteen events, recordable by construction       |
 | `orders`             | 11   | a payment's promise, outliving its round             |
 | `round-runtime`      | 11   | the player's actions, routing, guards, listeners     |
+| `server-runtime`     | 11   | where the server listens, how it is configured       |
 | `agent-identity`     | 9    | who an agent is; the one reveal operation            |
 | `agent-verification` | 6    | an outage is never a verdict                         |
 | `fake-services`      | 5    | deterministic stand-ins, never in production         |
@@ -23,17 +24,50 @@ no real service implementations.
 | `delivery`           | 4    | opaque reference, view and download                  |
 | `round-steps`        | 4    | the six-step journey                                 |
 
-**Tests:** 222 (221 web, 1 server). `npm run check` runs typecheck, lint,
+**Tests:** 270 (221 web, 49 server). `npm run check` runs typecheck, lint,
 format check and tests across both workspaces, and the pre-commit hook runs it
 on the `.nvmrc` Node regardless of the shell's. **Use that Node for npm
 commands** — a shell on an older one trips the engine constraint.
 
-**Last implementation commit:** `91f9ea6` (dev-round-page). Eight changes
+**Last implementation commit:** `1536fec` (server-foundation). Nine changes
 archived under `openspec/changes/archive/`.
 
-**One dependency, added by that change:** `happy-dom` in `web`, for the single
-test that mounts the harness. Asked for by a docblock on that file, so the other
-tests still run in Node with no DOM.
+**Two dependencies, one per workspace:** `happy-dom` in `web`, for the single
+test that mounts the harness; `@concordium/web-sdk@12.1.0` in `server`.
+
+## Concordium, proven on this Node
+
+`@concordium/web-sdk@12.1.0` works on Node 26.13.1 — with `@grpc/grpc-js@1.14.7`
+and the `@concordium/rust-bindings@4.1.0` WASM bindings, all reached by a live
+read-only call to `grpc.testnet.concordium.com:20000`. `protobufjs`'s postinstall
+script is **deliberately unapproved**; nothing needed it.
+
+**x402 does not force a web framework.** `@x402/core@2.32.0` exposes the
+merchant side directly — `x402ResourceServer` and `x402HTTPResourceServer`, plus
+a `./facilitator` entry — and `@x402/express` / `@x402/hono` are thin adapters
+over it. So `node:http` is not a corner. Two things for the payment change:
+**`@x402/concordium@2.32.0` exists** (`ExactConcordiumScheme`,
+`toConcordiumFacilitatorSigner`, testnet constants) and depends on the same
+web-sdk; but **its default assets are CCD and USDR, not EUDemo**, which looks
+like a custom asset to register. Use the scoped `@x402/*@2.32.x` family — the
+unscoped `x402-*@1.2.0` packages are the previous generation and have no
+Concordium implementation.
+
+## Running the server
+
+```
+cp .env.example .env     # placeholders are enough for testnet
+npm run dev:server
+curl http://127.0.0.1:8787/health   # {"up":true,"network":"testnet"}
+curl http://127.0.0.1:8787/status   # + the chain's version and block height
+```
+
+It listens on **`127.0.0.1` only** — a constant, not a setting, because it will
+hold the facilitator key. A missing or malformed setting stops it before it
+listens and names the settings, never their values; the only setting values it
+ever prints are the port and the network. `npm run test:network --workspace
+@voxel-guard/server` is the one check that calls the real testnet, and it is
+excluded from `npm run check` so a commit never needs the internet.
 
 ## Playing a round by hand
 
@@ -95,6 +129,25 @@ has the detail. It is **not** the game interface and must never grow into one.
   everyone first) and a real defect in the runtime: it announced a wait _after_
   telling watchers, so a payment in progress read as not running. Both were
   corrected rather than worked around; see the archived change.
+- **The server cannot leak a setting, because there is nowhere to put one.** A
+  configuration problem is `{ name, expected }` — no field a value could go in —
+  so a leak would have to be a new type rather than a careless line. The same
+  habit as the game core's branded ids, applied to secrets. The one permitted
+  exception is a closed list: the startup line may name the port and the
+  network, and `startup.ts` exists so that list is tested rather than
+  remembered.
+- **Loopback is a constant, not a setting.** `127.0.0.1` is written in the code
+  with no environment variable that could widen it, because the server will hold
+  the facilitator key. Proven by the socket (`lsof`), not by reading the source.
+- **An unreachable dependency is a value, both layers down.** The chain client
+  never throws: `check()` answers reachable-with-details or
+  unreachable-with-reason, which is what lets the status endpoint be tested
+  without a network and keeps an outage off the server's critical path — the
+  same shape as the game core's ports.
+- **Test code stays out of what ships, on the server too.**
+  `tsconfig.build.json` excludes `*.test.ts` from the build and the build
+  deletes `dist` first; `tsconfig.json` still includes the tests, so they are
+  typechecked and linted exactly as before.
 
 ## Open obligations and deferred questions
 
@@ -105,6 +158,17 @@ has the detail. It is **not** the game interface and must never grow into one.
   players still waits on real port implementations outside `dev`.
 - **Orders do not survive a page reload.** Nothing persists the order book.
 - A round's `receive` step has no meaning yet beyond waiting for an order.
+- **The server and the game core do not share their types yet.** The decided
+  direction, to be built by the change that first needs it: a
+  `@voxel-guard/contracts` workspace package holding the three result types and
+  the branded ids — **types and plain data only, no logic, no runtime code**,
+  importing nothing from `web` or `server`, with both sides importing it. Note
+  the lint consequence found while planning: boundaries treats a workspace
+  package as _external_, which every layer may already import, so sharing needs
+  no lint change — but keeping the layer discipline needs a deny-then-allow
+  carve-out written like the existing `three` rule.
+- **Where the server is hosted is still open**, which is safe only because it
+  binds to loopback. Deciding it means revisiting that constant on purpose.
 
 **Deferred, each needing no change to existing specs:** replaying missed events
 to a late subscriber (for now, subscribe before the first round); an order's
@@ -133,15 +197,16 @@ on-chain encoding (decimal or hex CIS-2).
 
 ## The next change: not yet chosen
 
-The dev harness is done and archived, and with it the last thing that could be
-built without deciding something. **What follows is a decision, not a deduction**
-— the candidates, with what each would cost:
+The harness and the server foundation are both archived. **What follows is a
+decision, not a deduction** — the candidates, with what each would cost:
 
-- **The real services.** Implements the three ports outside `dev` against the
-  server and Concordium, and finishes the `main.ts` wiring for players. The
-  largest piece, and the only one that needs the facilitator key, token 1309's
-  encoding and the server's verification endpoint. Everything else can wait
-  behind it.
+- **Verification, end to end.** The natural next one now that the server reads
+  the chain: a badge check on the server, a `/verify` endpoint, and the
+  verification port implemented outside `dev` against it. It is also the change
+  that first needs a result type on both sides, so the contracts package above
+  arrives with it. Needs token 1309's on-chain encoding decided.
+- **Payment, after that.** The facilitator key, x402 and the EUDemo asset
+  question. The largest piece, and the only one that needs a secret.
 - **The first UI spec.** One screen at a time — the roadmap bar, the Agent Card,
   the service window or the order tracker — specified together before any of it
   is built, because none of it may be invented. The harness proves the
@@ -156,3 +221,10 @@ built without deciding something. **What follows is a decision, not a deduction*
 Whichever it is, the harness is now the cheapest way to watch the consequence of
 a change to the core, and the standing rules still hold — small changes, each
 ending in `npm run check`, commit, push, archive.
+
+Two habits worth keeping, because both earned their place: **writing each rule
+as a given/when/then scenario and turning it straight into a test** has now
+caught a spec that was wrong about the game's own rules and a defect in the
+runtime, neither of which prose would have found. And **proving a dependency
+before planning around it** is why nothing here rests on whether the Concordium
+packages run on this Node.
