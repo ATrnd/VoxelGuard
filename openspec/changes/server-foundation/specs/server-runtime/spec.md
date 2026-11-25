@@ -1,0 +1,246 @@
+# Spec Delta
+
+## Purpose
+
+Describes what the server is and how it comes up: where it listens, how it is
+configured, what it refuses to start without, what it answers when asked whether
+it is working, and the rule that a dependency it cannot reach is reported rather
+than fatal.
+
+## ADDED Requirements
+
+### Requirement: The server answers only the local machine
+
+The server SHALL listen on the local machine's loopback address only, and SHALL
+NOT listen on every network interface. Which address it listens on SHALL NOT be
+a setting, so that no configuration mistake can widen it.
+
+#### Scenario: Reaching the server from the same machine
+
+- **GIVEN** the server running
+- **WHEN** a request is made from the same machine
+- **THEN** it is answered
+
+#### Scenario: Reaching the server from elsewhere on the network
+
+- **GIVEN** the server running
+- **WHEN** a request is made from another machine on the network
+- **THEN** there is nothing listening for it, because the server was never
+  offered to the network
+
+#### Scenario: Trying to widen it by configuration
+
+- **WHEN** the settings are examined for a way to change the listening address
+- **THEN** there is none, because the address is not a setting
+
+### Requirement: The server is configured from the environment, and checked before it starts
+
+The server SHALL read its settings from the environment when it starts and check
+them before it listens. A setting that is required and absent, or present and
+malformed, SHALL stop the server from starting.
+
+#### Scenario: Starting with everything it needs
+
+- **GIVEN** every required setting present and well formed
+- **WHEN** the server starts
+- **THEN** it listens, and says so
+
+#### Scenario: Starting with a setting missing
+
+- **GIVEN** a required setting that is absent
+- **WHEN** the server is started
+- **THEN** it refuses to start and never listens
+
+#### Scenario: Starting with a setting that makes no sense
+
+- **GIVEN** a setting that is present but not a value of the kind it must be
+- **WHEN** the server is started
+- **THEN** it refuses to start, exactly as if the setting were missing
+
+### Requirement: A refusal to start names the settings, never their contents
+
+When the server refuses to start, it SHALL name every setting that is wrong, so
+one attempt is enough to learn all of them. It SHALL NOT report what any setting
+contained, however harmless the content looks.
+
+#### Scenario: Three settings missing at once
+
+- **GIVEN** three required settings absent
+- **WHEN** the server is started
+- **THEN** the refusal names all three, not only the first
+
+#### Scenario: A setting with a secret in it
+
+- **GIVEN** a setting whose value is wrong and also sensitive
+- **WHEN** the server refuses to start
+- **THEN** the message names the setting and says what was expected of it
+- **AND** the value appears nowhere in what was written out
+
+### Requirement: Every setting the server reads is written down with a placeholder
+
+The project SHALL keep an example environment file naming every setting the
+server reads. It SHALL contain placeholder values only, never a real one.
+
+#### Scenario: Somebody setting the server up for the first time
+
+- **GIVEN** a developer with a fresh copy of the project
+- **WHEN** they copy the example environment file and fill it in
+- **THEN** it names every setting the server requires, and the server starts
+
+#### Scenario: Looking for a real value in the example
+
+- **WHEN** the example environment file is read
+- **THEN** every value in it is plainly a placeholder
+
+### Requirement: Anyone can ask whether the server is up
+
+The server SHALL answer a health request saying that it is running and which
+network it is configured for. The network it reports SHALL be one the project
+recognises, established when the settings were checked.
+
+#### Scenario: Asking a running server
+
+- **GIVEN** the server running and configured for testnet
+- **WHEN** a health request is made
+- **THEN** the answer says the server is up and names testnet
+
+#### Scenario: Asking about a network nobody configured
+
+- **GIVEN** a network name that the project does not recognise
+- **WHEN** the server is started with it
+- **THEN** it refuses to start, so health can never report a network that does
+  not exist
+
+### Requirement: The status answer includes a real look at the chain
+
+The server SHALL offer a status request that, as well as the health answer, asks
+the configured Concordium node one read-only question and reports the answer —
+including which node it reached and how far the chain has got.
+
+#### Scenario: Asking for status while the node is answering
+
+- **GIVEN** the server configured for a Concordium node that is answering
+- **WHEN** a status request is made
+- **THEN** the answer says the chain is reachable
+- **AND** it reports the node's version and how far the chain has got
+
+#### Scenario: Reading nothing but reading it for real
+
+- **GIVEN** a status request
+- **WHEN** what the server asked the node is examined
+- **THEN** it only read; nothing was sent, signed or changed
+
+### Requirement: A node that cannot be reached is reported, never fatal
+
+The server SHALL wait no longer than a set time for the node. A node that is
+slow, unreachable or failing SHALL make the status answer report the chain as
+unavailable with a reason, and SHALL NOT stop the server or prevent it from
+answering anything else.
+
+#### Scenario: The node is unreachable
+
+- **GIVEN** a Concordium node that cannot be reached
+- **WHEN** a status request is made
+- **THEN** the answer says the chain is unavailable, and gives a reason
+- **AND** the answer still says the server itself is up
+
+#### Scenario: The node is too slow
+
+- **GIVEN** a node that does not answer within the time allowed
+- **WHEN** a status request is made
+- **THEN** waiting stops when the time is up and the chain reads as unavailable
+
+#### Scenario: Asking again after an outage
+
+- **GIVEN** a status request that reported the chain unavailable
+- **WHEN** the node recovers and status is asked again
+- **THEN** it reports the chain reachable, because nothing was remembered about
+  the outage
+
+#### Scenario: The server survives it
+
+- **GIVEN** a node that has been unreachable several times over
+- **WHEN** a health request is made afterwards
+- **THEN** the server answers it normally, having never stopped running
+
+### Requirement: Only the web workspace's development origin may call the server from a browser
+
+The server SHALL permit browser requests from the web workspace's development
+origin and from no other. It SHALL NOT permit any origin, and SHALL NOT keep a
+list of several.
+
+#### Scenario: A page from the development origin
+
+- **GIVEN** the web workspace running at its development origin
+- **WHEN** a page there calls the server
+- **THEN** the browser is told that origin is allowed
+
+#### Scenario: A page from anywhere else
+
+- **GIVEN** a page served from any other origin
+- **WHEN** it calls the server
+- **THEN** the browser is not told that origin is allowed
+
+#### Scenario: Looking for a wildcard
+
+- **WHEN** what the server tells browsers about origins is examined
+- **THEN** it names one origin, and is never a wildcard
+
+### Requirement: What the server writes out never contains a secret
+
+The server SHALL NOT write out any setting's value, any key, or the environment
+as a whole. What it writes about its settings SHALL be limited to their names.
+
+#### Scenario: Starting up with settings in place
+
+- **GIVEN** a server configured and starting normally
+- **WHEN** everything it wrote out is examined
+- **THEN** no setting's value appears in it
+
+#### Scenario: Looking for a way to dump the environment
+
+- **WHEN** the server's code is examined for anything that writes out the
+  environment as a whole
+- **THEN** there is none
+
+### Requirement: The chain can be stood in for, so tests need no network
+
+Asking the chain SHALL be reachable only through one small interface, so a test
+can supply a stand-in that answers without a network. The project's standard
+checks SHALL NOT require the internet.
+
+#### Scenario: Testing the status answer without a network
+
+- **GIVEN** a stand-in for the chain that answers immediately
+- **WHEN** the status answer is tested
+- **THEN** it is tested fully, with nothing reaching the network
+
+#### Scenario: Testing an outage without an outage
+
+- **GIVEN** a stand-in that refuses to answer
+- **WHEN** the status answer is tested
+- **THEN** it reports the chain unavailable, without anything being unplugged
+
+#### Scenario: Committing on a train
+
+- **GIVEN** a developer with no internet connection
+- **WHEN** they run the project's checks and commit
+- **THEN** everything passes, because no standard check needs the network
+
+### Requirement: One check does use the real testnet, and says so
+
+The project SHALL keep exactly one clearly marked check that calls the real
+Concordium testnet, runnable by hand. It SHALL be excluded from the standard
+checks and from the pre-commit hook.
+
+#### Scenario: Running it on purpose
+
+- **GIVEN** a developer who wants to know the testnet still answers
+- **WHEN** they run the marked check by hand
+- **THEN** it calls the real testnet and reports what it found
+
+#### Scenario: Running the standard checks
+
+- **WHEN** the project's standard checks run
+- **THEN** the marked check does not, so nothing fails because the testnet is
+  busy or the machine is offline
