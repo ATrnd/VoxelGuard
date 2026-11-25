@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "tsx watch --env-file=../.env src/index.ts",
     "start": "node --env-file=../.env dist/index.js",
-    "build": "tsc",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --dir src",
     "test:network": "vitest run --config vitest.network.config.mjs"

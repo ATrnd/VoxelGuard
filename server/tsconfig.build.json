@@ -1,0 +1,12 @@
+{
+  // What ships. The same compiler settings as `tsconfig.json`, minus the
+  // tests: `tsc` would otherwise emit every `*.test.ts` into `dist`, including
+  // the check that calls the real Concordium testnet. The web side goes to
+  // some trouble to keep test and dev code out of production; this is the
+  // server's version of that.
+  //
+  // `tsconfig.json` still includes the tests, so they are typechecked and
+  // linted exactly as before — only the build output narrows.
+  "extends": "./tsconfig.json",
+  "exclude": ["src/**/*.test.ts"]
+}

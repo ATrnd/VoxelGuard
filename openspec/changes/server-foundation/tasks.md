@@ -157,6 +157,24 @@ standing rule, **commit or stash before any probe that reverts files**; never
       settings — the correct failure, and one that says what to do
 - [x] 7.5 Run `npm run check` and verify it exits 0 across both workspaces
 
+## 8. Keeping test code out of what ships
+
+Added at the user's request after the rest was done: `tsc` was emitting every
+`*.test.ts` into `server/dist`, including the check that calls the real
+testnet. Originally recorded below as noted-for-later; done here instead.
+
+- [x] 8.1 Add `server/tsconfig.build.json` extending `tsconfig.json` and
+      excluding `src/**/*.test.ts`, and point the `build` script at it —
+      cleaning `dist` first, so a test file removed from `src` cannot linger in
+      the output; verify `npm run build` exits 0 for both workspaces
+- [x] 8.2 Prove what ships: verify `server/dist` holds only the production
+      modules, with zero files matching `test` and no `chain.network.test.js`
+- [x] 8.3 Prove the tests are still typechecked and linted: confirm
+      `tsconfig.json` still includes them, break one deliberately, confirm
+      `npm run typecheck` fails, then revert it and confirm it passes
+- [x] 8.4 Confirm the built server still runs from the narrowed output: verify
+      `node --env-file=../.env dist/index.js` starts and answers `/health`
+
 ## Verification evidence
 
 **Task 1.3 — the SDK on this Node.** Typecheck passed with
@@ -241,15 +259,34 @@ is 6 files / 49 tests; `test:network` is 1 file / 2 tests.
 - **`.env` now exists locally.** Created from `.env.example` to verify the
   `--env-file` path. It is git-ignored and holds only placeholders.
 
-### Noted for later, not fixed here
+### The build fix (group 8)
 
-**`server/dist` contains compiled test files**, including
-`chain.network.test.js`. `tsc` builds everything under `src`, and `src` holds
-the tests. This predates the change — `dist/startup.test.js` was already there —
-but this change adds five more, one of which calls the real testnet. The web
-side goes to considerable lengths to keep test and dev code out of production;
-the server does not, and a `tsconfig.build.json` excluding `*.test.ts` would fix
-it. Out of scope here, and worth a small change of its own.
+Raised here as noted-for-later and then done at the user's request rather than
+deferred. `tsc` was emitting every `*.test.ts` into `server/dist` — a
+pre-existing fault (`dist/startup.test.js` was already there) that this change
+would have made five times worse, one of them the check that calls the real
+testnet.
+
+`server/dist` before and after:
+
+```
+before: answers.js answers.test.js chain.js chain.network.test.js chain.test.js
+        config.js config.test.js entry.test.js http.js http.test.js index.js
+        startup.js startup.test.js
+after:  answers.js chain.js config.js http.js index.js startup.js
+```
+
+Zero files matching `test`, and `chain.network.test.js` absent. The built server
+still starts and answers `/health` from the narrowed output.
+
+Tests are still typechecked and linted: `tsconfig.json` is unchanged and still
+includes them, and only the build config narrows. Proven in the failing
+direction — a deliberately broken test produced 2 typecheck errors, and
+reverting it returned to 0.
+
+The build also deletes `dist` first. Without that, a test file removed from
+`src` would sit in the output forever, which is how the original fault would
+have survived the fix.
 
 ## Workflow follow-up
 
