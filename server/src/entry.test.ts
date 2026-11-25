@@ -1,0 +1,108 @@
+/**
+ * The entry point, started as a process.
+ *
+ * The only way to test "it never listens" is to start it and find nothing
+ * listening, so these spawn the real entry with a controlled environment. No
+ * network: a bad configuration never gets as far as the chain, and the good
+ * case only asks for health.
+ */
+
+import { spawn, type ChildProcess } from 'node:child_process';
+import { once } from 'node:events';
+
+import { afterEach, describe, expect, it } from 'vitest';
+
+/**
+ * A valid configuration that names no real host.
+ *
+ * `.invalid` is reserved and never resolves, which is the point: these cases
+ * only ask for health, so nothing should contact a node — and with no real
+ * address anywhere in the standard tests, nothing can.
+ */
+const GOOD = {
+  CCD_NETWORK: 'testnet',
+  CCD_NODE_ADDRESS: 'node.voxel-guard.invalid',
+  CCD_NODE_PORT: '20000',
+  CCD_NODE_TIMEOUT_MS: '5000',
+  WEB_ORIGIN: 'http://localhost:5173',
+};
+
+let child: ChildProcess | undefined;
+
+/** Start the entry point with exactly this environment, and collect output. */
+function start(env: Record<string, string>): {
+  readonly process: ChildProcess;
+  readonly output: () => string;
+} {
+  const started = spawn(
+    process.execPath,
+    ['--import', 'tsx', new URL('index.ts', import.meta.url).pathname],
+    {
+      // A deliberately bare environment: only PATH (so Node can run) and the
+      // settings under test. Nothing inherited that could make it pass by
+      // accident.
+      env: { PATH: process.env['PATH'] ?? '', ...env },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    },
+  );
+  child = started;
+
+  let output = '';
+  started.stdout?.on('data', (chunk: Buffer) => (output += chunk.toString()));
+  started.stderr?.on('data', (chunk: Buffer) => (output += chunk.toString()));
+  return { process: started, output: () => output };
+}
+
+afterEach(() => {
+  child?.kill('SIGKILL');
+  child = undefined;
+});
+
+describe('a bad configuration', () => {
+  it('never listens, and says which settings were wrong', async () => {
+    const { process: started, output } = start({ PORT: '8791' });
+
+    const [code] = (await once(started, 'exit')) as [number | null];
+
+    expect(code).not.toBe(0);
+    expect(output()).toContain('refusing to start');
+    for (const name of ['CCD_NETWORK', 'CCD_NODE_ADDRESS', 'CCD_NODE_PORT', 'WEB_ORIGIN']) {
+      expect(output()).toContain(name);
+    }
+    // Nothing is listening, because it exited before it could.
+    await expect(fetch('http://127.0.0.1:8791/health')).rejects.toThrow();
+  });
+
+  it('refuses without printing what any setting contained', async () => {
+    const secret = 'sk_live_AbCdEf0123456789';
+    const { process: started, output } = start({ ...GOOD, WEB_ORIGIN: secret });
+
+    await once(started, 'exit');
+
+    expect(output()).toContain('WEB_ORIGIN');
+    expect(output()).not.toContain(secret);
+  });
+});
+
+describe('a good configuration', () => {
+  it('listens on the local machine and answers health', async () => {
+    const port = '8792';
+    const { output } = start({ ...GOOD, PORT: port });
+
+    // Wait for the line that says it is up, rather than guessing at a delay.
+    const deadline = Date.now() + 15000;
+    while (!output().includes('listening') && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+
+    expect(output()).toContain('listening');
+    expect(output()).toContain(port);
+    expect(output()).toContain('testnet');
+    // The permitted exception is only the port and the network.
+    expect(output()).not.toContain('node.voxel-guard.invalid');
+
+    const response = await fetch(`http://127.0.0.1:${port}/health`);
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({ up: true, network: 'testnet' });
+  }, 30000);
+});

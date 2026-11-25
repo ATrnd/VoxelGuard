@@ -4,15 +4,19 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx watch src/index.ts",
-    "start": "node dist/index.js",
+    "dev": "tsx watch --env-file=../.env src/index.ts",
+    "start": "node --env-file=../.env dist/index.js",
     "build": "tsc",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --dir src"
+    "test": "vitest run --dir src",
+    "test:network": "vitest run --config vitest.network.config.mjs"
   },
   "devDependencies": {
     "@types/node": "26.6.6",
     "tsx": "4.23.15",
     "vitest": "5.1.1"
+  },
+  "dependencies": {
+    "@concordium/web-sdk": "12.1.0"
   }
 }

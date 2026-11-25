@@ -188,14 +188,25 @@ list of several.
 
 ### Requirement: What the server writes out never contains a secret
 
-The server SHALL NOT write out any setting's value, any key, or the environment
-as a whole. What it writes about its settings SHALL be limited to their names.
+The server SHALL NOT write out any key, the environment as a whole, or any
+setting's value except the two named here: **the port it is listening on and
+the network it is configured for**, which somebody needs in order to use it.
+Every other setting SHALL be referred to by name only. The exception is a
+closed list, so nothing has to be judged sensitive or not.
 
 #### Scenario: Starting up with settings in place
 
 - **GIVEN** a server configured and starting normally
 - **WHEN** everything it wrote out is examined
-- **THEN** no setting's value appears in it
+- **THEN** the only setting values in it are the port and the network
+- **AND** no other setting's value appears at all
+
+#### Scenario: A refusal to start
+
+- **GIVEN** settings that are wrong
+- **WHEN** everything the server wrote out is examined
+- **THEN** it names the settings and what each should have been, and contains no
+  value at all — not even the port, which was not accepted
 
 #### Scenario: Looking for a way to dump the environment
 

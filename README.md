@@ -13,10 +13,52 @@ npm install
 
 ## Run
 
+The server needs its settings before it will start:
+
+```sh
+cp .env.example .env   # placeholders are enough for testnet
+```
+
+`.env` is git-ignored; `.env.example` names every setting and holds placeholder
+values only. Node loads the file itself via `--env-file` — there is no `dotenv`
+and nothing in the code reads it.
+
 ```sh
 npm run dev:web      # Vite dev server
 npm run dev:server   # Node server, watched
 ```
+
+The server **listens on `127.0.0.1` only** — never on the network. That is a
+constant in the code rather than a setting, because it will hold the facilitator
+key later. Two endpoints:
+
+```sh
+curl http://127.0.0.1:8787/health
+# {"up":true,"network":"testnet"}
+
+curl http://127.0.0.1:8787/status
+# {"up":true,"network":"testnet",
+#  "chain":{"reachable":true,"nodeVersion":"10.0.11","blockHeight":"51289680"}}
+```
+
+`/status` reads one block height from the Concordium testnet node on every
+request. A node that is slow or unreachable is reported as unavailable with a
+reason — the server keeps running and keeps answering.
+
+If a required setting is missing or malformed the server refuses to start and
+names the settings it rejected. It never prints their values: the only setting
+values it ever writes are the port and the network.
+
+Browser requests are accepted from the one origin in `WEB_ORIGIN` and no other.
+
+### Checking the real testnet
+
+```sh
+npm run test:network --workspace @voxel-guard/server
+```
+
+Deliberately **not** part of `npm run check` or the pre-commit hook, so commits
+never need the internet. Expect it to fail when the testnet is down.
 
 ## Check
 
