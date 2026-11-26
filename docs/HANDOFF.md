@@ -7,7 +7,7 @@ services, **a round can be played by hand in a browser** against the stand-ins,
 and **the server now reads the Concordium testnet**. Still no real UI, and no
 verification, payment or delivery service.
 
-**Twelve capabilities, 112 requirements** in `openspec/specs/`:
+**Thirteen capabilities, 117 requirements** in `openspec/specs/`:
 
 | capability           | reqs | what it owns                                         |
 | -------------------- | ---- | ---------------------------------------------------- |
@@ -23,17 +23,26 @@ verification, payment or delivery service.
 | `payment`            | 4    | only a verified-legit agent can be paid              |
 | `delivery`           | 4    | opaque reference, view and download                  |
 | `round-steps`        | 4    | the six-step journey                                 |
+| `shared-types`       | 5    | the vocabulary the browser and the server share      |
 
 **Tests:** 270 (221 web, 49 server). `npm run check` runs typecheck, lint,
 format check and tests across both workspaces, and the pre-commit hook runs it
 on the `.nvmrc` Node regardless of the shell's. **Use that Node for npm
 commands** — a shell on an older one trips the engine constraint.
 
-**Last implementation commit:** `1536fec` (server-foundation). Nine changes
-archived under `openspec/changes/archive/`.
+**Last implementation commit:** `9dcc015` (shared-types). Ten changes archived
+under `openspec/changes/archive/`.
+
+**Three workspaces now**: `packages/*`, `web`, `server`.
+`@voxel-guard/shared-types` holds what the browser and the server must agree
+on — **and ships no JavaScript at all**: `exports` points only at `types`, so a
+value written there is unreachable at runtime and "types only, no logic" needs
+nobody to remember it. `VerificationResult` and `AgentTokenId` live there;
+`web/src/game` re-exports both, so nothing else had to change.
 
 **Two dependencies, one per workspace:** `happy-dom` in `web`, for the single
-test that mounts the harness; `@concordium/web-sdk@12.1.0` in `server`.
+test that mounts the harness; `@concordium/web-sdk@12.1.0` in `server`. The
+shared types add none.
 
 ## Concordium, proven on this Node
 
@@ -144,6 +153,16 @@ has the detail. It is **not** the game interface and must never grow into one.
   unreachable-with-reason, which is what lets the status endpoint be tested
   without a network and keeps an outage off the server's critical path — the
   same shape as the game core's ports.
+- **A workspace package is not an external import, to lint.** npm links it to a
+  path inside the project, so `boundaries` sees it as neither element nor
+  external and a `module.source` deny/allow — written exactly like the `three`
+  rule — is **silently ignored**. Found by probing it, not by reading. Name the
+  package as a `boundaries` element instead and add it to the allow list of the
+  layers that may hold it: `default: 'disallow'` then does the denying, so a
+  layer added later is refused without anyone remembering to deny it.
+- **A package can make "no runtime code" structural.** `shared-types` has no
+  `main` and no build — `exports` names only `types` — so a value written there
+  is unreachable (`ERR_PACKAGE_PATH_NOT_EXPORTED`) from both workspaces.
 - **Test code stays out of what ships, on the server too.**
   `tsconfig.build.json` excludes `*.test.ts` from the build and the build
   deletes `dist` first; `tsconfig.json` still includes the tests, so they are
@@ -158,15 +177,13 @@ has the detail. It is **not** the game interface and must never grow into one.
   players still waits on real port implementations outside `dev`.
 - **Orders do not survive a page reload.** Nothing persists the order book.
 - A round's `receive` step has no meaning yet beyond waiting for an order.
-- **The server and the game core do not share their types yet.** The decided
-  direction, to be built by the change that first needs it: a
-  `@voxel-guard/contracts` workspace package holding the three result types and
-  the branded ids — **types and plain data only, no logic, no runtime code**,
-  importing nothing from `web` or `server`, with both sides importing it. Note
-  the lint consequence found while planning: boundaries treats a workspace
-  package as _external_, which every layer may already import, so sharing needs
-  no lint change — but keeping the layer discipline needs a deny-then-allow
-  carve-out written like the existing `three` rule.
+- **Payment and delivery results are not shared yet.** `shared-types` holds the
+  verification result and the agent token; the payment and delivery result types
+  move there when something outside `web` needs them — the payment change. Note
+  the lint consequence, since the first attempt got it wrong: a workspace
+  package is _not_ external to `boundaries`, so a `module.source` carve-out does
+  nothing. Add the type to the package and it is already covered by the
+  `shared-types` element.
 - **Where the server is hosted is still open**, which is safe only because it
   binds to loopback. Deciding it means revisiting that constant on purpose.
 
@@ -200,11 +217,12 @@ on-chain encoding (decimal or hex CIS-2).
 The harness and the server foundation are both archived. **What follows is a
 decision, not a deduction** — the candidates, with what each would cost:
 
-- **Verification, end to end.** The natural next one now that the server reads
-  the chain: a badge check on the server, a `/verify` endpoint, and the
-  verification port implemented outside `dev` against it. It is also the change
-  that first needs a result type on both sides, so the contracts package above
-  arrives with it. Needs token 1309's on-chain encoding decided.
+- **`verification-server`, already planned and waiting.** Slice 2 of three: the
+  `/verify` endpoint and the real Concordium badge check. Its plan is in
+  `openspec/changes/verification-server/` — 41 tasks, written against a registry
+  surface proven live, with the two fixtures resolved. Slice 3
+  (`verification-web-port`) follows and is not planned yet, because its shape
+  comes from slice 2's endpoint.
 - **Payment, after that.** The facilitator key, x402 and the EUDemo asset
   question. The largest piece, and the only one that needs a secret.
 - **The first UI spec.** One screen at a time — the roadmap bar, the Agent Card,
