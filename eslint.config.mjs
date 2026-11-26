@@ -34,6 +34,8 @@ const entryPolicy = {
 
 const THREE_MODULES = ['three', 'three/*', 'three/**'];
 
+const SHARED_TYPES_MODULES = ['@voxel-guard/shared-types', '@voxel-guard/shared-types/*'];
+
 /**
  * External packages. `checkAllOrigins` brings non-local imports under the same
  * rule, where `default: 'disallow'` would otherwise reject every npm package —
@@ -50,6 +52,21 @@ const externalPolicies = [
   {
     from: { element: { types: ['scene', 'assets'] } },
     allow: { to: { module: { source: THREE_MODULES } } },
+  },
+  /**
+   * The shared vocabulary is a workspace package, so the blanket external
+   * allowance above would let every layer import it — which would quietly undo
+   * the layer discipline: `ui` could reach for a payment result directly.
+   * Denied, then allowed back only where a shared answer legitimately belongs.
+   * A layer added later is refused until it is named here deliberately.
+   */
+  {
+    disallow: { to: { module: { source: SHARED_TYPES_MODULES } } },
+    message: 'Only `game`, `services` and `dev` may import the shared types',
+  },
+  {
+    from: { element: { types: ['game', 'services', 'dev'] } },
+    allow: { to: { module: { source: SHARED_TYPES_MODULES } } },
   },
 ];
 

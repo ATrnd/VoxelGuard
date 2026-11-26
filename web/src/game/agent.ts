@@ -8,16 +8,22 @@
  * producer. See openspec/specs/agent-identity.
  */
 
+import type { AgentTokenId } from '@voxel-guard/shared-types';
+
 import type { Branded } from '../shared/index';
 
 /** An agent's identity inside the game. Never an on-chain identifier. */
 export type AgentId = Branded<string, 'AgentId'>;
 
 /**
- * An on-chain agent token id, as claimed by an agent. Opaque here on purpose:
- * how Concordium encodes a token is not the game core's business.
+ * An on-chain agent token, as claimed by an agent. Opaque here on purpose: how
+ * Concordium encodes a token is not the game core's business.
+ *
+ * Defined in `@voxel-guard/shared-types` because the server's badge check takes
+ * it, and re-exported here. The converter below stays: a package that ships no
+ * JavaScript cannot hold a function.
  */
-export type AgentTokenId = Branded<string, 'AgentTokenId'>;
+export type { AgentTokenId } from '@voxel-guard/shared-types';
 
 export function toAgentId(value: string): AgentId {
   return value as AgentId;

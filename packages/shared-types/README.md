@@ -1,0 +1,49 @@
+# @voxel-guard/shared-types
+
+The vocabulary the browser and the server must both agree on: the shape of
+answers that cross between them. Nothing else.
+
+**It ships no JavaScript.** `exports` points only at `types`, there is no
+`main`, and there is no build. That is deliberate, and it is what makes the
+rule below true rather than merely asked for:
+
+> Types and plain data shapes only. No logic, no runtime code.
+
+Write a function here and nothing can import it — there is no JavaScript to
+load. Consumers use `import type`, which `verbatimModuleSyntax` already forces
+them to spell out and which erases completely at compile time.
+
+## It depends on nothing
+
+Not on `web`, not on `server`, not on any npm package. A package that can only
+be depended upon cannot create a cycle, and a package with no runtime cannot
+quietly become a second home for rules that belong in the game.
+
+## Who may import it
+
+A workspace package is an ordinary external import, which the lint boundaries
+allow everywhere by default — so `eslint.config.mjs` denies this package and
+then allows it back from `game`, `services` and `dev` only. `ui`, `scene`,
+`assets` and `shared` get what they need through `game`. A layer added later is
+refused until somebody names it deliberately.
+
+The server workspace is outside those boundaries and imports it directly.
+
+## The brands it owns
+
+`AgentTokenId`.
+
+`Branded` is declared here as well as in `web/src/shared`, because `shared` is
+the layer that imports nothing and should not start depending on a package for
+a four-line type. **Two `unique symbol` declarations produce two incompatible
+brands**, so an id must be branded in exactly one place. Today that holds: the
+ids above live here and nowhere else; `AgentId`, `ServiceId`, `OrderRef` and
+`Amount` live in `web/src/game` and not here. Do not re-brand an id that
+already exists on the other side.
+
+## What is here
+
+| type                 | what it is                                                  |
+| -------------------- | ----------------------------------------------------------- |
+| `VerificationResult` | what a verification found: passed, failed, or could not run |
+| `AgentTokenId`       | an agent's claimed on-chain token, opaque                   |

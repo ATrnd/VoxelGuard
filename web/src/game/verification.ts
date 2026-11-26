@@ -6,6 +6,8 @@
  * openspec/specs/agent-verification.
  */
 
+import type { VerificationResult } from '@voxel-guard/shared-types';
+
 import type { JsonValue } from '../shared/index';
 
 import type { Agent } from './agent';
@@ -13,19 +15,13 @@ import type { Agent } from './agent';
 /**
  * What a verification found.
  *
- * The shape makes a contradiction unrepresentable: `passed` carries only
- * `legit`, `failed` carries only `villain` or `stranger`, and `unavailable`
- * carries no role at all. Declared as `type` aliases so the recordability
- * assertion below can see them.
+ * Defined in `@voxel-guard/shared-types` because the server produces it and the
+ * browser reads it, and re-exported here so the game layer stays the one place
+ * the rest of `web/src` asks. The shape — `passed` carrying only `legit`,
+ * `failed` only `villain` or `stranger`, `unavailable` no role at all — is what
+ * makes a contradiction unrepresentable.
  */
-export type VerificationResult =
-  | { readonly outcome: 'passed'; readonly role: 'legit' }
-  | { readonly outcome: 'failed'; readonly role: 'villain' | 'stranger' }
-  | {
-      readonly outcome: 'unavailable';
-      /** Why the check could not run, in plain words. Never a role. */
-      readonly reason: string;
-    };
+export type { VerificationResult } from '@voxel-guard/shared-types';
 
 /**
  * A result that actually revealed a role. `unavailable` is excluded by
