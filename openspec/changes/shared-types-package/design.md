@@ -117,27 +117,41 @@ It stays in `game/agent.ts`, which now imports the type it brands from
 contracts. The server does not need it: slice 2 validates its input and narrows
 there, the same way `config.ts` already narrows `CCD_NETWORK`.
 
-### The lint carve-out, written like the `three` rule
+### The package is a boundaries *element*, not an external module
 
-Appended to `externalPolicies` so later policies win:
+**The plan's first mechanism did not work, and the probe is what found it.**
+Writing it like the `three` rule — `disallow` then `allow` on `module.source` —
+looked right and did nothing at all: `ui` imported the package and lint stayed
+silent. The reason is that npm links a workspace package into `node_modules`,
+so the specifier resolves to a path **inside the project** but outside
+`boundaries/include`. The plugin classified it as neither a local element nor an
+external module and skipped it, and `no-unknown-dependencies` did not fire
+either.
+
+What works is naming it as an element of its own:
 
 ```js
-{
-  disallow: { to: { module: { source: SHARED_TYPES_MODULES } } },
-  message: 'Only game, services and dev may hold shared contract types',
-},
-{
-  from: { element: { types: ['game', 'services', 'dev'] } },
-  allow: { to: { module: { source: SHARED_TYPES_MODULES } } },
-},
+'boundaries/include': ['web/src/**/*.ts', 'packages/shared-types/src/**/*.ts'],
+'boundaries/elements': [ …, { type: 'shared-types', pattern: 'packages/shared-types' } ],
 ```
 
-Deny first, then name the layers — so a layer added later is refused until
-somebody names it deliberately. `ui`, `scene`, `assets` and `shared` are
-excluded: they receive shared answers through `game`, as they do today.
+and then adding `shared-types` to the allow list of `game`, `services` and
+`dev`, exactly like any other layer.
 
-`services` is included because it will implement the verification port in slice
-3; `dev` because the stand-ins already produce `VerificationResult`.
+This is **stronger** than the source-matching version rather than a compromise:
+`default: 'disallow'` does the denying, so deny-then-allow comes for free and a
+layer added later is refused until somebody names it — which is what the
+requirement asks for. It also produces the plugin's own message rather than a
+hand-written one.
+
+`services` is in the list because it implements the verification port in slice
+3; `dev` because the stand-ins already produce `VerificationResult`. `ui`,
+`scene`, `assets` and `shared` are not: they receive shared answers through
+`game`, as they do today.
+
+The package's own policy is `['shared-types', ['shared-types']]` — it may import
+itself and nothing else, which enforces "depends on nothing" from the other
+direction too.
 
 ### Resolution has to satisfy two module systems, so it gets probed
 

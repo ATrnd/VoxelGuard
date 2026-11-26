@@ -12,15 +12,23 @@ const ALL_LAYERS = ['game', 'services', 'assets', 'shared', 'scene', 'ui', 'dev'
  * is denied by `default: 'disallow'`. Note that `dev` appears in no layer's allow
  * list — the only module permitted to import it is the entry file (web/src/main.ts),
  * which loads it behind import.meta.env.DEV via the `entryPolicy` below.
+ *
+ * `shared-types` is the workspace package both the browser and the server share.
+ * It is an element rather than an external module on purpose: npm links it into
+ * `node_modules`, so it resolves to a path *inside* the project, and the
+ * external policies below never see it. Naming it here means `default:
+ * 'disallow'` does the denying — so a layer added later cannot hold a shared
+ * answer until somebody adds it to the list deliberately.
  */
 const layerPolicies = [
   ['shared', ['shared']],
-  ['game', ['game', 'shared']],
+  ['game', ['game', 'shared', 'shared-types']],
   ['assets', ['assets', 'shared']],
-  ['services', ['services', 'game', 'shared']],
+  ['services', ['services', 'game', 'shared', 'shared-types']],
   ['scene', ['scene', 'game', 'assets', 'shared']],
   ['ui', ['ui', 'game', 'assets', 'shared']],
-  ['dev', ['dev', 'game', 'services', 'assets', 'shared', 'scene', 'ui']],
+  ['dev', ['dev', 'game', 'services', 'assets', 'shared', 'scene', 'ui', 'shared-types']],
+  ['shared-types', ['shared-types']],
 ].map(([from, types]) => ({
   from: { element: { type: from } },
   allow: { to: { element: { types } } },
@@ -33,8 +41,6 @@ const entryPolicy = {
 };
 
 const THREE_MODULES = ['three', 'three/*', 'three/**'];
-
-const SHARED_TYPES_MODULES = ['@voxel-guard/shared-types', '@voxel-guard/shared-types/*'];
 
 /**
  * External packages. `checkAllOrigins` brings non-local imports under the same
@@ -52,21 +58,6 @@ const externalPolicies = [
   {
     from: { element: { types: ['scene', 'assets'] } },
     allow: { to: { module: { source: THREE_MODULES } } },
-  },
-  /**
-   * The shared vocabulary is a workspace package, so the blanket external
-   * allowance above would let every layer import it — which would quietly undo
-   * the layer discipline: `ui` could reach for a payment result directly.
-   * Denied, then allowed back only where a shared answer legitimately belongs.
-   * A layer added later is refused until it is named here deliberately.
-   */
-  {
-    disallow: { to: { module: { source: SHARED_TYPES_MODULES } } },
-    message: 'Only `game`, `services` and `dev` may import the shared types',
-  },
-  {
-    from: { element: { types: ['game', 'services', 'dev'] } },
-    allow: { to: { module: { source: SHARED_TYPES_MODULES } } },
   },
 ];
 
@@ -89,7 +80,7 @@ export default defineConfig([
   },
 
   {
-    files: ['web/src/**/*.ts'],
+    files: ['web/src/**/*.ts', 'packages/shared-types/src/**/*.ts'],
     plugins: { boundaries },
     languageOptions: { globals: globals.browser },
     settings: {
@@ -97,7 +88,7 @@ export default defineConfig([
       // default node resolver only knows .js, so every TypeScript import would
       // come back "unknown". Resolve against web's tsconfig instead.
       'import/resolver': { typescript: { project: 'web/tsconfig.json' } },
-      'boundaries/include': ['web/src/**/*.ts'],
+      'boundaries/include': ['web/src/**/*.ts', 'packages/shared-types/src/**/*.ts'],
       'boundaries/files': [{ pattern: 'web/src/*.ts', category: 'entry' }],
       'boundaries/elements': [
         { type: 'game', pattern: 'web/src/game' },
@@ -107,6 +98,7 @@ export default defineConfig([
         { type: 'scene', pattern: 'web/src/scene' },
         { type: 'ui', pattern: 'web/src/ui' },
         { type: 'dev', pattern: 'web/src/dev' },
+        { type: 'shared-types', pattern: 'packages/shared-types' },
       ],
     },
     rules: {
