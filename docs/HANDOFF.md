@@ -4,12 +4,11 @@
 
 The game core is complete as pure logic, a runtime drives it against injected
 services, **a round can be played by hand in a browser** against the stand-ins,
-and **the server really verifies an agent** — it asks the Concordium agent
-registry whether a badge is valid and answers with the result the game
-understands. Still no real UI, no payment and no delivery service, and the
-browser does not yet call the endpoint.
+and **verification is real end to end** — pressing Verify in the browser asks
+the server, which asks the Concordium agent registry, and the agent's true role
+comes back. Still no real UI, and no payment or delivery service.
 
-**Fourteen capabilities, 132 requirements** in `openspec/specs/`:
+**Fourteen capabilities, 138 requirements** in `openspec/specs/`:
 
 | capability           | reqs | what it owns                                           |
 | -------------------- | ---- | ------------------------------------------------------ |
@@ -28,13 +27,13 @@ browser does not yet call the endpoint.
 | `round-steps`        | 4    | the six-step journey                                   |
 | `shared-types`       | 5    | the vocabulary the browser and the server share        |
 
-**Tests:** 336 (223 web, 113 server), plus 6 live checks run by hand. `npm run check` runs typecheck, lint,
+**Tests:** 383 (270 web, 113 server), plus 6 live checks run by hand. `npm run check` runs typecheck, lint,
 format check and tests across both workspaces, and the pre-commit hook runs it
 on the `.nvmrc` Node regardless of the shell's. **Use that Node for npm
 commands** — a shell on an older one trips the engine constraint.
 
-**Last implementation commit:** `e03fd83` (verification-server). Eleven changes
-archived under `openspec/changes/archive/`.
+**Last implementation commit:** `5b626c2` (verification-web-port). Twelve
+changes archived under `openspec/changes/archive/`.
 
 **Three workspaces now**: `packages/*`, `web`, `server`.
 `@voxel-guard/shared-types` holds what the browser and the server must agree
@@ -99,6 +98,37 @@ and a downed host look identical.
 **Known and not worth fixing:** the card is served through a cache, so a card
 edited moments ago can still hash-match briefly. 1484 is permanently broken, so
 the cast is unaffected.
+
+## Trying real verification in the browser
+
+Both halves, their settings agreeing, in two terminals:
+
+```
+cp .env.example .env
+npm run dev:server     # 127.0.0.1:8787
+npm run dev:web        # 127.0.0.1:5173 — pinned; a clash fails at startup
+```
+
+Then <http://localhost:5173/?dev-round>, tick **verify against the real
+server**, and play: request → choose → arrives → pick → verify.
+
+**Against the real server the claimed token decides the verdict**, not the
+cast's role — the answer comes from the chain. Each cast member claims its own:
+
+| cast member      | claims                         | verdict          |
+| ---------------- | ------------------------------ | ---------------- |
+| `agent-legit`    | `JyP9USAPxy4jtXQMrtKT9`        | passed, legit    |
+| `agent-villain`  | `JyP9XjhfyVMA6MyyU4S8Y`        | failed, villain  |
+| `agent-stranger` | nothing                        | failed, stranger |
+| `agent-outage`   | a deliberately invalid address | unavailable      |
+
+`agent-outage` is the awkward one and the reasoning is worth keeping: an outage
+is a property of the service, not of an agent, so no token stages one; and it
+cannot claim _nothing_, because the stand-ins treat an absent token as deciding
+the matter. **To see a genuine outage, stop the server.**
+
+Payment and delivery are still stood in, so the round still reaches a collected
+delivery. `web/src/dev/README.md` has the detail.
 
 ## Running the server
 
@@ -201,6 +231,12 @@ has the detail. It is **not** the game interface and must never grow into one.
 - **A package can make "no runtime code" structural.** `shared-types` has no
   `main` and no build — `exports` names only `types` — so a value written there
   is unreachable (`ERR_PACKAGE_PATH_NOT_EXPORTED`) from both workspaces.
+- **A stand-in and the real thing can disagree about what decides an answer,
+  and only a browser finds it.** The harness's villain verified as _legit_
+  against the real server: every cast member had been given the legit agent's
+  token address, which no stand-in could reveal — the stand-in answers from its
+  configured role, the real server from the claimed token. Found by hand, in a
+  browser, which is exactly what that step is for.
 - **A hand-rolled protocol client is acceptable only if every surprise is an
   outage.** The registry is reached with `fetch` rather than the MCP SDK, which
   would have added 95 packages — express, hono, cors, jose, ajv — for a client,
@@ -267,10 +303,10 @@ registry's `agent_of` tool, used once to produce fixtures.
 The harness and the server foundation are both archived. **What follows is a
 decision, not a deduction** — the candidates, with what each would cost:
 
-- **`verification-web-port`, the last slice of three.** The browser side: a real
-  verification port in `services` that calls `POST /verify`, with a network
-  failure becoming `unavailable`. The endpoint it talks to now exists, so its
-  shape is known. Being planned next.
+- **The first UI spec.** One screen at a time — the roadmap bar, the Agent Card,
+  the service window or the order tracker — specified together before any of it
+  is built. Verification is now real, so the Agent Card has something true to
+  show.
 - **Payment, after that.** The facilitator key, x402 and the EUDemo asset
   question. The largest piece, and the only one that needs a secret.
 - **The first UI spec.** One screen at a time — the roadmap bar, the Agent Card,

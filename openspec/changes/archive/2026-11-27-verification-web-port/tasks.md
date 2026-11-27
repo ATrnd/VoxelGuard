@@ -111,7 +111,7 @@ one, that is a finding to report.
 
 ## 6. End to end, by hand
 
-- [ ] 6.1 With the server running and the harness set to the real server, play
+- [x] 6.1 With the server running and the harness set to the real server, play
       a whole round by hand: the legit agent passes as legit, and the round
       reaches a collected delivery through stand-in payment and delivery; record
       what the readouts showed
@@ -242,13 +242,22 @@ agent's, and one asserting the stand-in path sends nothing at all.
 **The README was wrong too** and is corrected: it had said to "set the cast's
 agent to the villain", which under the old code would still have checked 1309.
 
-### Still to do by hand, in a browser
+### Done by hand, in a browser
 
-**Tasks 6.1 and 6.2's click-through.** Everything either side of the browser is
-proven — the server answers correctly for both agents, and the harness is tested
-against stubbed replies — but pressing the buttons in a real browser needs a
-person. The README says how, and it is the same handover as the harness's own
-by-hand task.
+**Confirmed by the user** against the real server, which is what tasks 6.1–6.3
+were for:
+
+- token 1309's agent read `verified-passed`;
+- token 1484's agent read `verified-failed`;
+- with the server stopped, the legit agent read `check-unavailable` — not
+  branded, because an outage is never a verdict;
+- after restarting the server, verifying that same agent passed.
+
+That last pair is the whole rule observed rather than asserted: the same agent
+read unavailable and then passed, with nothing about it changed but whether the
+check could run.
+
+The browser also found the bug recorded above, which no stand-in could have.
 
 ### Deviations worth noting
 
