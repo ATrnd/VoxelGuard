@@ -82,7 +82,7 @@ or commit a secret.**
 - [x] 5.3 Confirm the layer rules hold: verify `npm run lint` passes with the
       boundaries rules unchanged
 - [x] 5.4 Run `npm run check` and verify it exits 0 across all three workspaces
-- [ ] 5.5 By hand, with the real server running and the harness set to it,
+- [x] 5.5 By hand, with the real server running and the harness set to it,
       verify the villain and confirm the page names `hash_matches_on_chain`
       without opening the console
 
@@ -114,12 +114,13 @@ check" and does **not** list the fourteen that passed; asserted by checking
 
 **Task 5.4** — `npm run check` exits 0: 287 web tests, 113 server tests.
 
-### Left for the user
+### Done by hand, in a browser
 
-**Task 5.5**, by hand in a browser: verify the villain against the real server
-and confirm the page names `hash_matches_on_chain` without opening the console.
-Everything either side is proven — the runtime keeps the finding, the readout
-prints it — but the click-through is theirs.
+**Task 5.5, confirmed by the user**: with the real server running, the villain's
+row read `failed: hash_matches_on_chain` **without the console being opened** —
+which was the whole point of the change. The reason a check failed now travels
+from the Concordium registry, through the server, through the runtime, onto the
+page.
 
 ## Workflow follow-up
 

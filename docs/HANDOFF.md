@@ -8,7 +8,7 @@ and **verification is real end to end** — pressing Verify in the browser asks
 the server, which asks the Concordium agent registry, and the agent's true role
 comes back. Still no real UI, and no payment or delivery service.
 
-**Fourteen capabilities, 138 requirements** in `openspec/specs/`:
+**Fourteen capabilities, 144 requirements** in `openspec/specs/`:
 
 | capability           | reqs | what it owns                                           |
 | -------------------- | ---- | ------------------------------------------------------ |
@@ -27,12 +27,12 @@ comes back. Still no real UI, and no payment or delivery service.
 | `round-steps`        | 4    | the six-step journey                                   |
 | `shared-types`       | 5    | the vocabulary the browser and the server share        |
 
-**Tests:** 383 (270 web, 113 server), plus 6 live checks run by hand. `npm run check` runs typecheck, lint,
+**Tests:** 400 (287 web, 113 server), plus 6 live checks run by hand. `npm run check` runs typecheck, lint,
 format check and tests across both workspaces, and the pre-commit hook runs it
 on the `.nvmrc` Node regardless of the shell's. **Use that Node for npm
 commands** — a shell on an older one trips the engine constraint.
 
-**Last implementation commit:** `5b626c2` (verification-web-port). Twelve
+**Last implementation commit:** `41f44fb` (verification-findings). Thirteen
 changes archived under `openspec/changes/archive/`.
 
 **Three workspaces now**: `packages/*`, `web`, `server`.
@@ -126,6 +126,10 @@ cast's role — the answer comes from the chain. Each cast member claims its own
 is a property of the service, not of an agent, so no token stages one; and it
 cannot claim _nothing_, because the stand-ins treat an absent token as deciding
 the matter. **To see a genuine outage, stop the server.**
+
+The agents readout says **why**, not just what: a failed verdict names the
+checks that did not hold (`failed: hash_matches_on_chain`), an outage gives its
+reason, and a passing one says so without listing every check it passed.
 
 Payment and delivery are still stood in, so the round still reaches a collected
 delivery. `web/src/dev/README.md` has the detail.
@@ -231,6 +235,13 @@ has the detail. It is **not** the game interface and must never grow into one.
 - **A package can make "no runtime code" structural.** `shared-types` has no
   `main` and no build — `exports` names only `types` — so a value written there
   is unreachable (`ERR_PACKAGE_PATH_NOT_EXPORTED`) from both workspaces.
+- **Runtime state is the third category, and it has a shape.** Neither the
+  round nor the orders, but useful to a screen: what is in flight, and what each
+  verification found. Both are written through the same `waiting` helper so the
+  notice follows the write, read by no decider, and never recorded as an event.
+  A verification's findings are kept **only when the rules accepted the result**
+  — so a late answer for an agent sent away mid-check stores nothing, and the
+  findings can never claim what the round denies.
 - **A stand-in and the real thing can disagree about what decides an answer,
   and only a browser finds it.** The harness's villain verified as _legit_
   against the real server: every cast member had been given the legit agent's
@@ -269,9 +280,11 @@ has the detail. It is **not** the game interface and must never grow into one.
 - **Where the server is hosted is still open**, which is safe only because it
   binds to loopback. Deciding it means revisiting that constant on purpose.
 
-**Deferred, each needing no change to existing specs:** replaying missed events
-to a late subscriber (for now, subscribe before the first round); an order's
-delivery-attempt history; branding the round number; a machine-readable code
+**Deferred, each needing no change to existing specs:** **whether the
+hash-chained log records a verification's individual checks — the log change's
+decision, deliberately not made by the change that put them on screen**;
+replaying missed events to a late subscriber (for now, subscribe before the
+first round); an order's delivery-attempt history; branding the round number; a machine-readable code
 beside `unavailable`'s reason; recording _why_ a round ended; and whether
 `payment-started` / `delivery-started` events should exist (decided against —
 no rule needs them).
