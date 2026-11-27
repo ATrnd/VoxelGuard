@@ -108,14 +108,23 @@ is a good sign it was drawn in the right place.
   `localhost`, matching what the server binds to. Worth stating because they are
   not always the same address.
 
-### A consequence worth knowing before it bites
+### CORS could have bitten silently, so it is made loud instead
 
-**CORS makes the two ports agree or nothing works.** The server allows exactly
-one origin, `WEB_ORIGIN`, and Vite takes the next free port if 5173 is busy —
-which has already happened in this project. The browser then refuses the reply
-and the game sees `unavailable`. The harness's log will say so, the README will
-say so, and the fix is to make the two settings match. No code can fix it: that
-is what one allowed origin means.
+The server allows exactly one origin, `WEB_ORIGIN`, and Vite's default is to
+take the **next free port** if 5173 is busy — which has already happened in this
+project. The browser would then refuse the reply and the game would see
+`unavailable`, with the real cause being a port number nobody looked at.
+
+**So the dev server is pinned.** `server.port = 5173` with
+`server.strictPort = true`, which makes Vite **fail at startup** if the port is
+taken rather than drifting to another one. A loud failure naming the port is a
+far better teacher than verification that mysteriously never works, and
+`WEB_ORIGIN` keeps defaulting to that same origin so the two agree out of the
+box.
+
+What is left is honest: if somebody deliberately changes one, they must change
+the other. That is what one allowed origin means, and it is the right trade on a
+server that will hold the facilitator key.
 
 ### Open decisions, left open
 

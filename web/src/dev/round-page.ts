@@ -128,10 +128,25 @@ type OrderStatusLike =
   | { readonly kind: 'collected'; readonly deliveryRef: string }
   | { readonly kind: 'delivery-failed'; readonly reason: string };
 
+/**
+ * A reason the server gives when it refused *our own* request.
+ *
+ * Shown differently from an ordinary outage: a rejected request is a bug in
+ * what the browser sent, and reading it as "the service was unavailable" would
+ * hide that for as long as it took somebody to open the console.
+ */
+const REJECTED_REASON = 'the verification request was rejected';
+
 /** One line per notice, naming the reason it carries. */
 function describeNotice(notice: RuntimeNotice): string | null {
   switch (notice.kind) {
     case 'event-accepted':
+      if (
+        notice.event.type === 'verification-unavailable' &&
+        notice.event.reason === REJECTED_REASON
+      ) {
+        return 'BAD REQUEST: the server refused what we sent — see the console';
+      }
       return `accepted: ${notice.event.type}`;
     case 'event-rejected':
       return `rejected: ${notice.event.type} — ${notice.reason}`;
@@ -350,6 +365,14 @@ export function mountDevRoundPage(host: HTMLElement): void {
       switchFor('hold-answers', 'hold answers until released', cast.holdAnswers, (on) => {
         cast = { ...cast, holdAnswers: on };
       }),
+      switchFor(
+        'real-verification',
+        'verify against the real server (pay and deliver stay stood in)',
+        cast.realVerification,
+        (on) => {
+          cast = { ...cast, realVerification: on };
+        },
+      ),
     );
   }
 

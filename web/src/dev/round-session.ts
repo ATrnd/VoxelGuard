@@ -20,6 +20,7 @@ import {
   type RoundRuntime,
 } from '../game/index';
 import { createRoundRuntime } from '../services/round-runtime';
+import { createVerificationPort } from '../services/verification';
 
 import {
   createFakeServices,
@@ -56,6 +57,12 @@ export type Cast = {
   readonly deliveryFails: boolean;
   /** When true, answers are held back until released. */
   readonly holdAnswers: boolean;
+  /**
+   * When true, verification is answered by the real server rather than the
+   * stand-in. Payment and delivery are stood in either way, so a whole round
+   * can be played against the real registry before a payment service exists.
+   */
+  readonly realVerification: boolean;
 };
 
 /** The agent id the harness uses for each role, named for what it is. */
@@ -70,7 +77,28 @@ export function defaultCast(): Cast {
     paymentFails: false,
     deliveryFails: false,
     holdAnswers: false,
+    // The stand-in by default, so the standard tests and the offline guarantee
+    // are untouched: choosing the real server is a deliberate act.
+    realVerification: false,
   };
+}
+
+/**
+ * Where the server is, and how long to wait for it.
+ *
+ * `127.0.0.1` rather than `localhost` because that is the address the server
+ * binds to, and on some machines they resolve differently. The dev server is
+ * pinned to port 5173 so this keeps agreeing with the server's one allowed
+ * origin — see `web/vite.config.ts`.
+ */
+const DEFAULT_SERVER_URL = 'http://127.0.0.1:8787';
+
+/** Long enough for a badge check, which fetches a card over the internet. */
+const SERVER_TIMEOUT_MS = 20000;
+
+function serverUrl(): string {
+  const configured: unknown = import.meta.env.VITE_SERVER_URL;
+  return typeof configured === 'string' && configured !== '' ? configured : DEFAULT_SERVER_URL;
 }
 
 /** The stand-ins' word for what the harness calls `outage`. */
@@ -121,8 +149,22 @@ export function createRoundSession(cast: Cast): RoundSession {
   const gate = gateFor(cast);
   const fakes = createFakeServices(config, gate);
 
+  // The one place that assembles the parts. The page cannot do this — lint
+  // forbids it `services` — which is exactly why the switch lives here.
+  const runtime = createRoundRuntime({
+    ...fakes,
+    ...(cast.realVerification
+      ? {
+          verification: createVerificationPort({
+            serverUrl: serverUrl(),
+            timeoutMs: SERVER_TIMEOUT_MS,
+          }),
+        }
+      : {}),
+  });
+
   return {
-    runtime: createRoundRuntime(fakes),
+    runtime,
     release: gate.release,
     arrivals: cast.members.map(castAgent),
   };

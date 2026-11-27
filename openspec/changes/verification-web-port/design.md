@@ -135,6 +135,19 @@ workaround for the lint rule — it is the rule working: the page speaks
 Changing the switch starts a fresh session, exactly as changing the cast already
 does, because the services are built when the session is.
 
+### The dev server is pinned, so a port clash cannot masquerade as CORS
+
+`web/vite.config.ts` gains `server: { port: 5173, strictPort: true }`.
+
+Vite's default behaviour — take the next free port — is friendly for a static
+site and actively harmful here: the origin changes, the server's one allowed
+origin no longer matches, the browser refuses the reply, and the game reports an
+outage whose real cause is a port number. The failure would be silent, remote
+from its cause, and permanent.
+
+`strictPort` turns that into an immediate, loud startup failure naming the port.
+Of the two ways to be wrong, "it will not start" is much the better one.
+
 ### Where the address comes from
 
 `VITE_SERVER_URL`, defaulting to `http://127.0.0.1:8787`. Read in the session
@@ -146,11 +159,11 @@ and on some machines they resolve differently.
 
 ## Risks / Trade-offs
 
-- **CORS has to be configured consistently or nothing works** → documented in
-  the proposal, the README and the harness's own log. The server allows one
-  origin by design; Vite picking a different port is the likely cause, and the
-  fix is `WEB_ORIGIN`. No code can paper over it, and papering over it would
-  mean allowing more origins on a server that will hold a key.
+- **CORS has to be configured consistently or nothing works** → the likeliest
+  cause, Vite drifting to another port, is now prevented by `strictPort`, which
+  fails loudly instead. What remains is somebody deliberately changing one of
+  the two settings, which the README covers. Papering over it would mean
+  allowing more origins on a server that will hold a key.
 - **A browser request failing for a reason we cannot see** (CORS, a proxy, an
   extension) all arrives as the same `TypeError` → the reason says the service
   could not be reached, and the console carries whatever detail there was. The

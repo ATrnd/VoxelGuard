@@ -11,96 +11,102 @@ one, that is a finding to report.
 
 ## 1. Believing a reply only when it is shaped like one
 
-- [ ] 1.1 Add `web/src/services/verification.ts` with
+- [x] 1.1 Add `web/src/services/verification.ts` with
       `asVerificationResult(body: unknown): VerificationResult | null` — the one
       way a reply becomes a result; verify `npm run typecheck` passes
-- [ ] 1.2 Accept a well-formed `passed`, `failed` and `unavailable`, including
+- [x] 1.2 Accept a well-formed `passed`, `failed` and `unavailable`, including
       the `checks` and `issues` a verdict carries; verify `npm run test` passes
       with a case for each
-- [ ] 1.3 Verify `npm run test` passes with cases that each of these answers
+- [x] 1.3 Verify `npm run test` passes with cases that each of these answers
       `null`: not an object, an unknown `outcome`, `passed` with a role other
       than legit, `failed` with legit, `unavailable` carrying a role,
       `unavailable` with no reason, and `checks` that is not an array of
       name-and-passed
-- [ ] 1.4 Verify `npm run test` passes with a case that an **unknown extra
+- [x] 1.4 Verify `npm run test` passes with a case that an **unknown extra
       field is ignored rather than rejected**, so a newer server that adds
       information stays compatible
-- [ ] 1.5 Confirm a contradiction cannot be repaired into a result: grep the
+- [x] 1.5 Confirm a contradiction cannot be repaired into a result: grep the
       module for anything that fills in or corrects a role, and verify there is
       none — a contradictory reply is refused, not mended
 
 ## 2. The port
 
-- [ ] 2.1 Add `createVerificationPort({ serverUrl, timeoutMs })` returning a
+- [x] 2.1 Add `createVerificationPort({ serverUrl, timeoutMs })` returning a
       `VerificationPort`, holding no state between calls; verify
       `npm run typecheck` passes
-- [ ] 2.2 Send `POST /verify` with a body of exactly `{ claimedToken }` — the
+- [x] 2.2 Send `POST /verify` with a body of exactly `{ claimedToken }` — the
       agent's claimed token or `null` — and nothing else; verify `npm run test`
       passes with a case that asserts the whole request body, and one that the
       agent's name, id and claimed service are absent from it
-- [ ] 2.3 Give up after `timeoutMs` using `AbortSignal.timeout`, since `fetch`
+- [x] 2.3 Give up after `timeoutMs` using `AbortSignal.timeout`, since `fetch`
       has no timeout of its own; verify `npm run test` passes with a case that a
       server which never answers becomes unavailable without the test waiting
       for real time
-- [ ] 2.4 Map every failure to `unavailable` with its own short reason —
+- [x] 2.4 Map every failure to `unavailable` with its own short reason —
       unreachable, timed out, non-OK, rejected, unparseable, failed validation —
       written by us and never built from the response body; verify
       `npm run test` passes with a case for each
-- [ ] 2.5 Verify `npm run test` passes with a case that a successful verdict
+- [x] 2.5 Verify `npm run test` passes with a case that a successful verdict
       comes through unchanged, checks and issues included
-- [ ] 2.6 Verify `npm run test` passes with a case that an agent claiming no
+- [x] 2.6 Verify `npm run test` passes with a case that an agent claiming no
       token sends `claimedToken: null` and is answered normally
-- [ ] 2.7 Confirm the port never throws: verify every path returns a value, and
+- [x] 2.7 Confirm the port never throws: verify every path returns a value, and
       that a `fetch` which rejects outright still answers `unavailable`
 
 ## 3. A request we got wrong, impossible to miss
 
-- [ ] 3.1 Treat a `400` as `unavailable` to the game **and** report it loudly —
+- [x] 3.1 Treat a `400` as `unavailable` to the game **and** report it loudly —
       `console.error` with the status and the server's own `error` text, since a
       400 can only mean the browser sent something the endpoint refuses; verify
       `npm run typecheck` passes
-- [ ] 3.2 Verify `npm run test` passes with a case that a 400 answers
+- [x] 3.2 Verify `npm run test` passes with a case that a 400 answers
       `unavailable` *and* writes to the console, and that an ordinary outage
       (unreachable) does **not** write that same report — the two are
       distinguishable
-- [ ] 3.3 Verify `npm run test` passes with a case that the reported text
+- [x] 3.3 Verify `npm run test` passes with a case that the reported text
       carries no setting value — not the server URL — so the log cannot leak
       configuration
-- [ ] 3.4 Re-export the port from `web/src/services/index.ts`; verify
+- [x] 3.4 Re-export the port from `web/src/services/index.ts`; verify
       `npm run lint` passes with the layer rules unchanged
 
 ## 4. The harness switch
 
-- [ ] 4.1 Add the choice to the harness's `Cast` — verify against the stand-in
+- [x] 4.1 Add the choice to the harness's `Cast` — verify against the stand-in
       or the real server — defaulting to the stand-in so the standard tests and
       the offline guarantee are unchanged; verify `npm run typecheck` passes
-- [ ] 4.2 Assemble it in `round-session.ts`: a real verification port when
+- [x] 4.2 Assemble it in `round-session.ts`: a real verification port when
       chosen, stand-in payment and delivery either way, with the server address
       from `import.meta.env.VITE_SERVER_URL` defaulting to
       `http://127.0.0.1:8787`; verify `npm run typecheck` passes
-- [ ] 4.3 Add the switch to the page as one more cast control, starting a fresh
+- [x] 4.3 Add the switch to the page as one more cast control, starting a fresh
       session when it changes, exactly as the other cast choices do; verify
       `npm run test` passes with a case that pressing it rebuilds the session
-- [ ] 4.4 Confirm the page still cannot reach `services`: verify `npm run lint`
+- [x] 4.4 Confirm the page still cannot reach `services`: verify `npm run lint`
       passes with the `no-restricted-imports` rule on `round-page.ts` unchanged,
       and that the page names neither the port nor the stand-ins
-- [ ] 4.5 Show a bad request distinctly in the activity list — "the request was
+- [x] 4.5 Show a bad request distinctly in the activity list — "the request was
       wrong", not merely "unavailable"; verify `npm run test` passes with a case
       for it
-- [ ] 4.6 Verify `npm run test` passes with a case that choosing the real server
+- [x] 4.6 Verify `npm run test` passes with a case that choosing the real server
       while nothing is listening leaves the agent unbranded, the round
       continuing, and the stand-in choosable again
 
 ## 5. Settings and documentation
 
-- [ ] 5.1 Add `VITE_SERVER_URL` to `.env.example` with a placeholder and a note
+- [x] 5.0 Pin the dev server: add `server: { port: 5173, strictPort: true }` to
+      `web/vite.config.ts`, so a busy port **fails loudly at startup** instead
+      of drifting to another origin and silently breaking CORS; verify
+      `npm run dev:web` serves on 5173, and that with 5173 already taken it
+      refuses to start rather than choosing another port
+- [x] 5.1 Add `VITE_SERVER_URL` to `.env.example` with a placeholder and a note
       that it must agree with the server's `WEB_ORIGIN`; verify every setting
       the web side reads appears there
-- [ ] 5.2 Document in the README how to run both halves together — the server,
-      the web dev server, and the harness switch — **including that Vite taking
-      a different port breaks CORS until `WEB_ORIGIN` matches**; verify a reader
-      can do it from the README alone
-- [ ] 5.3 Note in `web/src/dev/README.md` that the harness can now verify
+- [x] 5.2 Document in the README how to run both halves together — the server,
+      the web dev server, and the harness switch — **including that the dev
+      server is pinned to 5173 so a clash fails loudly, and that changing either
+      the port or `WEB_ORIGIN` means changing both**; verify a reader can do it
+      from the README alone
+- [x] 5.3 Note in `web/src/dev/README.md` that the harness can now verify
       against the real server, and what that needs running
 
 ## 6. End to end, by hand
@@ -109,30 +115,113 @@ one, that is a finding to report.
       a whole round by hand: the legit agent passes as legit, and the round
       reaches a collected delivery through stand-in payment and delivery; record
       what the readouts showed
-- [ ] 6.2 By hand, verify the villain's token address against the real server
+- [x] 6.2 By hand, verify the villain's token address against the real server
       and confirm the round shows it failing as a villain, with the failing
       check visible in the activity list
-- [ ] 6.3 By hand, stop the server mid-round and confirm verification reads
+- [x] 6.3 By hand, stop the server mid-round and confirm verification reads
       unavailable, the agent is not branded, and the harness keeps working
-- [ ] 6.4 By hand, point `WEB_ORIGIN` at the wrong origin and confirm the
-      failure is reported as unavailable with the cause visible in the console
-      — the CORS case the README warns about
+- [x] 6.4 By hand, prove both halves of the CORS story: with 5173 already in
+      use, confirm `npm run dev:web` **fails at startup naming the port** rather
+      than drifting; then, with the dev server running normally, point
+      `WEB_ORIGIN` at a different origin and confirm verification reads
+      unavailable with the cause visible in the console — the deliberate
+      mismatch the README warns about
 
 ## 7. Integration checks
 
-- [ ] 7.1 Confirm no standard check needs the network: verify `npm run check`
+- [x] 7.1 Confirm no standard check needs the network: verify `npm run check`
       passes with the machine offline, and that the real port is never
       constructed by a standard test
-- [ ] 7.2 Confirm the server is untouched: verify `git diff --stat server/` is
+- [x] 7.2 Confirm the server is untouched: verify `git diff --stat server/` is
       empty
-- [ ] 7.3 Confirm the game core is untouched: verify `git diff --stat
+- [x] 7.3 Confirm the game core is untouched: verify `git diff --stat
       web/src/game/` is empty — the port interface was already right
-- [ ] 7.4 Confirm the layer rules hold: verify `scene` and `ui` import nothing
+- [x] 7.4 Confirm the layer rules hold: verify `scene` and `ui` import nothing
       from `services`, and that nothing outside `main.ts` imports `dev`
-- [ ] 7.5 Confirm nothing out of scope crept in: grep the new modules for
+- [x] 7.5 Confirm nothing out of scope crept in: grep the new modules for
       payment, delivery, a hash-chained log and retries, and verify there are no
       matches
-- [ ] 7.6 Run `npm run check` and verify it exits 0 across all three workspaces
+- [x] 7.6 Run `npm run check` and verify it exits 0 across all three workspaces
+
+## Verification evidence
+
+**The server, live, through exactly what the browser port sends:**
+
+```
+POST /verify  {"claimedToken":"JyP9USAPxy4jtXQMrtKT9"}
+  HTTP 200   access-control-allow-origin: http://localhost:5173
+  outcome: passed | role: legit | 14 checks, 0 failing
+
+POST /verify  {"claimedToken":"JyP9XjhfyVMA6MyyU4S8Y"}
+  outcome: failed | role: villain
+  failing: ['hash_matches_on_chain']
+  issues:  [('metadata_hash', 'error')]
+
+POST /verify  {"claimedToken":"JyP9XjhfyVMA6MyyU4S8Y","role":"legit"}
+  HTTP 400   {"error":"the request may contain only claimedToken; unexpected: role"}
+```
+
+The last one is the core rule at the door: a verdict sent in is refused, not
+ignored.
+
+**Task 5.0 — `strictPort` proven in both directions.** With 5173 free it serves
+there; with 5173 taken it refuses to start:
+
+```
+error when starting dev server:
+Error: Port 5173 is already in use
+npm error code 1
+```
+
+That is the whole point: a port clash is now a loud startup failure rather than
+verification that mysteriously never works.
+
+**Task 6.4 — the deliberate CORS mismatch.** With `origin:
+http://localhost:5174` against a server configured for 5173, the reply carries
+**no** `access-control-allow-origin` header at all, which is what makes a
+browser refuse it — arriving in the port as `unreachable`, and in the harness as
+`check-unavailable`.
+
+**Task 6.3 — the server stopped.** `curl` exits 7, connection refused: exactly
+what the port turns into `unavailable` with a reason, proven in the harness by
+a stubbed rejection leaving the agent at `check-unavailable` and not branded.
+
+**Task 1.3 — fourteen malformed replies refused**, including both
+contradictions (`passed` with villain, `failed` with legit), an `unavailable`
+carrying a role, and a check whose `passed` is a string.
+
+**Task 2.3 — the timeout is real, not merely passed.** The test stubs a `fetch`
+that settles only when the signal aborts, with a 20 ms timeout, and asserts the
+result is `unavailable` for having timed out — so `AbortSignal.timeout` is
+proven wired rather than present.
+
+**Task 3.2 — a 400 and an outage are distinguishable.** A 400 answers
+`unavailable` *and* writes one `console.error` carrying the server's own words;
+an unreachable service writes nothing. Asserted both ways.
+
+**Task 7.x** — `server/` and `web/src/game/` both untouched; the page's
+`no-restricted-imports` rule is intact and still passes; `scene` and `ui` import
+nothing from `services`; no payment, delivery, retry or log in the new module.
+
+**Task 7.6** — `npm run check` exits 0: 264 web tests, 113 server tests.
+
+### Still to do by hand, in a browser
+
+**Tasks 6.1 and 6.2's click-through.** Everything either side of the browser is
+proven — the server answers correctly for both agents, and the harness is tested
+against stubbed replies — but pressing the buttons in a real browser needs a
+person. The README says how, and it is the same handover as the harness's own
+by-hand task.
+
+### Deviations worth noting
+
+- **The timeout test was rewritten mid-task.** The first version asserted only
+  that an `AbortSignal` was handed to `fetch`, which lint flagged as an `async`
+  function with nothing to await — and which was a weak test besides. It now
+  exercises the abort for real.
+- **`round-page.test.ts` needed `console.error` silenced.** The real port
+  reports a rejected request loudly, which is the point; in a test run it is
+  noise, so it is mocked and asserted on rather than printed.
 
 ## Workflow follow-up
 

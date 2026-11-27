@@ -51,6 +51,32 @@ values it ever writes are the port and the network.
 
 Browser requests are accepted from the one origin in `WEB_ORIGIN` and no other.
 
+### Trying real verification in the browser
+
+Both halves have to be running, and their settings have to agree.
+
+```sh
+cp .env.example .env     # placeholders are enough for testnet
+npm run dev:server       # terminal 1 — 127.0.0.1:8787
+npm run dev:web          # terminal 2 — 127.0.0.1:5173
+```
+
+Then open <http://localhost:5173/?dev-round>, tick **verify against the real
+server**, and play a round: request → choose → arrives → pick → **verify**. The
+legit agent passes as legit, having really been checked on Concordium testnet;
+payment and delivery are still stood in, so the round still reaches a collected
+delivery.
+
+The harness's cast uses the legit merchant's token address. To see the villain,
+set the cast's agent to the villain and verify: it fails as a villain, and the
+activity list shows `hash_matches_on_chain` as the failing check.
+
+**The dev server is pinned to port 5173** (`strictPort`), so a clash fails
+loudly at startup instead of drifting to another port — because the server
+accepts browser requests from `WEB_ORIGIN` only, and a drifted port would break
+verification with CORS as the real cause. If you change either the port or
+`WEB_ORIGIN`, change both.
+
 ### Checking the real testnet
 
 ```sh

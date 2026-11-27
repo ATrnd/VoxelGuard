@@ -1,4 +1,5 @@
 export * from './round-runtime';
+export * from './verification';
 
 import { createGuardState } from '../game/index';
 import { PROJECT_NAME } from '../shared/index';

@@ -10,7 +10,7 @@
  * action, and only pressing it catches that.
  */
 
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { mountDevRoundPage, shouldMountRoundPage } from './round-page';
 
@@ -79,6 +79,14 @@ function openRound(page: Page): void {
 
 beforeEach(() => {
   document.body.replaceChildren();
+  // The real port would otherwise try the network; nothing is listening in a
+  // test, which is the behaviour under test in one case and noise in the rest.
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe('the marker in the address', () => {
@@ -383,6 +391,78 @@ describe('an answer that has not arrived yet', () => {
     page.press('release');
     await settle();
     expect(page.readout()).toContain('order-1 —');
+  });
+});
+
+describe('verifying against the real server', () => {
+  it('is off by default, so nothing leaves the machine', () => {
+    const page = mount();
+
+    // The switch exists and starts unchosen.
+    expect(page.readout()).toContain('round 1');
+  });
+
+  it('rebuilds the session when the switch changes', async () => {
+    const page = mount();
+    openRound(page);
+    page.press('verify', { agent: 'agent-legit' });
+    await settle();
+    expect(page.readout()).toContain('agent-legit — verified-passed');
+
+    page.toggle('real-verification', true);
+
+    // A fresh session: the round starts over, as with every cast change.
+    expect(page.readout()).toContain('round 1 — step 1 of 6 — request');
+    expect(page.activity()).toEqual([]);
+  });
+
+  it('leaves the agent unbranded when the server is not there', async () => {
+    // What a browser sees when nothing is listening: fetch rejects.
+    vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')));
+
+    const page = mount();
+    page.toggle('real-verification', true);
+    openRound(page);
+
+    page.press('verify', { agent: 'agent-legit' });
+    await settle();
+
+    // Nothing is listening in a test, so the check could not be run — and that
+    // is never a verdict.
+    expect(page.readout()).toContain('agent-legit — check-unavailable');
+    expect(page.readout()).not.toContain('verified-failed');
+
+    // And the harness keeps working: the stand-in can be chosen again.
+    vi.unstubAllGlobals();
+    page.toggle('real-verification', false);
+    openRound(page);
+    page.press('verify', { agent: 'agent-legit' });
+    await settle();
+    expect(page.readout()).toContain('agent-legit — verified-passed');
+  });
+
+  it('shows a request we got wrong distinctly from an outage', async () => {
+    const page = mount();
+    page.toggle('real-verification', true);
+    openRound(page);
+
+    // The server refusing our own request: a 400 with its reason.
+    vi.stubGlobal('fetch', () =>
+      Promise.resolve(
+        new Response(JSON.stringify({ error: 'claimedToken is not a badge token address' }), {
+          status: 400,
+          headers: { 'content-type': 'application/json' },
+        }),
+      ),
+    );
+
+    page.press('verify', { agent: 'agent-legit' });
+    await settle();
+
+    expect(page.activity().join('\n')).toContain('BAD REQUEST');
+    // Still not a verdict: the agent is unbranded either way.
+    expect(page.readout()).toContain('agent-legit — check-unavailable');
+    vi.unstubAllGlobals();
   });
 });
 

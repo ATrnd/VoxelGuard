@@ -32,6 +32,18 @@ With **hold answers** on, a verification, payment or delivery waits until
 **release** is pressed, and each release frees only what is waiting at that
 moment — so the steps can be watched one at a time.
 
+### Verifying against the real server
+
+With `npm run dev:server` running, tick **verify against the real server** and
+verification is answered by the Concordium agent registry instead of the
+stand-in. Payment and delivery stay stood in, so a whole round still completes.
+
+Changing the switch starts a fresh session, as every cast change does. If the
+server is not running, verification reads `check-unavailable` and the agent is
+not branded — an outage is never a verdict. A `BAD REQUEST` line in the activity
+list means the browser sent something the endpoint refused; the console says
+what.
+
 ### What it is not
 
 It is a developer harness, not the game. It is deliberately not the roadmap bar,
