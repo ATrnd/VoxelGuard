@@ -26,6 +26,7 @@ import {
   type RoundState,
   type RuntimeNotice,
   type Unsubscribe,
+  type VerificationResult,
 } from '../game/index';
 
 import {
@@ -119,6 +120,27 @@ function describeOrderStatus(order: { readonly status: OrderStatusLike }): strin
     case 'delivery-failed':
       return `delivery failed (${order.status.reason})`;
   }
+}
+
+/**
+ * What a verification found, in a few words.
+ *
+ * A failed verdict names the checks that did not hold — the question somebody
+ * actually has. A passed one says only that it passed: listing fourteen passing
+ * checks would bury the readout. An outage gives its reason and no checks.
+ */
+function describeFinding(result: VerificationResult | undefined): string {
+  if (result === undefined) {
+    return '';
+  }
+  if (result.outcome === 'unavailable') {
+    return ` — could not be checked: ${result.reason}`;
+  }
+  if (result.outcome === 'passed') {
+    return ' — passed every check';
+  }
+  const failing = result.checks.filter((check) => !check.passed).map((check) => check.name);
+  return failing.length === 0 ? ' — failed' : ` — failed: ${failing.join(', ')}`;
 }
 
 /** The shape `describeOrderStatus` reads. The game layer owns the real type. */
@@ -216,6 +238,7 @@ export function mountDevRoundPage(host: HTMLElement): void {
     const round = session.runtime.round();
     const orders = allOrders(session.runtime.orders());
     const inFlight = session.runtime.inFlight();
+    const findings = session.runtime.findings();
 
     readout.textContent = [
       describeStep(round),
@@ -223,7 +246,10 @@ export function mountDevRoundPage(host: HTMLElement): void {
       'agents:',
       ...(round.agents.length === 0
         ? ['  (nobody has arrived)']
-        : round.agents.map((agent) => `  ${agent.agentId} — ${agent.status}`)),
+        : round.agents.map(
+            (agent) =>
+              `  ${agent.agentId} — ${agent.status}${describeFinding(findings[agent.agentId])}`,
+          )),
       'orders:',
       ...(orders.length === 0
         ? ['  (no orders)']

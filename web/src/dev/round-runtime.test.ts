@@ -471,6 +471,194 @@ describe('a service that throws rather than answering', () => {
   });
 });
 
+describe('what a verification found', () => {
+  it('keeps a passed verdict, with its checks', async () => {
+    const { runtime } = build();
+    openRound(runtime);
+    runtime.pickAgent(LEGIT);
+    runtime.verifyAgent(LEGIT);
+    await settle();
+
+    const finding = runtime.findings()[LEGIT];
+    expect(finding).toMatchObject({ outcome: 'passed', role: 'legit' });
+    expect(finding?.outcome === 'passed' && finding.checks.length).toBeGreaterThan(0);
+  });
+
+  it('keeps a failed verdict and which check did not hold', async () => {
+    const { runtime } = build();
+    openRound(runtime, [VILLAIN]);
+    runtime.pickAgent(VILLAIN);
+    runtime.verifyAgent(VILLAIN);
+    await settle();
+
+    const finding = runtime.findings()[VILLAIN];
+    expect(finding).toMatchObject({ outcome: 'failed', role: 'villain' });
+    expect(finding?.outcome === 'failed' && finding.checks).toContainEqual({
+      name: 'hash_matches_on_chain',
+      passed: false,
+    });
+  });
+
+  it('keeps an outage, with its reason and no checks', async () => {
+    const { runtime } = build({ roles: { [LEGIT]: 'unreachable' } });
+    openRound(runtime);
+    runtime.pickAgent(LEGIT);
+    runtime.verifyAgent(LEGIT);
+    await settle();
+
+    const finding = runtime.findings()[LEGIT];
+    expect(finding?.outcome).toBe('unavailable');
+    expect(finding).not.toHaveProperty('checks');
+    expect(finding?.outcome === 'unavailable' && finding.reason).not.toBe('');
+  });
+
+  it('has nothing for an agent nobody verified', () => {
+    const { runtime } = build();
+    openRound(runtime);
+
+    expect(runtime.findings()[LEGIT]).toBeUndefined();
+  });
+
+  it('keeps only the most recent, when an agent is verified twice', async () => {
+    const { runtime } = build({ roles: { [LEGIT]: 'unreachable' } });
+    openRound(runtime);
+    runtime.pickAgent(LEGIT);
+
+    runtime.verifyAgent(LEGIT);
+    await settle();
+    expect(runtime.findings()[LEGIT]?.outcome).toBe('unavailable');
+
+    // The same stand-in cannot change its mind, so this proves replacement by
+    // the count: one entry for one agent, whatever happened before.
+    runtime.verifyAgent(LEGIT);
+    await settle();
+    expect(Object.keys(runtime.findings())).toEqual([LEGIT]);
+  });
+
+  it('keeps each agent its own', async () => {
+    const { runtime } = build();
+    openRound(runtime, [VILLAIN, LEGIT]);
+
+    runtime.pickAgent(VILLAIN);
+    runtime.verifyAgent(VILLAIN);
+    await settle();
+    runtime.pickAgent(LEGIT);
+    runtime.verifyAgent(LEGIT);
+    await settle();
+
+    expect(runtime.findings()[VILLAIN]).toMatchObject({ role: 'villain' });
+    expect(runtime.findings()[LEGIT]).toMatchObject({ role: 'legit' });
+  });
+
+  it('starts a new round with nothing found', async () => {
+    const { runtime } = build();
+    openRound(runtime);
+    runtime.pickAgent(LEGIT);
+    runtime.verifyAgent(LEGIT);
+    await settle();
+    expect(runtime.findings()[LEGIT]).toBeDefined();
+
+    runtime.sendAgentAway(LEGIT);
+    runtime.endRound();
+    runtime.requestRound();
+
+    expect(runtime.findings()).toEqual({});
+  });
+
+  it('lets a watcher read the finding it was just told about', async () => {
+    const gate = createGate();
+    const { runtime } = build({}, gate);
+    openRound(runtime);
+    runtime.pickAgent(LEGIT);
+
+    const seen: (string | undefined)[] = [];
+    runtime.subscribe((notice) => {
+      if (notice.kind === 'state-changed') {
+        seen.push(runtime.findings()[LEGIT]?.outcome);
+      }
+    });
+
+    runtime.verifyAgent(LEGIT);
+    gate.release();
+    await settle();
+
+    // Announced after the write, so a watcher reads the new finding rather
+    // than the previous answer.
+    expect(seen).toContain('passed');
+  });
+
+  it('is not part of the round, the orders or the events', async () => {
+    const { runtime, notices } = build();
+    openRound(runtime, [VILLAIN]);
+    runtime.pickAgent(VILLAIN);
+    runtime.verifyAgent(VILLAIN);
+    await settle();
+
+    const recorded = JSON.stringify({ round: runtime.round(), orders: runtime.orders(), notices });
+    expect(recorded).not.toContain('hash_matches_on_chain');
+  });
+});
+
+describe('a result the rules refused', () => {
+  it('keeps no finding for an agent sent away while its check was running', async () => {
+    const gate = createGate();
+    const { runtime, notices } = build({}, gate);
+    openRound(runtime);
+    runtime.pickAgent(LEGIT);
+
+    runtime.verifyAgent(LEGIT);
+    // The player dismisses the agent before the answer arrives.
+    runtime.sendAgentAway(LEGIT);
+    gate.release();
+    await settle();
+
+    // The rules refused the late result — the agent is gone.
+    expect(
+      notices.some(
+        (notice) =>
+          notice.kind === 'event-rejected' && notice.event.type === 'verification-finished',
+      ),
+    ).toBe(true);
+    // So nothing was kept: the findings never claim what the round denies.
+    expect(runtime.findings()[LEGIT]).toBeUndefined();
+    expect(runtime.findings()).toEqual({});
+  });
+
+  it('keeps no finding for an outage the rules refused either', async () => {
+    const gate = createGate();
+    const { runtime } = build({ roles: { [LEGIT]: 'unreachable' } }, gate);
+    openRound(runtime);
+    runtime.pickAgent(LEGIT);
+
+    runtime.verifyAgent(LEGIT);
+    runtime.sendAgentAway(LEGIT);
+    gate.release();
+    await settle();
+
+    expect(runtime.findings()).toEqual({});
+  });
+
+  it('every finding belongs to a verification the round accepted', async () => {
+    const gate = createGate();
+    const { runtime } = build({}, gate);
+    openRound(runtime, [VILLAIN, LEGIT]);
+
+    // One verification that lands, one that the rules will refuse.
+    runtime.pickAgent(VILLAIN);
+    runtime.verifyAgent(VILLAIN);
+    runtime.sendAgentAway(VILLAIN);
+    gate.release();
+    await settle();
+
+    runtime.pickAgent(LEGIT);
+    runtime.verifyAgent(LEGIT);
+    await settle();
+
+    // Only the accepted one is there.
+    expect(Object.keys(runtime.findings())).toEqual([LEGIT]);
+  });
+});
+
 describe('what is in flight', () => {
   it('says a payment is running, without putting it in the game', async () => {
     const gate = createGate();

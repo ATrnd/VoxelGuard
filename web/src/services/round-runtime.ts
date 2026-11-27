@@ -46,6 +46,7 @@ import {
   type RuntimeRefusal,
   type ServiceId,
   type Unsubscribe,
+  type VerificationFindings,
   type VerificationPort,
   type VerificationResult,
 } from '../game/index';
@@ -83,6 +84,12 @@ export function createRoundRuntime(parts: RoundRuntimeParts): RoundRuntime {
   const verifying = new Set<AgentId>();
   const delivering = new Set<OrderRef>();
   let paying = false;
+  /**
+   * What each agent's most recent verification found. Runtime state, like the
+   * in-flight sets: for showing, never for deciding, and written only when the
+   * rules accepted the result that produced it.
+   */
+  let findings: VerificationFindings = {};
 
   const listeners = new Set<RuntimeListener>();
 
@@ -166,6 +173,28 @@ export function createRoundRuntime(parts: RoundRuntimeParts): RoundRuntime {
     return roster[agentId];
   }
 
+  /**
+   * Keep what a verification found — but only if the rules took its event.
+   *
+   * A result the rules refuse has not happened as far as the round is
+   * concerned: a late answer for an agent sent away mid-check, or one arriving
+   * after its round finished. Keeping it anyway would let the findings say an
+   * agent failed a check while the round says it was never verified, and two
+   * readouts disagreeing is worse than one missing.
+   *
+   * Written through `waiting` so the state change is announced *after* the
+   * write: a watcher told something changed can then read the finding that
+   * caused the telling.
+   */
+  function keepFinding(agentId: AgentId, result: VerificationResult, landed: ActionResult): void {
+    if (landed.outcome !== 'accepted') {
+      return;
+    }
+    waiting(() => {
+      findings = { ...findings, [agentId]: result };
+    });
+  }
+
   // --- the player's actions ------------------------------------------------
 
   function requestRound(): ActionResult {
@@ -175,6 +204,8 @@ export function createRoundRuntime(parts: RoundRuntimeParts): RoundRuntime {
       round = createRoundState(round.round + 1);
       roster = {};
       chosenService = null;
+      // The findings describe this round's agents, and the agents are going.
+      findings = {};
       tell({ kind: 'state-changed' });
     }
     started = true;
@@ -270,12 +301,13 @@ export function createRoundRuntime(parts: RoundRuntimeParts): RoundRuntime {
       waiting(() => verifying.delete(agentId));
 
       if (result.outcome === 'unavailable') {
-        dispatch({
+        const landed = dispatch({
           type: 'verification-unavailable',
           round: askedInRound,
           agentId,
           reason: result.reason,
         });
+        keepFinding(agentId, result, landed);
         return;
       }
 
@@ -285,12 +317,13 @@ export function createRoundRuntime(parts: RoundRuntimeParts): RoundRuntime {
       if (current !== undefined) {
         roster = { ...roster, [agentId]: revealRole(current, result) };
       }
-      dispatch({
+      const landed = dispatch({
         type: 'verification-finished',
         round: askedInRound,
         agentId,
         outcome: result.outcome,
       });
+      keepFinding(agentId, result, landed);
     })();
 
     return accepted;
@@ -445,6 +478,7 @@ export function createRoundRuntime(parts: RoundRuntimeParts): RoundRuntime {
     round: () => round,
     orders: (): OrderBook => book,
     inFlight,
+    findings: () => findings,
     requestRound,
     chooseService,
     agentArrives,

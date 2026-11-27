@@ -85,6 +85,11 @@ game. That is the same shape and the same justification as `inFlight`.
 - **Kept per agent, cleared with the round.** A new round starts with no
   findings, as it starts with no agents. An agent sent away keeps its finding
   until then, because the round still lists it.
+- **Only an accepted result is kept.** A result the rules refuse — a late answer
+  for an agent sent away mid-check, or one arriving after its round finished —
+  stores nothing. Otherwise the findings could say an agent failed a check while
+  the round says that agent was never verified at all, and two readouts
+  disagreeing is worse than one missing.
 - **An outage is kept too**, with its reason and no checks — so the harness can
   show "could not be checked, because…" rather than silence. It still
   establishes no role: the result is read for display, never for a verdict.

@@ -69,6 +69,31 @@ Both branches write: a verdict writes its result, an outage writes its reason.
 The outage case matters most — it is the one a player will retry, and "could not
 be checked, because…" is more use than silence.
 
+### Only written when the rules accepted the result
+
+`dispatch` already answers whether the rules took an event: a round-only event
+that `applyEvent` refused comes back as `rejected`, and one it accepted comes
+back as `accepted`. So the finding is written **after** that answer, and only on
+acceptance:
+
+```
+const landed = dispatch({ type: 'verification-finished', … });
+if (landed.outcome === 'accepted') {
+  waiting(() => { findings = { ...findings, [agentId]: result }; });
+}
+```
+
+The case this prevents is real and already tested elsewhere: an agent sent away
+while its verification is in flight. The round refuses the late result — the
+agent is gone — and reports the refusal. Without this check the findings would
+say that agent failed `hash_matches_on_chain` while the round says it was never
+verified, which is exactly the kind of disagreement the project avoids by having
+one source of truth.
+
+The rule generalises: **every finding belongs to a verification the round
+accepted.** A screen can therefore show a finding beside a status without
+checking whether they agree.
+
 ### Cleared where the roster is cleared
 
 `requestRound` already resets the round, the roster and the chosen service for a

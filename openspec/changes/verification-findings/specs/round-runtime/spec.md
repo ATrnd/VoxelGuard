@@ -39,6 +39,30 @@ when the check could not be run — and SHALL make it readable.
 - **WHEN** what the verification found is read
 - **THEN** each agent's own result is there, and neither has the other's
 
+### Requirement: Nothing is kept from a result the rules refused
+
+A finding SHALL be kept only when the verification it came from was accepted by
+the rules. When the rules refuse the result, nothing SHALL be kept, so what was
+found can never describe something the round does not agree happened.
+
+#### Scenario: A result arriving for an agent already sent away
+
+- **GIVEN** an agent whose verification is running
+- **WHEN** the player sends that agent away, and the result arrives afterwards
+- **THEN** the rules refuse the result, and nothing is kept about that agent
+
+#### Scenario: A result for a round that has moved on
+
+- **GIVEN** a verification whose result arrives after its round has finished
+- **WHEN** the result comes back
+- **THEN** the rules refuse it, and nothing is kept
+
+#### Scenario: Findings never contradict the round
+
+- **GIVEN** any sequence of actions, including results the rules refused
+- **WHEN** what was found is compared with the round
+- **THEN** every finding belongs to a verification the round accepted
+
 ### Requirement: What a verification found is not part of the game's state
 
 What a verification found SHALL NOT be part of the round or the orders, SHALL

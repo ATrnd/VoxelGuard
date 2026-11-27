@@ -394,6 +394,77 @@ describe('an answer that has not arrived yet', () => {
   });
 });
 
+describe('the agents readout says what a verification found', () => {
+  it('names the check that did not hold when a verdict failed', async () => {
+    const page = mount();
+    page.toggle('villain', true);
+    page.toggle('legit', false);
+    page.press('request-round');
+    page.press('choose-service');
+    page.press('arrive', { agent: 'agent-villain' });
+    page.press('pick', { agent: 'agent-villain' });
+
+    page.press('verify', { agent: 'agent-villain' });
+    await settle();
+
+    expect(page.readout()).toContain(
+      'agent-villain — verified-failed — failed: hash_matches_on_chain',
+    );
+  });
+
+  it('gives the reason, and no checks, when the check could not be run', async () => {
+    const page = mount();
+    page.toggle('outage', true);
+    page.toggle('legit', false);
+    page.press('request-round');
+    page.press('choose-service');
+    page.press('arrive', { agent: 'agent-outage' });
+    page.press('pick', { agent: 'agent-outage' });
+
+    page.press('verify', { agent: 'agent-outage' });
+    await settle();
+
+    expect(page.readout()).toContain('agent-outage — check-unavailable — could not be checked:');
+    expect(page.readout()).not.toContain('hash_matches_on_chain');
+  });
+
+  it('says a passing verdict passed, without listing every check', async () => {
+    const page = mount();
+    openRound(page);
+
+    page.press('verify', { agent: 'agent-legit' });
+    await settle();
+
+    expect(page.readout()).toContain('agent-legit — verified-passed — passed every check');
+    // The readout stays readable: no roll-call of fourteen passing checks.
+    expect(page.readout()).not.toContain('on_chain_agent_found');
+  });
+
+  it('says nothing beside an agent nobody has verified', () => {
+    const page = mount();
+    page.press('request-round');
+    page.press('choose-service');
+    page.press('arrive', { agent: 'agent-legit' });
+
+    expect(page.readout()).toContain('agent-legit — arrived\n');
+  });
+
+  it('answers "why did that fail?" from the page alone', async () => {
+    const page = mount();
+    page.toggle('villain', true);
+    page.toggle('legit', false);
+    page.press('request-round');
+    page.press('choose-service');
+    page.press('arrive', { agent: 'agent-villain' });
+    page.press('pick', { agent: 'agent-villain' });
+    page.press('verify', { agent: 'agent-villain' });
+    await settle();
+
+    // The question a player actually has, answered in the readout.
+    expect(page.readout()).toMatch(/agent-villain.*failed: \S+/);
+  });
+});
+
 describe('verifying against the real server', () => {
   it('is off by default, so nothing leaves the machine', () => {
     const page = mount();

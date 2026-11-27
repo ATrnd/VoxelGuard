@@ -12,6 +12,7 @@ import type { GameEvent, GameEventType } from './event';
 import type { Amount, OrderRef, ServiceId } from './ids';
 import type { OrderBook, OrderRejectionReason } from './order-book';
 import type { RejectionReason, RoundState } from './round-state';
+import type { VerificationResult } from './verification';
 
 /**
  * Why the runtime refused to act, before any event existed.
@@ -38,6 +39,25 @@ export type InFlight = {
   readonly paying: boolean;
   /** Orders whose delivery has been asked for and not yet answered. */
   readonly delivering: readonly OrderRef[];
+};
+
+/**
+ * What each agent's most recent verification found, keyed by agent id.
+ *
+ * A record rather than a list, for the same reason the order book is one:
+ * lookup by id is the only access a screen needs, and a missing key is exactly
+ * "nobody has verified that agent".
+ *
+ * Runtime state, like {@link InFlight}: derived from a service's answer, useful
+ * to a screen, and **not** part of what happened in the game. No rule reads it,
+ * and it is never recorded as an event — whether the hash-chained log keeps the
+ * checks is the log change's decision, not this one's.
+ *
+ * Only a result the rules accepted appears here, so a finding can never
+ * describe something the round does not agree happened.
+ */
+export type VerificationFindings = {
+  readonly [agentId: string]: VerificationResult;
 };
 
 /** The answer to a player's action: it went ahead, or it did not. */
@@ -76,6 +96,12 @@ export interface RoundRuntime {
   readonly orders: () => OrderBook;
   /** What the runtime is waiting on. */
   readonly inFlight: () => InFlight;
+  /**
+   * What each agent's most recent verification found — the checks behind a
+   * verdict, or the reason a check could not be run. For showing, never for
+   * deciding.
+   */
+  readonly findings: () => VerificationFindings;
 
   /** Start a round. Its number follows the previous one. */
   readonly requestRound: () => ActionResult;
