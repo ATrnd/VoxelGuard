@@ -28,7 +28,7 @@ function anAgent(overrides: Partial<Agent> = {}): Agent {
     id: A,
     displayName: 'Marketa',
     claimedService: 'market data report',
-    claimedTokenId: toAgentTokenId('1309'),
+    claimedTokenId: toAgentTokenId('JyP9USAPxy4jtXQMrtKT9'),
     roleKnowledge: UNESTABLISHED_ROLE,
     ...overrides,
   };

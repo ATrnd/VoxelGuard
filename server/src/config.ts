@@ -27,6 +27,9 @@ export type Settings = {
   readonly nodeTimeoutMs: number;
   /** The single browser origin allowed to call this server. */
   readonly webOrigin: string;
+  /** The Concordium agent registry, an MCP endpoint. */
+  readonly registryUrl: string;
+  readonly registryTimeoutMs: number;
 };
 
 /**
@@ -51,6 +54,15 @@ const DEFAULT_PORT = 8787;
 
 /** How long to wait for the Concordium node when no limit is given. */
 const DEFAULT_NODE_TIMEOUT_MS = 5000;
+
+/** The agent registry's MCP endpoint, when none is given. */
+const DEFAULT_REGISTRY_URL = 'https://agent-registry-mcp.concordium.com/mcp';
+
+/**
+ * How long to wait for the registry. Longer than the node's: a badge check
+ * fetches the agent's card over the public internet before answering.
+ */
+const DEFAULT_REGISTRY_TIMEOUT_MS = 15000;
 
 /** What the environment looks like to this module: names to values, or absent. */
 export type Environment = Readonly<Record<string, string | undefined>>;
@@ -92,12 +104,13 @@ function readText(
   name: string,
   expected: string,
   valid: (value: string) => boolean = () => true,
+  fallback?: string,
 ): { readonly value: string } | { readonly problem: Problem } {
   const raw = given(env[name]);
-  if (raw === undefined || !valid(raw)) {
-    return { problem: { name, expected } };
+  if (raw === undefined) {
+    return fallback === undefined ? { problem: { name, expected } } : { value: fallback };
   }
-  return { value: raw };
+  return valid(raw) ? { value: raw } : { problem: { name, expected } };
 }
 
 function isNetwork(value: string): value is Network {
@@ -107,6 +120,15 @@ function isNetwork(value: string): value is Network {
 /** A host name or address, with no scheme or path — the gRPC client wants a host. */
 function isHost(value: string): boolean {
   return !value.includes('://') && !value.includes('/') && !value.includes(' ');
+}
+
+/** An https URL. Plain http is refused: the registry is reached over the internet. */
+function isHttpsUrl(value: string): boolean {
+  try {
+    return new URL(value).protocol === 'https:';
+  } catch {
+    return false;
+  }
 }
 
 /** An origin as a browser sends it: scheme and host, with no trailing slash. */
@@ -159,8 +181,31 @@ export function readSettings(env: Environment): ConfigResult {
     'one browser origin, such as http://localhost:5173, with no trailing slash',
     isOrigin,
   );
+  const registryUrl = readText(
+    env,
+    'CCD_REGISTRY_URL',
+    `an https URL for the agent registry's MCP endpoint (default ${DEFAULT_REGISTRY_URL})`,
+    isHttpsUrl,
+    DEFAULT_REGISTRY_URL,
+  );
+  const registryTimeoutMs = readNumber(
+    env,
+    'CCD_REGISTRY_TIMEOUT_MS',
+    `a whole number of milliseconds between 1 and 60000 (default ${String(DEFAULT_REGISTRY_TIMEOUT_MS)})`,
+    { min: 1, max: 60000 },
+    DEFAULT_REGISTRY_TIMEOUT_MS,
+  );
 
-  for (const read of [port, network, nodeAddress, nodePort, nodeTimeoutMs, webOrigin]) {
+  for (const read of [
+    port,
+    network,
+    nodeAddress,
+    nodePort,
+    nodeTimeoutMs,
+    webOrigin,
+    registryUrl,
+    registryTimeoutMs,
+  ]) {
     if ('problem' in read) {
       problems.push(read.problem);
     }
@@ -172,7 +217,9 @@ export function readSettings(env: Environment): ConfigResult {
     'problem' in nodeAddress ||
     'problem' in nodePort ||
     'problem' in nodeTimeoutMs ||
-    'problem' in webOrigin
+    'problem' in webOrigin ||
+    'problem' in registryUrl ||
+    'problem' in registryTimeoutMs
   ) {
     return { outcome: 'invalid', problems };
   }
@@ -188,6 +235,8 @@ export function readSettings(env: Environment): ConfigResult {
       nodePort: nodePort.value,
       nodeTimeoutMs: nodeTimeoutMs.value,
       webOrigin: webOrigin.value,
+      registryUrl: registryUrl.value,
+      registryTimeoutMs: registryTimeoutMs.value,
     },
   };
 }

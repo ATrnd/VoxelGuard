@@ -46,7 +46,7 @@ function anAgent(id: AgentId, hasToken = true): Agent {
     id,
     displayName: id,
     claimedService: 'market data report',
-    claimedTokenId: hasToken ? toAgentTokenId('1309') : null,
+    claimedTokenId: hasToken ? toAgentTokenId('JyP9USAPxy4jtXQMrtKT9') : null,
     roleKnowledge: UNESTABLISHED_ROLE,
   };
 }

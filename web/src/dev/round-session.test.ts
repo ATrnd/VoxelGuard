@@ -74,7 +74,7 @@ describe('a session builds a working runtime', () => {
 
     expect(session.arrivals.map((agent) => agent.id)).toEqual(['agent-legit', 'agent-stranger']);
     // A stranger claims no on-chain record; everyone else claims the token.
-    expect(session.arrivals[0]?.claimedTokenId).toBe('1309');
+    expect(session.arrivals[0]?.claimedTokenId).toBe('JyP9USAPxy4jtXQMrtKT9');
     expect(session.arrivals[1]?.claimedTokenId).toBeNull();
 
     session.runtime.requestRound();

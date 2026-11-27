@@ -82,8 +82,9 @@ function toFakeRole(role: CastRole): FakeAgentRole {
  * The agent a cast member arrives as.
  *
  * A stranger claims no on-chain token, which the stand-ins treat as deciding
- * the matter by itself; everyone else claims the legit merchant token. This is
- * identity only — nothing here says what an agent looks like, which is still an
+ * the matter by itself; everyone else claims the legit merchant agent's
+ * CIS-8004 token address — the form the real badge check takes. This is
+ * identity only; nothing here says what an agent looks like, which is still an
  * open decision.
  */
 export function castAgent(member: CastMember): Agent {
@@ -91,7 +92,7 @@ export function castAgent(member: CastMember): Agent {
     id: member.agentId,
     displayName: member.agentId,
     claimedService: 'market data report',
-    claimedTokenId: member.role === 'stranger' ? null : toAgentTokenId('1309'),
+    claimedTokenId: member.role === 'stranger' ? null : toAgentTokenId('JyP9USAPxy4jtXQMrtKT9'),
     roleKnowledge: UNESTABLISHED_ROLE,
   };
 }

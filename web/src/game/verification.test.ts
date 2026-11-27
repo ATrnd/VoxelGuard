@@ -39,7 +39,7 @@ function anUnverifiedAgent(): Agent {
     id: toAgentId('agent-1'),
     displayName: 'Marketa',
     claimedService: 'market data report',
-    claimedTokenId: toAgentTokenId('1309'),
+    claimedTokenId: toAgentTokenId('JyP9USAPxy4jtXQMrtKT9'),
     roleKnowledge: UNESTABLISHED_ROLE,
   };
 }
@@ -99,6 +99,15 @@ describe('a check that could not run', () => {
     expect(Object.keys(unavailable).sort()).toEqual(['outcome', 'reason']);
   });
 
+  it('carries no checks that could imply a verdict', () => {
+    const unavailable: VerificationResult = { outcome: 'unavailable', reason: 'server down' };
+
+    // Not merely absent: the type has nowhere to put them, so there is nothing
+    // here to read a role out of.
+    expect('checks' in unavailable).toBe(false);
+    expect('issues' in unavailable).toBe(false);
+  });
+
   it('says nothing that could brand the agent', () => {
     const unavailable: VerificationResult = { outcome: 'unavailable', reason: 'network timeout' };
 
@@ -118,5 +127,27 @@ describe('verification results are recordable', () => {
     results.forEach((result) => {
       expect(JSON.parse(JSON.stringify(result))).toEqual(result);
     });
+  });
+
+  it('round-trips the checks it carries, in the same order', () => {
+    const result: VerificationResult = {
+      outcome: 'failed',
+      role: 'villain',
+      checks: [
+        { name: 'on_chain_agent_found', passed: true },
+        { name: 'card_fetched', passed: true },
+        { name: 'hash_matches_on_chain', passed: false },
+      ],
+      issues: [{ field: 'metadata_hash', severity: 'error', message: 'does not match' }],
+    };
+
+    const readBack = JSON.parse(JSON.stringify(result)) as VerificationResult;
+
+    expect(readBack).toEqual(result);
+    expect(readBack.outcome === 'failed' && readBack.checks.map((check) => check.name)).toEqual([
+      'on_chain_agent_found',
+      'card_fetched',
+      'hash_matches_on_chain',
+    ]);
   });
 });

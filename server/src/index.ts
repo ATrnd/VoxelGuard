@@ -6,9 +6,11 @@
  * env file itself via `--env-file`, so nothing here opens a file.
  */
 
+import { createBadgeCheck } from './badge-check.js';
 import { createChainClient } from './chain.js';
 import { describeProblems, readSettings } from './config.js';
 import { createHttpServer, LISTEN_ADDRESS } from './http.js';
+import { createRegistryClient } from './registry.js';
 import { startupLine } from './startup.js';
 
 const result = readSettings(process.env);
@@ -20,7 +22,11 @@ if (result.outcome !== 'ok') {
   process.exitCode = 1;
 } else {
   const settings = result.settings;
-  const server = createHttpServer(settings, createChainClient(settings));
+  const server = createHttpServer(
+    settings,
+    createChainClient(settings),
+    createBadgeCheck(createRegistryClient(settings)),
+  );
 
   server.listen(settings.port, LISTEN_ADDRESS, () => {
     // The port and the network are the only setting values permitted here, and

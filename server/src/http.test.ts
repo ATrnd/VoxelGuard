@@ -12,6 +12,7 @@ import type { AddressInfo } from 'node:net';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
+import type { BadgeCheck } from './badge-check.js';
 import type { ChainClient } from './chain.js';
 import type { Settings } from './config.js';
 import { createHttpServer, LISTEN_ADDRESS } from './http.js';
@@ -23,6 +24,8 @@ const SETTINGS: Settings = {
   nodePort: 20000,
   nodeTimeoutMs: 5000,
   webOrigin: 'http://localhost:5173',
+  registryUrl: 'https://agent-registry-mcp.concordium.com/mcp',
+  registryTimeoutMs: 15000,
 };
 
 const REACHABLE: ChainClient = {
@@ -34,11 +37,37 @@ const UNREACHABLE: ChainClient = {
   check: () => Promise.resolve({ reachable: false, reason: 'the node could not be reached' }),
 };
 
+const LEGIT_ADDRESS = 'JyP9USAPxy4jtXQMrtKT9';
+
+/** A badge check that always says the same thing, and counts being asked. */
+function badgesThatSay(result: Awaited<ReturnType<BadgeCheck['check']>>): BadgeCheck & {
+  calls: number;
+} {
+  const badges = {
+    calls: 0,
+    check: () => {
+      badges.calls += 1;
+      return Promise.resolve(result);
+    },
+  };
+  return badges;
+}
+
+const LEGIT_VERDICT = {
+  outcome: 'passed',
+  role: 'legit',
+  checks: [{ name: 'hash_matches_on_chain', passed: true }],
+  issues: [],
+} as const;
+
 let running: Server | undefined;
 
 /** Start on a port the operating system picks, and return its base URL. */
-async function serve(chain: ChainClient = REACHABLE): Promise<string> {
-  const server = createHttpServer(SETTINGS, chain);
+async function serve(
+  chain: ChainClient = REACHABLE,
+  badges: BadgeCheck = badgesThatSay(LEGIT_VERDICT),
+): Promise<string> {
+  const server = createHttpServer(SETTINGS, chain, badges);
   running = server;
   await new Promise<void>((resolve) => {
     // Port 0: the OS picks a free one, so tests never collide.
@@ -166,7 +195,7 @@ describe('only one origin may call it from a browser', () => {
 
     expect(response.status).toBe(204);
     expect(response.headers.get('access-control-allow-origin')).toBe('http://localhost:5173');
-    expect(response.headers.get('access-control-allow-methods')).toBe('GET, OPTIONS');
+    expect(response.headers.get('access-control-allow-methods')).toBe('GET, POST, OPTIONS');
   });
 });
 
@@ -179,5 +208,144 @@ describe('what the answers never contain', () => {
     expect(text).not.toContain('grpc.testnet.concordium.com');
     expect(text).not.toContain('5000');
     expect(text).not.toContain('localhost:5173');
+  });
+});
+
+describe('asking the server to verify an agent', () => {
+  async function verify(base: string, body: unknown): Promise<Response> {
+    return fetch(`${base}/verify`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: typeof body === 'string' ? body : JSON.stringify(body),
+    });
+  }
+
+  it('answers with a verification result', async () => {
+    const base = await serve();
+
+    const response = await verify(base, { claimedToken: LEGIT_ADDRESS });
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({ outcome: 'passed', role: 'legit' });
+  });
+
+  it('answers for an agent that claims nothing', async () => {
+    const badges = badgesThatSay({
+      outcome: 'failed',
+      role: 'stranger',
+      checks: [{ name: 'on_chain_agent_found', passed: false }],
+      issues: [],
+    });
+    const base = await serve(REACHABLE, badges);
+
+    const response = await verify(base, { claimedToken: null });
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({ outcome: 'failed', role: 'stranger' });
+  });
+
+  it.each([
+    ['a role sent in alongside the claim', { claimedToken: LEGIT_ADDRESS, role: 'legit' }],
+    ['an outcome sent in', { claimedToken: LEGIT_ADDRESS, outcome: 'passed' }],
+    ['checks sent in', { claimedToken: LEGIT_ADDRESS, checks: [] }],
+    ['an unknown field', { claimedToken: LEGIT_ADDRESS, verbose: true }],
+    ['nothing about what is claimed', { somethingElse: 1 }],
+    ['an empty object', {}],
+    ['an array', []],
+    ['a claim of the wrong type', { claimedToken: 1484 }],
+    ['a claim that is not a token address', { claimedToken: '1484' }],
+  ])('rejects %s', async (_label, body) => {
+    const badges = badgesThatSay(LEGIT_VERDICT);
+    const base = await serve(REACHABLE, badges);
+
+    const response = await verify(base, body);
+
+    expect(response.status).toBe(400);
+    // Nothing was verified: the request never got that far.
+    expect(badges.calls).toBe(0);
+  });
+
+  it('rejects a body that is not JSON', async () => {
+    const base = await serve();
+
+    const response = await verify(base, 'not json at all');
+
+    expect(response.status).toBe(400);
+  });
+
+  it('never lets a sender supply the verdict', async () => {
+    const badges = badgesThatSay(LEGIT_VERDICT);
+    const base = await serve(REACHABLE, badges);
+
+    // A villain's token, with 'legit' helpfully supplied.
+    const response = await verify(base, {
+      claimedToken: 'JyP9XjhfyVMA6MyyU4S8Y',
+      role: 'legit',
+    });
+
+    expect(response.status).toBe(400);
+    expect(badges.calls).toBe(0);
+  });
+
+  it('answers a rejection and an outage differently', async () => {
+    const outage = badgesThatSay({
+      outcome: 'unavailable',
+      reason: 'the agent registry could not be reached',
+    });
+    const base = await serve(REACHABLE, outage);
+
+    const rejected = await verify(base, { claimedToken: '1484' });
+    const unavailable = await verify(base, { claimedToken: LEGIT_ADDRESS });
+
+    expect(rejected.status).toBe(400);
+    const rejectedBody = (await rejected.json()) as Record<string, unknown>;
+    expect(rejectedBody).toHaveProperty('error');
+    expect(rejectedBody).not.toHaveProperty('outcome');
+
+    expect(unavailable.status).toBe(200);
+    const unavailableBody = (await unavailable.json()) as Record<string, unknown>;
+    expect(unavailableBody).toMatchObject({ outcome: 'unavailable' });
+    expect(unavailableBody).not.toHaveProperty('error');
+  });
+
+  it('is answered for the configured origin and not another', async () => {
+    const base = await serve();
+
+    const allowed = await fetch(`${base}/verify`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: 'http://localhost:5173' },
+      body: JSON.stringify({ claimedToken: LEGIT_ADDRESS }),
+    });
+    const refused = await fetch(`${base}/verify`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: 'http://evil.example.com' },
+      body: JSON.stringify({ claimedToken: LEGIT_ADDRESS }),
+    });
+
+    expect(allowed.headers.get('access-control-allow-origin')).toBe('http://localhost:5173');
+    expect(refused.headers.get('access-control-allow-origin')).toBeNull();
+  });
+
+  it('keeps answering health after the registry has failed repeatedly', async () => {
+    const failing = badgesThatSay({
+      outcome: 'unavailable',
+      reason: 'the agent registry could not be reached',
+    });
+    const base = await serve(REACHABLE, failing);
+
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      await verify(base, { claimedToken: LEGIT_ADDRESS });
+    }
+
+    await expect(fetch(`${base}/health`).then((r) => r.status)).resolves.toBe(200);
+  });
+
+  it('says nothing about how the server is configured', async () => {
+    const base = await serve();
+
+    const text = await verify(base, { claimedToken: LEGIT_ADDRESS }).then((r) => r.text());
+
+    expect(text).not.toContain('agent-registry-mcp.concordium.com');
+    expect(text).not.toContain('15000');
   });
 });

@@ -17,6 +17,7 @@
     "vitest": "5.1.1"
   },
   "dependencies": {
-    "@concordium/web-sdk": "12.1.0"
+    "@concordium/web-sdk": "12.1.0",
+    "@voxel-guard/shared-types": "*"
   }
 }

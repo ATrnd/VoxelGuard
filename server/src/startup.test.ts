@@ -17,6 +17,8 @@ const SETTINGS: Settings = {
   nodePort: 20000,
   nodeTimeoutMs: 5000,
   webOrigin: 'http://localhost:5173',
+  registryUrl: 'https://agent-registry-mcp.concordium.com/mcp',
+  registryTimeoutMs: 15000,
 };
 
 describe('the line it prints when it starts', () => {

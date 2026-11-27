@@ -17,7 +17,7 @@ function anAgent(overrides: Partial<Agent> = {}): Agent {
     id: toAgentId('agent-1'),
     displayName: 'Marketa',
     claimedService: 'market data report',
-    claimedTokenId: toAgentTokenId('1309'),
+    claimedTokenId: toAgentTokenId('JyP9USAPxy4jtXQMrtKT9'),
     roleKnowledge: UNESTABLISHED_ROLE,
     ...overrides,
   };
@@ -31,7 +31,7 @@ describe('agent claims', () => {
   it('keeps the claimed token alongside the name and claimed service', () => {
     const agent = anAgent();
 
-    expect(agent.claimedTokenId).toBe('1309');
+    expect(agent.claimedTokenId).toBe('JyP9USAPxy4jtXQMrtKT9');
     expect(agent.displayName).toBe('Marketa');
     expect(agent.claimedService).toBe('market data report');
   });

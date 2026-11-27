@@ -22,6 +22,8 @@ const TESTNET: Settings = {
   nodePort: 20000,
   nodeTimeoutMs: 20000,
   webOrigin: 'http://localhost:5173',
+  registryUrl: 'https://agent-registry-mcp.concordium.com/mcp',
+  registryTimeoutMs: 15000,
 };
 
 describe('the real Concordium testnet', () => {

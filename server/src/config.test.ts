@@ -57,6 +57,8 @@ describe('a complete environment', () => {
       nodePort: 20000,
       nodeTimeoutMs: 5000,
       webOrigin: 'http://localhost:5173',
+      registryUrl: 'https://agent-registry-mcp.concordium.com/mcp',
+      registryTimeoutMs: 15000,
     });
   });
 
@@ -70,6 +72,8 @@ describe('a complete environment', () => {
 
     expect(settings.port).toBe(8787);
     expect(settings.nodeTimeoutMs).toBe(5000);
+    expect(settings.registryUrl).toBe('https://agent-registry-mcp.concordium.com/mcp');
+    expect(settings.registryTimeoutMs).toBe(15000);
   });
 });
 
@@ -117,6 +121,21 @@ describe('an environment that is wrong', () => {
       expect(problemsOf(withEnv({ WEB_ORIGIN: value })).map((p) => p.name)).toEqual(['WEB_ORIGIN']);
     },
   );
+
+  it.each([
+    ['not a URL', 'nonsense'],
+    ['plain http, which is refused', 'http://registry.example.com/mcp'],
+  ])('refuses a registry URL that is %s', (_label, value) => {
+    expect(problemsOf(withEnv({ CCD_REGISTRY_URL: value })).map((p) => p.name)).toEqual([
+      'CCD_REGISTRY_URL',
+    ]);
+  });
+
+  it('refuses a registry timeout that is not a number of milliseconds', () => {
+    expect(problemsOf(withEnv({ CCD_REGISTRY_TIMEOUT_MS: 'soon' })).map((p) => p.name)).toEqual([
+      'CCD_REGISTRY_TIMEOUT_MS',
+    ]);
+  });
 
   it('names all three missing settings at once, not only the first', () => {
     const problems = problemsOf({
