@@ -4,34 +4,37 @@
 
 The game core is complete as pure logic, a runtime drives it against injected
 services, **a round can be played by hand in a browser** against the stand-ins,
-and **the server now reads the Concordium testnet**. Still no real UI, and no
-verification, payment or delivery service.
+and **the server really verifies an agent** — it asks the Concordium agent
+registry whether a badge is valid and answers with the result the game
+understands. Still no real UI, no payment and no delivery service, and the
+browser does not yet call the endpoint.
 
-**Thirteen capabilities, 117 requirements** in `openspec/specs/`:
+**Fourteen capabilities, 132 requirements** in `openspec/specs/`:
 
-| capability           | reqs | what it owns                                         |
-| -------------------- | ---- | ---------------------------------------------------- |
-| `round-progression`  | 23   | what may happen when; the core rules                 |
-| `dev-round-page`     | 13   | the harness: a round played by hand, and only in dev |
-| `game-events`        | 11   | the fifteen events, recordable by construction       |
-| `orders`             | 11   | a payment's promise, outliving its round             |
-| `round-runtime`      | 11   | the player's actions, routing, guards, listeners     |
-| `server-runtime`     | 11   | where the server listens, how it is configured       |
-| `agent-identity`     | 9    | who an agent is; the one reveal operation            |
-| `agent-verification` | 6    | an outage is never a verdict                         |
-| `fake-services`      | 5    | deterministic stand-ins, never in production         |
-| `payment`            | 4    | only a verified-legit agent can be paid              |
-| `delivery`           | 4    | opaque reference, view and download                  |
-| `round-steps`        | 4    | the six-step journey                                 |
-| `shared-types`       | 5    | the vocabulary the browser and the server share      |
+| capability           | reqs | what it owns                                           |
+| -------------------- | ---- | ------------------------------------------------------ |
+| `round-progression`  | 23   | what may happen when; the core rules                   |
+| `dev-round-page`     | 13   | the harness: a round played by hand, and only in dev   |
+| `game-events`        | 11   | the fifteen events, recordable by construction         |
+| `orders`             | 11   | a payment's promise, outliving its round               |
+| `round-runtime`      | 11   | the player's actions, routing, guards, listeners       |
+| `server-runtime`     | 14   | where the server listens, configured, and /verify      |
+| `agent-identity`     | 9    | who an agent is; the one reveal operation              |
+| `agent-badge-check`  | 10   | what the registry is asked, and what each answer means |
+| `agent-verification` | 8    | an outage is never a verdict; a verdict says why       |
+| `fake-services`      | 5    | deterministic stand-ins, never in production           |
+| `payment`            | 4    | only a verified-legit agent can be paid                |
+| `delivery`           | 4    | opaque reference, view and download                    |
+| `round-steps`        | 4    | the six-step journey                                   |
+| `shared-types`       | 5    | the vocabulary the browser and the server share        |
 
-**Tests:** 270 (221 web, 49 server). `npm run check` runs typecheck, lint,
+**Tests:** 336 (223 web, 113 server), plus 6 live checks run by hand. `npm run check` runs typecheck, lint,
 format check and tests across both workspaces, and the pre-commit hook runs it
 on the `.nvmrc` Node regardless of the shell's. **Use that Node for npm
 commands** — a shell on an older one trips the engine constraint.
 
-**Last implementation commit:** `9dcc015` (shared-types). Ten changes archived
-under `openspec/changes/archive/`.
+**Last implementation commit:** `e03fd83` (verification-server). Eleven changes
+archived under `openspec/changes/archive/`.
 
 **Three workspaces now**: `packages/*`, `web`, `server`.
 `@voxel-guard/shared-types` holds what the browser and the server must agree
@@ -61,6 +64,41 @@ web-sdk; but **its default assets are CCD and USDR, not EUDemo**, which looks
 like a custom asset to register. Use the scoped `@x402/*@2.32.x` family — the
 unscoped `x402-*@1.2.0` packages are the previous generation and have no
 Concordium implementation.
+
+## Verifying an agent for real
+
+```
+curl -X POST http://127.0.0.1:8787/verify \
+  -H 'content-type: application/json' \
+  -d '{"claimedToken":"JyP9USAPxy4jtXQMrtKT9"}'
+```
+
+The registry is an MCP server at `https://agent-registry-mcp.concordium.com/mcp`
+and the tool is `check_badge`, which takes a **CIS-8004 token address** — not a
+numeric token id. The game's two agents, resolved once with `agent_of` and
+recorded as fixtures:
+
+| token id | token address           | verdict         | why                     |
+| -------- | ----------------------- | --------------- | ----------------------- |
+| 1309     | `JyP9USAPxy4jtXQMrtKT9` | passed, legit   | all 14 checks hold      |
+| 1484     | `JyP9XjhfyVMA6MyyU4S8Y` | failed, villain | `hash_matches_on_chain` |
+
+1484's card was edited after it was pinned, so it still fetches but no longer
+hashes to the on-chain `metadata_hash` — permanently broken, which is exactly
+the villain the game needs.
+
+**The mapping's order is the rule**, not an implementation detail: not-found
+before card-fetched, card-fetched before `badge_valid`, villain last. So an
+unregistered agent is a stranger rather than a villain, and an unreachable card
+is an **outage** rather than a verdict — because from outside, a removed card
+and a downed host look identical.
+
+`npm run test:network --workspace @voxel-guard/server` runs the live checks
+(chain and registry, 6 cases). Excluded from `npm run check`.
+
+**Known and not worth fixing:** the card is served through a cache, so a card
+edited moments ago can still hash-match briefly. 1484 is permanently broken, so
+the cast is unaffected.
 
 ## Running the server
 
@@ -163,6 +201,14 @@ has the detail. It is **not** the game interface and must never grow into one.
 - **A package can make "no runtime code" structural.** `shared-types` has no
   `main` and no build — `exports` names only `types` — so a value written there
   is unreachable (`ERR_PACKAGE_PATH_NOT_EXPORTED`) from both workspaces.
+- **A hand-rolled protocol client is acceptable only if every surprise is an
+  outage.** The registry is reached with `fetch` rather than the MCP SDK, which
+  would have added 95 packages — express, hono, cors, jose, ajv — for a client,
+  to the machine that will hold the facilitator key. The protocol is
+  implemented rather than assumed (handshake, session id, negotiated version,
+  JSON or event-stream framing), and nine failure modes each answer
+  `unavailable` with a reason. It sits behind `BadgeCheck`, so the SDK is a
+  one-file swap if the registry ever outgrows this.
 - **Test code stays out of what ships, on the server too.**
   `tsconfig.build.json` excludes `*.test.ts` from the build and the build
   deletes `dist` first; `tsconfig.json` still includes the tests, so they are
@@ -197,8 +243,12 @@ no rule needs them).
 **Still undecided by design, never to be guessed in code or specs:** the agents'
 starting look; whether a paid agent leaves by itself (no — it stays until
 dismissed); how many agents arrive and in what order; what a delivery contains;
-whether the UI confirms before dismissing a paid agent; and token 1309's
-on-chain encoding (decimal or hex CIS-2).
+and whether the UI confirms before dismissing a paid agent.
+
+**Closed by `verification-server`:** token 1309's on-chain encoding. It is
+neither decimal nor hex CIS-2 — the badge check takes the **CIS-8004 token
+address** (`JyP9USAPxy4jtXQMrtKT9`), and the numeric id is only an input to the
+registry's `agent_of` tool, used once to produce fixtures.
 
 ## Standing rules
 
@@ -217,12 +267,10 @@ on-chain encoding (decimal or hex CIS-2).
 The harness and the server foundation are both archived. **What follows is a
 decision, not a deduction** — the candidates, with what each would cost:
 
-- **`verification-server`, already planned and waiting.** Slice 2 of three: the
-  `/verify` endpoint and the real Concordium badge check. Its plan is in
-  `openspec/changes/verification-server/` — 41 tasks, written against a registry
-  surface proven live, with the two fixtures resolved. Slice 3
-  (`verification-web-port`) follows and is not planned yet, because its shape
-  comes from slice 2's endpoint.
+- **`verification-web-port`, the last slice of three.** The browser side: a real
+  verification port in `services` that calls `POST /verify`, with a network
+  failure becoming `unavailable`. The endpoint it talks to now exists, so its
+  shape is known. Being planned next.
 - **Payment, after that.** The facilitator key, x402 and the EUDemo asset
   question. The largest piece, and the only one that needs a secret.
 - **The first UI spec.** One screen at a time — the roadmap bar, the Agent Card,
