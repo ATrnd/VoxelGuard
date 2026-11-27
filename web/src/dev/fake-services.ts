@@ -22,6 +22,7 @@ import type {
   OrderRef,
   PaymentPort,
   PaymentResult,
+  VerificationCheck,
   VerificationPort,
   VerificationResult,
 } from '../game/index';
@@ -112,6 +113,44 @@ export function createHoldingGate(): Gate {
 /** A gate that never holds anything back. */
 const openGate: Gate = { wait: () => Promise.resolve(), release: () => undefined };
 
+/**
+ * The checks a badge check reports, named as the real registry names them so
+ * the harness shows the shape the server will really produce.
+ */
+const CHECK_NAMES = [
+  'on_chain_agent_found',
+  'status_active',
+  'has_agent_uri',
+  'card_fetched',
+  'hash_matches_on_chain',
+  'badge_present',
+  'badge_well_formed',
+] as const;
+
+/** Every check passing, except the ones named as failing. */
+function checksWith(failing: { readonly [name: string]: boolean }): VerificationCheck[] {
+  return CHECK_NAMES.map((name) => ({ name, passed: failing[name] ?? true }));
+}
+
+/** No such agent on chain: nothing after the lookup could be examined. */
+function notFound(): VerificationResult {
+  return {
+    outcome: 'failed',
+    role: 'stranger',
+    checks: [
+      { name: 'on_chain_agent_found', passed: false },
+      ...CHECK_NAMES.slice(1).map((name) => ({ name, passed: false })),
+    ],
+    issues: [
+      {
+        field: 'token_address',
+        severity: 'error',
+        message: 'no agent with that token address is registered on chain',
+      },
+    ],
+  };
+}
+
 /** A payment the stand-in was asked to make. */
 export type PaymentAsked = {
   readonly order: OrderRef;
@@ -156,16 +195,34 @@ export function createFakeServices(
       // configured as. The absence of a record decides it — the obligation
       // recorded by the service interfaces change.
       if (agent.claimedTokenId === null) {
-        return { outcome: 'failed', role: 'stranger' };
+        return notFound();
       }
 
       switch (roleOf(agent.id)) {
         case 'legit':
-          return { outcome: 'passed', role: 'legit' };
+          return {
+            outcome: 'passed',
+            role: 'legit',
+            checks: checksWith({}),
+            issues: [],
+          };
         case 'villain':
-          return { outcome: 'failed', role: 'villain' };
+          return {
+            outcome: 'failed',
+            role: 'villain',
+            // Mirrors the real registry's broken-badge case: found and active,
+            // but the card no longer hashes to what was recorded on chain.
+            checks: checksWith({ hash_matches_on_chain: false }),
+            issues: [
+              {
+                field: 'metadata_hash',
+                severity: 'error',
+                message: 'card SHA-256 does not match the on-chain metadata_hash',
+              },
+            ],
+          };
         case 'stranger':
-          return { outcome: 'failed', role: 'stranger' };
+          return notFound();
         case 'unreachable':
           return { outcome: 'unavailable', reason: 'the stand-in was set to be unreachable' };
       }

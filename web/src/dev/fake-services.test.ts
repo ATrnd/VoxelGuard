@@ -46,7 +46,7 @@ describe('each agent behaves one way, every time', () => {
   it('passes a legit agent', async () => {
     const fakes = createFakeServices({ roles: { [A]: 'legit' } });
 
-    await expect(fakes.verification.verify(anAgent())).resolves.toEqual({
+    await expect(fakes.verification.verify(anAgent())).resolves.toMatchObject({
       outcome: 'passed',
       role: 'legit',
     });
@@ -55,7 +55,7 @@ describe('each agent behaves one way, every time', () => {
   it('fails a villain as villain', async () => {
     const fakes = createFakeServices({ roles: { [A]: 'villain' } });
 
-    await expect(fakes.verification.verify(anAgent())).resolves.toEqual({
+    await expect(fakes.verification.verify(anAgent())).resolves.toMatchObject({
       outcome: 'failed',
       role: 'villain',
     });
@@ -84,7 +84,9 @@ describe('an agent with no on-chain record is a stranger', () => {
   it('fails revealing stranger when the claimed token is absent', async () => {
     const fakes = createFakeServices();
 
-    await expect(fakes.verification.verify(anAgent({ claimedTokenId: null }))).resolves.toEqual({
+    await expect(
+      fakes.verification.verify(anAgent({ claimedTokenId: null })),
+    ).resolves.toMatchObject({
       outcome: 'failed',
       role: 'stranger',
     });
@@ -97,7 +99,12 @@ describe('an agent with no on-chain record is a stranger', () => {
 
     const result = await fakes.verification.verify(anAgent({ claimedTokenId: null }));
 
-    expect(result).toEqual({ outcome: 'failed', role: 'stranger' });
+    expect(result).toMatchObject({ outcome: 'failed', role: 'stranger' });
+    // And it says why: nothing was found on chain to examine.
+    expect(result.outcome === 'failed' && result.checks).toContainEqual({
+      name: 'on_chain_agent_found',
+      passed: false,
+    });
   });
 });
 
@@ -159,7 +166,7 @@ describe('waiting is simulated without really waiting', () => {
 
     gate.release();
 
-    await expect(pending).resolves.toEqual({ outcome: 'passed', role: 'legit' });
+    await expect(pending).resolves.toMatchObject({ outcome: 'passed', role: 'legit' });
     expect(answered).toBe(true);
   });
 
@@ -170,7 +177,7 @@ describe('waiting is simulated without really waiting', () => {
     gate.release();
 
     // Asked for after the release, and never released again.
-    await expect(fakes.verification.verify(anAgent())).resolves.toEqual({
+    await expect(fakes.verification.verify(anAgent())).resolves.toMatchObject({
       outcome: 'passed',
       role: 'legit',
     });
@@ -187,7 +194,7 @@ describe('a gate that holds again', () => {
     expect(first.answered).toBe(false);
 
     gate.release();
-    await expect(first.pending).resolves.toEqual({ outcome: 'passed', role: 'legit' });
+    await expect(first.pending).resolves.toMatchObject({ outcome: 'passed', role: 'legit' });
 
     // The second answer is asked for after that release, so it is held in its
     // turn rather than passing straight through.
@@ -196,7 +203,7 @@ describe('a gate that holds again', () => {
     expect(second.answered).toBe(false);
 
     gate.release();
-    await expect(second.pending).resolves.toEqual({ outcome: 'passed', role: 'legit' });
+    await expect(second.pending).resolves.toMatchObject({ outcome: 'passed', role: 'legit' });
   });
 
   it('does nothing when released with nothing waiting', async () => {
@@ -211,6 +218,6 @@ describe('a gate that holds again', () => {
     expect(held.answered).toBe(false);
 
     gate.release();
-    await expect(held.pending).resolves.toEqual({ outcome: 'passed', role: 'legit' });
+    await expect(held.pending).resolves.toMatchObject({ outcome: 'passed', role: 'legit' });
   });
 });

@@ -21,7 +21,11 @@ import type { Agent } from './agent';
  * `failed` only `villain` or `stranger`, `unavailable` no role at all — is what
  * makes a contradiction unrepresentable.
  */
-export type { VerificationResult } from '@voxel-guard/shared-types';
+export type {
+  VerificationCheck,
+  VerificationIssue,
+  VerificationResult,
+} from '@voxel-guard/shared-types';
 
 /**
  * A result that actually revealed a role. `unavailable` is excluded by
