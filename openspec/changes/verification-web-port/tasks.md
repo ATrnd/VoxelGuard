@@ -205,6 +205,43 @@ nothing from `services`; no payment, delivery, retry or log in the new module.
 
 **Task 7.6** — `npm run check` exits 0: 264 web tests, 113 server tests.
 
+### A bug found in the browser, and fixed
+
+**The villain verified as legit.** Found by the user in a real browser, which is
+exactly what the by-hand step is for — and a bug no stand-in could have shown,
+because the stand-in answers from its configured role while the real server
+answers from the claimed token. `castAgent` gave **every** non-stranger the
+legit agent's token address, so against the real server the villain's claim was
+token 1309's and the badge checked was 1309's.
+
+Each cast member now claims its own, verified against the live server:
+
+```
+agent-legit     JyP9USAPxy4jtXQMrtKT9  -> passed/legit    all checks pass
+agent-villain   JyP9XjhfyVMA6MyyU4S8Y  -> failed/villain  failing: hash_matches_on_chain
+agent-stranger  (none)                 -> failed/stranger
+agent-outage    JyP9ZZZZZZZZZZZZZZZZZ  -> unavailable — the registry could not make sense of it
+```
+
+**What `agent-outage` should claim took two findings to settle.** An outage is a
+property of the service, not of an agent, so no token can truly stage one. It
+cannot claim *nothing*: the stand-ins treat an absent token as deciding the
+matter — a stranger, whatever the role says — so that would silently cost the
+harness its outage role, which a test caught. And an *invented* address does not
+report an unregistered agent either: a token address is base58**check**, so a
+made-up string fails its checksum and the registry refuses it outright rather
+than saying "not found". So it claims a deliberately invalid address, which
+reads `unavailable` on both paths — the stand-in because its role says so, the
+real server because no verdict comes back. To see a genuine outage, stop the
+server. Both READMEs say so.
+
+**The new test is the one that would have caught it**: four cases asserting each
+cast member sends its own token, one asserting the villain never sends the legit
+agent's, and one asserting the stand-in path sends nothing at all.
+
+**The README was wrong too** and is corrected: it had said to "set the cast's
+agent to the villain", which under the old code would still have checked 1309.
+
 ### Still to do by hand, in a browser
 
 **Tasks 6.1 and 6.2's click-through.** Everything either side of the browser is

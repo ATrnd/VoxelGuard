@@ -107,20 +107,53 @@ function toFakeRole(role: CastRole): FakeAgentRole {
 }
 
 /**
+ * The CIS-8004 token address each cast member claims.
+ *
+ * These matter for real: against the real server the cast's role is ignored
+ * entirely and the **claimed token decides the verdict**, because the answer
+ * comes from the chain. Giving every agent the same token — as this first did —
+ * made the villain verify as legit, which is the kind of bug a stand-in can
+ * never show you.
+ *
+ * `agent-outage` is the awkward one, and the reasoning is worth keeping.
+ * **An outage is a property of the service, not of an agent**, so no token can
+ * truly stage one. It cannot claim *nothing* either: the stand-ins treat an
+ * absent token as deciding the matter — a stranger, whatever the role says —
+ * so claiming nothing would silently cost the harness its outage role.
+ *
+ * So it claims a **deliberately invalid** address. A token address is
+ * base58**check**, so this one fails its checksum: the registry cannot make
+ * sense of it and answers prose rather than a verdict, which the server reports
+ * as the check not having been run. Under the stand-in the role answers
+ * `unreachable`. Both paths therefore read `unavailable`, which is what the
+ * cast member is named for — though for different reasons, and the real one is
+ * "we sent nonsense" rather than "the service is down". To see a genuine
+ * outage, stop the server.
+ */
+const CLAIMED_TOKENS: { readonly [role in CastRole]: string | null } = {
+  // Token 1309, the legit merchant. Its badge is valid.
+  legit: 'JyP9USAPxy4jtXQMrtKT9',
+  // Token 1484, permanently broken: its card no longer hashes to the chain.
+  villain: 'JyP9XjhfyVMA6MyyU4S8Y',
+  // No on-chain record at all, which decides the matter by itself.
+  stranger: null,
+  // Well-formed enough to be sent, invalid enough that no verdict comes back.
+  outage: 'JyP9ZZZZZZZZZZZZZZZZZ',
+};
+
+/**
  * The agent a cast member arrives as.
  *
- * A stranger claims no on-chain token, which the stand-ins treat as deciding
- * the matter by itself; everyone else claims the legit merchant agent's
- * CIS-8004 token address — the form the real badge check takes. This is
- * identity only; nothing here says what an agent looks like, which is still an
+ * Identity only — nothing here says what an agent looks like, which is still an
  * open decision.
  */
 export function castAgent(member: CastMember): Agent {
+  const claimed = CLAIMED_TOKENS[member.role];
   return {
     id: member.agentId,
     displayName: member.agentId,
     claimedService: 'market data report',
-    claimedTokenId: member.role === 'stranger' ? null : toAgentTokenId('JyP9USAPxy4jtXQMrtKT9'),
+    claimedTokenId: claimed === null ? null : toAgentTokenId(claimed),
     roleKnowledge: UNESTABLISHED_ROLE,
   };
 }

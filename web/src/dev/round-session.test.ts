@@ -4,7 +4,7 @@
  * the order.
  */
 
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { toAmount, toServiceId, type AgentStatus, type OrderRef } from '../game/index';
 
@@ -55,6 +55,97 @@ function statusOf(session: RoundSession, role: CastRole): AgentStatus | undefine
     ?.status;
 }
 
+describe('what the real server is told about each agent', () => {
+  /**
+   * The bug this exists to prevent: the cast once gave every non-stranger the
+   * legit agent's token address, so against the real server the villain
+   * verified as legit. No stand-in can show that — the stand-in answers from
+   * its role, while the real server answers from the claimed token.
+   */
+  const TOKENS: readonly { readonly role: CastRole; readonly claimed: string | null }[] = [
+    { role: 'legit', claimed: 'JyP9USAPxy4jtXQMrtKT9' },
+    { role: 'villain', claimed: 'JyP9XjhfyVMA6MyyU4S8Y' },
+    { role: 'stranger', claimed: null },
+    // An outage cannot be staged by a token, and claiming nothing would make
+    // the stand-in call it a stranger — so it claims an address the registry
+    // cannot make sense of, which reads as the check not having been run.
+    { role: 'outage', claimed: 'JyP9ZZZZZZZZZZZZZZZZZ' },
+  ];
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  /** Capture the bodies the real verification port posts. */
+  function captureSent(): string[] {
+    const sent: string[] = [];
+    vi.stubGlobal('fetch', (_url: string, init: RequestInit) => {
+      sent.push(typeof init.body === 'string' ? init.body : '');
+      return Promise.resolve(
+        new Response(JSON.stringify({ outcome: 'unavailable', reason: 'stubbed' }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        }),
+      );
+    });
+    return sent;
+  }
+
+  TOKENS.forEach(({ role, claimed }) => {
+    it(`sends ${role}'s own token (${claimed ?? 'none'})`, async () => {
+      const sent = captureSent();
+      const session = sessionWith({
+        members: [{ agentId: castAgentId(role), role }],
+        realVerification: true,
+      });
+      session.runtime.requestRound();
+      session.runtime.chooseService(SERVICE);
+      session.arrivals.forEach((agent) => session.runtime.agentArrives(agent));
+      session.runtime.pickAgent(castAgentId(role));
+
+      session.runtime.verifyAgent(castAgentId(role));
+      await settle();
+
+      expect(sent).toHaveLength(1);
+      expect(JSON.parse(sent[0] ?? '{}') as unknown).toEqual({ claimedToken: claimed });
+    });
+  });
+
+  it('never sends one agent another agent’s token', async () => {
+    const sent = captureSent();
+    const session = sessionWith({
+      members: [
+        { agentId: castAgentId('legit'), role: 'legit' },
+        { agentId: castAgentId('villain'), role: 'villain' },
+      ],
+      realVerification: true,
+    });
+    session.runtime.requestRound();
+    session.runtime.chooseService(SERVICE);
+    session.arrivals.forEach((agent) => session.runtime.agentArrives(agent));
+
+    session.runtime.pickAgent(castAgentId('villain'));
+    session.runtime.verifyAgent(castAgentId('villain'));
+    await settle();
+
+    // The villain's own token, not the legit agent's — the exact bug.
+    expect(JSON.parse(sent[0] ?? '{}') as unknown).toEqual({
+      claimedToken: 'JyP9XjhfyVMA6MyyU4S8Y',
+    });
+  });
+
+  it('asks nothing of the server when the stand-in is chosen', async () => {
+    const sent = captureSent();
+    const session = openRoundWith('villain');
+
+    session.runtime.verifyAgent(castAgentId('villain'));
+    await settle();
+
+    expect(sent).toEqual([]);
+  });
+});
+
 describe('a session builds a working runtime', () => {
   it('accepts a requested round', () => {
     const session = sessionWith();
@@ -73,7 +164,7 @@ describe('a session builds a working runtime', () => {
     });
 
     expect(session.arrivals.map((agent) => agent.id)).toEqual(['agent-legit', 'agent-stranger']);
-    // A stranger claims no on-chain record; everyone else claims the token.
+    // Each claims its own token; a stranger claims no on-chain record at all.
     expect(session.arrivals[0]?.claimedTokenId).toBe('JyP9USAPxy4jtXQMrtKT9');
     expect(session.arrivals[1]?.claimedTokenId).toBeNull();
 

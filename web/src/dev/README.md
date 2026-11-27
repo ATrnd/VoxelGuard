@@ -38,11 +38,25 @@ With `npm run dev:server` running, tick **verify against the real server** and
 verification is answered by the Concordium agent registry instead of the
 stand-in. Payment and delivery stay stood in, so a whole round still completes.
 
-Changing the switch starts a fresh session, as every cast change does. If the
-server is not running, verification reads `check-unavailable` and the agent is
-not branded — an outage is never a verdict. A `BAD REQUEST` line in the activity
-list means the browser sent something the endpoint refused; the console says
-what.
+Changing the switch starts a fresh session, as every cast change does.
+
+**Against the real server the claimed token decides the verdict**, not the
+cast's role — the answer comes from the chain. Each cast member claims its own:
+`agent-legit` claims token 1309's address and passes as legit; `agent-villain`
+claims 1484's, whose card no longer hashes to the chain, and fails as a villain;
+`agent-stranger` claims nothing and fails as a stranger.
+
+`agent-outage` is the awkward one. An outage is a property of the service, not
+of an agent, so no token can truly stage one — and it cannot claim _nothing_,
+because the stand-ins treat an absent token as deciding the matter, which would
+cost the harness its outage role. So it claims a deliberately invalid address:
+the registry cannot make sense of it and no verdict comes back, which reads as
+`check-unavailable` on both paths. **To see a genuine outage, stop the server.**
+
+If the server is not running, verification reads `check-unavailable` and the
+agent is not branded — an outage is never a verdict. A `BAD REQUEST` line in the
+activity list means the browser sent something the endpoint refused; the console
+says what.
 
 ### What it is not
 

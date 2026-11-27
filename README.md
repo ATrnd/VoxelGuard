@@ -67,9 +67,21 @@ legit agent passes as legit, having really been checked on Concordium testnet;
 payment and delivery are still stood in, so the round still reaches a collected
 delivery.
 
-The harness's cast uses the legit merchant's token address. To see the villain,
-set the cast's agent to the villain and verify: it fails as a villain, and the
-activity list shows `hash_matches_on_chain` as the failing check.
+Each cast member claims its own on-chain token, so against the real server the
+**claimed token decides the verdict** — the cast's role is ignored, because the
+answer comes from the chain:
+
+| cast member      | claims                  | real verdict                 |
+| ---------------- | ----------------------- | ---------------------------- |
+| `agent-legit`    | `JyP9USAPxy4jtXQMrtKT9` | passed, legit                |
+| `agent-villain`  | `JyP9XjhfyVMA6MyyU4S8Y` | failed, villain              |
+| `agent-stranger` | nothing                 | failed, stranger             |
+| `agent-outage`   | an invalid address      | unavailable (see dev README) |
+
+So to see the villain, tick `villain` in the cast and verify it: it fails as a
+villain, and the activity list shows `hash_matches_on_chain` as the failing
+check. **To see a genuine outage, stop the server** — an outage is a property of
+the service, not of an agent.
 
 **The dev server is pinned to port 5173** (`strictPort`), so a clash fails
 loudly at startup instead of drifting to another port — because the server
