@@ -27,15 +27,15 @@ fails, stop and report it — do not work around it.**
 
 ## 2. Settings and secrets
 
-- [ ] 2.1 Add `CCD_PLAYER_ACCOUNT`, `CCD_PLAYER_SIGNING_KEY`,
+- [x] 2.1 Add `CCD_PLAYER_ACCOUNT`, `CCD_PLAYER_SIGNING_KEY`,
       `CCD_FACILITATOR_ACCOUNT`, `CCD_FACILITATOR_SIGNING_KEY` and the
       per-payment cap to `server/src/config.ts` as required settings with no
       defaults — verify `config.test.ts` covers each one absent and each one
       malformed
-- [ ] 2.2 Verify a refusal names the new settings and leaks nothing — add a
+- [x] 2.2 Verify a refusal names the new settings and leaks nothing — add a
       check asserting no part of a planted key's value appears in
       `describeProblems`' output, in the failing direction
-- [ ] 2.3 **STOP HERE AND TELL THE USER.** Add the settings to `.env.example`
+- [x] 2.3 **STOP HERE AND TELL THE USER.** Add the settings to `.env.example`
       with placeholder values only, note that the two keys are pasted by the
       user, and verify by grepping the tracked file for anything key-shaped and
       confirming `git check-ignore .env`

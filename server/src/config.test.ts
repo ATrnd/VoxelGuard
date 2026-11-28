@@ -15,6 +15,7 @@ import {
   type Problem,
   type Settings,
 } from './config.js';
+import { startupLine } from './startup.js';
 
 const COMPLETE: Environment = {
   PORT: '8787',
@@ -23,6 +24,11 @@ const COMPLETE: Environment = {
   CCD_NODE_PORT: '20000',
   CCD_NODE_TIMEOUT_MS: '5000',
   WEB_ORIGIN: 'http://localhost:5173',
+  CCD_PLAYER_ACCOUNT: '4JPYw1tFceEy9WbkstsKgKFLJhThnhUvfAK8azupgCBkXTrCsG',
+  CCD_PLAYER_SIGNING_KEY: 'a'.repeat(64),
+  CCD_FACILITATOR_ACCOUNT: '39N2jBEw45qkKLwJ836R43t4nsSwkjUWyruF1jsSbE3b2thNdL',
+  CCD_FACILITATOR_SIGNING_KEY: 'b'.repeat(64),
+  CCD_PAYMENT_CAP_ATOMIC: '5000000',
 };
 
 function withEnv(overrides: Environment): Environment {
@@ -59,6 +65,11 @@ describe('a complete environment', () => {
       webOrigin: 'http://localhost:5173',
       registryUrl: 'https://agent-registry-mcp.concordium.com/mcp',
       registryTimeoutMs: 15000,
+      playerAccount: '4JPYw1tFceEy9WbkstsKgKFLJhThnhUvfAK8azupgCBkXTrCsG',
+      playerSigningKey: 'a'.repeat(64),
+      facilitatorAccount: '39N2jBEw45qkKLwJ836R43t4nsSwkjUWyruF1jsSbE3b2thNdL',
+      facilitatorSigningKey: 'b'.repeat(64),
+      paymentCapAtomic: '5000000',
     });
   });
 
@@ -68,6 +79,11 @@ describe('a complete environment', () => {
       CCD_NODE_ADDRESS: 'grpc.testnet.concordium.com',
       CCD_NODE_PORT: '20000',
       WEB_ORIGIN: 'http://localhost:5173',
+      CCD_PLAYER_ACCOUNT: COMPLETE.CCD_PLAYER_ACCOUNT,
+      CCD_PLAYER_SIGNING_KEY: COMPLETE.CCD_PLAYER_SIGNING_KEY,
+      CCD_FACILITATOR_ACCOUNT: COMPLETE.CCD_FACILITATOR_ACCOUNT,
+      CCD_FACILITATOR_SIGNING_KEY: COMPLETE.CCD_FACILITATOR_SIGNING_KEY,
+      CCD_PAYMENT_CAP_ATOMIC: COMPLETE.CCD_PAYMENT_CAP_ATOMIC,
     });
 
     expect(settings.port).toBe(8787);
@@ -137,14 +153,19 @@ describe('an environment that is wrong', () => {
     ]);
   });
 
-  it('names all three missing settings at once, not only the first', () => {
+  it('names every missing setting at once, not only the first', () => {
     const problems = problemsOf({
       CCD_NODE_ADDRESS: 'grpc.testnet.concordium.com',
     });
 
     expect(problems.map((problem) => problem.name).sort()).toEqual([
+      'CCD_FACILITATOR_ACCOUNT',
+      'CCD_FACILITATOR_SIGNING_KEY',
       'CCD_NETWORK',
       'CCD_NODE_PORT',
+      'CCD_PAYMENT_CAP_ATOMIC',
+      'CCD_PLAYER_ACCOUNT',
+      'CCD_PLAYER_SIGNING_KEY',
       'WEB_ORIGIN',
     ]);
   });
@@ -182,5 +203,119 @@ describe('a refusal never reports what a setting contained', () => {
 
     expect(printed).not.toContain(SECRET);
     expect(printed).not.toContain(SECRET.slice(0, 12));
+  });
+});
+
+describe('the paying settings', () => {
+  const NAMES = [
+    'CCD_PLAYER_ACCOUNT',
+    'CCD_PLAYER_SIGNING_KEY',
+    'CCD_FACILITATOR_ACCOUNT',
+    'CCD_FACILITATOR_SIGNING_KEY',
+    'CCD_PAYMENT_CAP_ATOMIC',
+  ] as const;
+
+  it.each(NAMES)('refuses to start when %s is absent', (name) => {
+    const problems = problemsOf(withEnv({ [name]: undefined }));
+
+    expect(problems.map((problem) => problem.name)).toEqual([name]);
+  });
+
+  it.each(NAMES)('refuses to start when %s is present but empty', (name) => {
+    const problems = problemsOf(withEnv({ [name]: '   ' }));
+
+    expect(problems.map((problem) => problem.name)).toEqual([name]);
+  });
+
+  it('refuses an account that is not 50 base58 characters', () => {
+    // Among the refused: a badge token address, which is a different and much
+    // shorter thing. Pasting one here is the mistake worth catching.
+    for (const wrong of ['JyP9USAPxy4jtXQMrtKT9', 'not base58 at all', '0'.repeat(50)]) {
+      expect(problemsOf(withEnv({ CCD_PLAYER_ACCOUNT: wrong })).map((p) => p.name)).toEqual([
+        'CCD_PLAYER_ACCOUNT',
+      ]);
+    }
+  });
+
+  it('refuses a signing key that is not 64 hex characters', () => {
+    for (const wrong of ['a'.repeat(63), 'a'.repeat(65), `${'a'.repeat(62)}zz`]) {
+      expect(problemsOf(withEnv({ CCD_PLAYER_SIGNING_KEY: wrong })).map((p) => p.name)).toEqual([
+        'CCD_PLAYER_SIGNING_KEY',
+      ]);
+    }
+  });
+
+  it('accepts a signing key in either case', () => {
+    expect(
+      settingsOf(withEnv({ CCD_PLAYER_SIGNING_KEY: 'AbCd'.repeat(16) })).playerSigningKey,
+    ).toBe('AbCd'.repeat(16));
+  });
+
+  it('refuses a cap that is not a whole number above zero', () => {
+    for (const wrong of ['0', '0000', '-1', '1.5', '1e6', '5 000 000', '']) {
+      expect(problemsOf(withEnv({ CCD_PAYMENT_CAP_ATOMIC: wrong })).map((p) => p.name)).toEqual([
+        'CCD_PAYMENT_CAP_ATOMIC',
+      ]);
+    }
+  });
+
+  it('keeps the cap as text, so nothing does arithmetic on money', () => {
+    expect(settingsOf(withEnv({ CCD_PAYMENT_CAP_ATOMIC: '100000000' })).paymentCapAtomic).toBe(
+      '100000000',
+    );
+  });
+
+  it('names every wrong paying setting in one attempt', () => {
+    const problems = problemsOf(
+      withEnv({
+        CCD_PLAYER_ACCOUNT: 'too short',
+        CCD_PLAYER_SIGNING_KEY: 'nope',
+        CCD_FACILITATOR_ACCOUNT: undefined,
+        CCD_FACILITATOR_SIGNING_KEY: 'nope',
+        CCD_PAYMENT_CAP_ATOMIC: '0',
+      }),
+    );
+
+    expect(problems.map((problem) => problem.name).sort()).toEqual([...NAMES].sort());
+  });
+});
+
+describe('a signing key', () => {
+  // Shaped like a real key, so a substring check is meaningful. Not one.
+  const KEY = 'feed'.repeat(16);
+
+  it('is absent from the problems when it is malformed', () => {
+    const problems = problemsOf(withEnv({ CCD_PLAYER_SIGNING_KEY: `${KEY}trailing` }));
+
+    expect(problems).toHaveLength(1);
+    expect(Object.keys(problems[0] ?? {}).sort()).toEqual(['expected', 'name']);
+    expect(JSON.stringify(problems)).not.toContain(KEY);
+  });
+
+  it('is absent from what the server would print', () => {
+    const printed = describeProblems(
+      problemsOf(
+        withEnv({
+          CCD_PLAYER_SIGNING_KEY: `${KEY}x`,
+          CCD_FACILITATOR_SIGNING_KEY: `${KEY}y`,
+        }),
+      ),
+    );
+
+    expect(printed).not.toContain(KEY);
+    // Not even a recognisable piece of it.
+    expect(printed).not.toContain(KEY.slice(0, 16));
+    // It still names what has to be fixed.
+    expect(printed).toContain('CCD_PLAYER_SIGNING_KEY');
+    expect(printed).toContain('CCD_FACILITATOR_SIGNING_KEY');
+  });
+
+  it('is absent from the startup line when the settings are good', () => {
+    const settings = settingsOf(withEnv({ CCD_PLAYER_SIGNING_KEY: KEY }));
+
+    // The closed list in startup.ts is the port and the network, so a key
+    // cannot appear — this asserts it rather than trusting it.
+    expect(startupLine(settings)).not.toContain(KEY);
+    expect(startupLine(settings)).not.toContain(settings.playerAccount);
   });
 });

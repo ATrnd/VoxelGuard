@@ -25,6 +25,13 @@ const GOOD = {
   CCD_NODE_PORT: '20000',
   CCD_NODE_TIMEOUT_MS: '5000',
   WEB_ORIGIN: 'http://localhost:5173',
+  // Shaped well enough to get past the settings check and nothing more. These
+  // are not keys and control no account: this test never pays anything.
+  CCD_PLAYER_ACCOUNT: '4JPYw1tFceEy9WbkstsKgKFLJhThnhUvfAK8azupgCBkXTrCsG',
+  CCD_PLAYER_SIGNING_KEY: '1'.repeat(64),
+  CCD_FACILITATOR_ACCOUNT: '39N2jBEw45qkKLwJ836R43t4nsSwkjUWyruF1jsSbE3b2thNdL',
+  CCD_FACILITATOR_SIGNING_KEY: '2'.repeat(64),
+  CCD_PAYMENT_CAP_ATOMIC: '5000000',
 };
 
 let child: ChildProcess | undefined;

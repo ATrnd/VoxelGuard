@@ -24,6 +24,13 @@ const TESTNET: Settings = {
   webOrigin: 'http://localhost:5173',
   registryUrl: 'https://agent-registry-mcp.concordium.com/mcp',
   registryTimeoutMs: 15000,
+  // Paying: never used by these tests, and deliberately not key-shaped, so a
+  // grep for anything resembling a real key finds nothing here.
+  playerAccount: 'the-paying-account',
+  playerSigningKey: 'not-a-key',
+  facilitatorAccount: 'the-fee-paying-account',
+  facilitatorSigningKey: 'not-a-key',
+  paymentCapAtomic: '5000000',
 };
 
 describe('the real Concordium testnet', () => {

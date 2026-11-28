@@ -241,12 +241,13 @@ of attempts under one overall deadline; no `while` that can spin.
 `server/src/config.ts` is the only module that touches `process.env`. Four new
 settings, all required, no defaults:
 
-| setting                       | what it is                              |
-| ----------------------------- | --------------------------------------- |
-| `CCD_PLAYER_ACCOUNT`          | VG Player's address, base58             |
-| `CCD_PLAYER_SIGNING_KEY`      | VG Player's signing key — **secret**    |
-| `CCD_FACILITATOR_ACCOUNT`     | VG Facilitator's address, base58        |
-| `CCD_FACILITATOR_SIGNING_KEY` | VG Facilitator's key — **secret**       |
+| setting                       | what it is                                     |
+| ----------------------------- | ---------------------------------------------- |
+| `CCD_PLAYER_ACCOUNT`          | VG Player's address, 50 base58 characters      |
+| `CCD_PLAYER_SIGNING_KEY`      | VG Player's key, 64 hex characters — **secret** |
+| `CCD_FACILITATOR_ACCOUNT`     | VG Facilitator's address, 50 base58 characters |
+| `CCD_FACILITATOR_SIGNING_KEY` | VG Facilitator's key, 64 hex — **secret**      |
+| `CCD_PAYMENT_CAP_ATOMIC`      | the per-payment cap, in EUDemo's smallest unit |
 
 These names supersede the informal `VG_PLAYER` and `VG_FACILITATOR` in
 `docs/HANDOFF.md`, which named keys rather than settings. The `CCD_` prefix

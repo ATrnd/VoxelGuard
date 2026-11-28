@@ -30,6 +30,26 @@ export type Settings = {
   /** The Concordium agent registry, an MCP endpoint. */
   readonly registryUrl: string;
   readonly registryTimeoutMs: number;
+  /** The account EUDemo is paid from. */
+  readonly playerAccount: string;
+  /**
+   * The key that signs the payment. **Secret.**
+   *
+   * Held here because the browser holds no key and so cannot sign. Nothing may
+   * print it: see the closed list in `startup.ts` and the `Problem` type below.
+   */
+  readonly playerSigningKey: string;
+  /** The account that pays the chain fee. It never holds EUDemo. */
+  readonly facilitatorAccount: string;
+  /** The key that signs the fee-paying transaction. **Secret.** */
+  readonly facilitatorSigningKey: string;
+  /**
+   * The most one payment may move, in EUDemo's smallest unit.
+   *
+   * Text rather than a number: an atomic amount is compared and passed on, and
+   * nothing here should be doing floating-point arithmetic on money.
+   */
+  readonly paymentCapAtomic: string;
 };
 
 /**
@@ -131,6 +151,38 @@ function isHttpsUrl(value: string): boolean {
   }
 }
 
+/**
+ * A Concordium account address: 50 base58 characters.
+ *
+ * Deliberately not the same shape as a badge token address, which is shorter —
+ * see `looksLikeTokenAddress` in `badge-check.ts`. Confusing the two is how an
+ * address ends up somewhere a token belongs.
+ */
+function isAccountAddress(value: string): boolean {
+  return /^[1-9A-HJ-NP-Za-km-z]{50}$/.test(value);
+}
+
+/**
+ * A signing key: 64 hex characters, being a 32-byte ed25519 key.
+ *
+ * Only the shape is checked. Whether the key actually controls the account it
+ * is paired with is not knowable here, and finding out would mean signing
+ * something.
+ */
+function isSigningKey(value: string): boolean {
+  return /^[0-9a-fA-F]{64}$/.test(value);
+}
+
+/**
+ * A whole number of an asset's smallest unit, greater than zero.
+ *
+ * Text, and never parsed to a number: a cap of zero would make every payment
+ * refusable and is more likely a mistake than an intention, so it is refused.
+ */
+function isAtomicAmount(value: string): boolean {
+  return /^[0-9]{1,20}$/.test(value) && /[1-9]/.test(value);
+}
+
 /** An origin as a browser sends it: scheme and host, with no trailing slash. */
 function isOrigin(value: string): boolean {
   try {
@@ -196,6 +248,39 @@ export function readSettings(env: Environment): ConfigResult {
     DEFAULT_REGISTRY_TIMEOUT_MS,
   );
 
+  // Paying. All required, no defaults: a server that cannot pay should say so
+  // at startup rather than when somebody presses Pay.
+  const playerAccount = readText(
+    env,
+    'CCD_PLAYER_ACCOUNT',
+    'the paying account, 50 base58 characters',
+    isAccountAddress,
+  );
+  const playerSigningKey = readText(
+    env,
+    'CCD_PLAYER_SIGNING_KEY',
+    "the paying account's signing key, 64 hex characters",
+    isSigningKey,
+  );
+  const facilitatorAccount = readText(
+    env,
+    'CCD_FACILITATOR_ACCOUNT',
+    'the fee-paying account, 50 base58 characters',
+    isAccountAddress,
+  );
+  const facilitatorSigningKey = readText(
+    env,
+    'CCD_FACILITATOR_SIGNING_KEY',
+    "the fee-paying account's signing key, 64 hex characters",
+    isSigningKey,
+  );
+  const paymentCapAtomic = readText(
+    env,
+    'CCD_PAYMENT_CAP_ATOMIC',
+    "the most one payment may move, in EUDemo's smallest unit: a whole number above zero",
+    isAtomicAmount,
+  );
+
   for (const read of [
     port,
     network,
@@ -205,6 +290,11 @@ export function readSettings(env: Environment): ConfigResult {
     webOrigin,
     registryUrl,
     registryTimeoutMs,
+    playerAccount,
+    playerSigningKey,
+    facilitatorAccount,
+    facilitatorSigningKey,
+    paymentCapAtomic,
   ]) {
     if ('problem' in read) {
       problems.push(read.problem);
@@ -219,7 +309,12 @@ export function readSettings(env: Environment): ConfigResult {
     'problem' in nodeTimeoutMs ||
     'problem' in webOrigin ||
     'problem' in registryUrl ||
-    'problem' in registryTimeoutMs
+    'problem' in registryTimeoutMs ||
+    'problem' in playerAccount ||
+    'problem' in playerSigningKey ||
+    'problem' in facilitatorAccount ||
+    'problem' in facilitatorSigningKey ||
+    'problem' in paymentCapAtomic
   ) {
     return { outcome: 'invalid', problems };
   }
@@ -237,6 +332,11 @@ export function readSettings(env: Environment): ConfigResult {
       webOrigin: webOrigin.value,
       registryUrl: registryUrl.value,
       registryTimeoutMs: registryTimeoutMs.value,
+      playerAccount: playerAccount.value,
+      playerSigningKey: playerSigningKey.value,
+      facilitatorAccount: facilitatorAccount.value,
+      facilitatorSigningKey: facilitatorSigningKey.value,
+      paymentCapAtomic: paymentCapAtomic.value,
     },
   };
 }
