@@ -8,32 +8,32 @@ the Concordium agent registry, and payment moves real testnet EUDemo over x402
 to the agent's own on-chain wallet, confirmed by re-reading the chain. No
 delivery, no log, no player-facing UI.
 
-**15 capabilities, 164 requirements** in `openspec/specs/`:
+**15 capabilities, 173 requirements** in `openspec/specs/`:
 
-| capability           | reqs | what it owns                                            |
-| -------------------- | ---- | ------------------------------------------------------- |
-| `round-progression`  | 23   | what may happen when; the core rules                    |
-| `server-runtime`     | 19   | where the server listens, configured, `/verify`, `/pay` |
-| `dev-round-page`     | 16   | the harness: a round played by hand, and only in dev    |
-| `round-runtime`      | 16   | the player's actions, routing, guards, findings         |
-| `agent-badge-check`  | 13   | what the registry is asked, what each answer means      |
-| `agent-verification` | 12   | an outage is never a verdict; a verdict says why        |
-| `x402-payment`       | 12   | how EUDemo is priced, paid, and confirmed on chain      |
-| `game-events`        | 11   | the fifteen events, recordable by construction          |
-| `orders`             | 11   | a payment's promise, outliving its round                |
-| `agent-identity`     | 9    | who an agent is; the one reveal operation               |
-| `fake-services`      | 5    | deterministic stand-ins, never in production            |
-| `shared-types`       | 5    | the vocabulary the browser and the server share         |
-| `payment`            | 4    | only a verified-legit agent can be paid                 |
-| `delivery`           | 4    | opaque reference, view and download                     |
-| `round-steps`        | 4    | the six-step journey                                    |
+| capability           | reqs | what it owns                                         |
+| -------------------- | ---- | ---------------------------------------------------- |
+| `round-progression`  | 23   | what may happen when; the core rules                 |
+| `server-runtime`     | 21   | where the server listens, configured, and its routes |
+| `dev-round-page`     | 16   | the harness: a round played by hand, and only in dev |
+| `round-runtime`      | 16   | the player's actions, routing, guards, findings      |
+| `agent-badge-check`  | 13   | what the registry is asked, what each answer means   |
+| `agent-verification` | 12   | an outage is never a verdict; a verdict says why     |
+| `x402-payment`       | 12   | how EUDemo is priced, paid, and confirmed on chain   |
+| `game-events`        | 11   | the fifteen events, recordable by construction       |
+| `orders`             | 11   | a payment's promise, outliving its round             |
+| `agent-identity`     | 9    | who an agent is; the one reveal operation            |
+| `fake-services`      | 5    | deterministic stand-ins, never in production         |
+| `shared-types`       | 5    | the vocabulary the browser and the server share      |
+| `payment`            | 4    | only a verified-legit agent can be paid              |
+| `delivery`           | 4    | opaque reference, view and download                  |
+| `round-steps`        | 4    | the six-step journey                                 |
 
-**Tests:** 655 (323 web, 332 server), plus 11 read-only live checks run by hand
+**Tests:** 726 (356 web, 370 server), plus 11 read-only live checks run by hand
 (`npm run test:network --workspace @voxel-guard/server`, excluded from
 `npm run check` so a commit never needs the internet) and **2 that spend real
 EUDemo**, gated again behind `VG_ALLOW_LIVE_PAYMENT=yes`.
 
-**No active changes**; 14 archived under `openspec/changes/archive/`.
+**No active changes**; 15 archived under `openspec/changes/archive/`.
 
 **How to run it** is in `README.md` (both halves together, real verification in
 the browser, the cast's token addresses) and `web/src/dev/README.md` (the
@@ -57,6 +57,17 @@ harness). Not repeated here.
   are written through one `waiting` helper so the notice follows the write — a
   watcher told "something changed" reads the new value, not the previous one —
   read by no decider, and never recorded as an event.
+- **A payment that may have moved value is never reported as a failure.** A
+  submitted-but-unconfirmed payment is `pending` at every layer, kept against
+  its order as runtime state, and resolved by asking the chain again. A failure
+  means no value moved: nothing submitted, or a chain-recorded rejection. The
+  shape carries it — `pending` has a transaction and `failed` has none.
+- **The compiler does not find your exhaustive matches for you.** Widening
+  `PaymentResult` to three cases produced zero errors: a producer may return a
+  subset of a union, and the one consumer was an `if`/`else` that compiled
+  because both branches had a `reason`. "Anything that matters is a compile
+  error" is something to arrange — a `switch` with a `never` default — and worth
+  proving by trying to break it.
 - **A finding is kept only when the rules accepted the result.** A late answer
   for an agent sent away mid-check stores nothing, so the findings can never
   claim what the round denies. Every finding belongs to a verification the round
@@ -91,8 +102,6 @@ harness). Not repeated here.
 - **Orders do not survive a page reload.** Nothing persists the order book.
 - **Delivery's result type is not shared yet.** It moves into `shared-types`
   when something outside `web` needs it, as payment's did.
-- **A pending payment that actually settled reaches the game as a failure with
-  no order**, so a player could pay and get nothing. The next change.
 - **The EUDemo price is written in two places** — `server/src/price.ts` and the
   harness's `payAmountFor` — because the browser cannot import the server and
   `shared-types` ships no JavaScript. Safe only because `/pay` refuses a
@@ -100,6 +109,11 @@ harness). Not repeated here.
 - A round's `receive` step has no meaning yet beyond waiting for an order.
 - **Where the server is hosted is open**, which is safe only because it binds to
   loopback.
+- **A payment that genuinely timed out has never been resolved against the real
+  chain.** The path is built and exercised either side of the timeout, but a
+  testnet cannot be made to time out on request, so the timeout itself is still
+  stood in. Worth revisiting if a real one ever occurs — the ledger will hold it
+  as `pending-unknown`, and `/payment-status` is how to finish it.
 
 **Deferred, needing no spec change:** **whether the hash-chained log records a
 verification's individual checks — the log change's decision, deliberately not
@@ -135,19 +149,11 @@ broken, so the cast is unaffected.
 
 ## The next changes, in order
 
-1. **Resolve a pending payment.** A payment the server submitted but could not
-   confirm in time is `pending`, which the browser must report as a failure —
-   and today that failure arrives with no order, so a player could pay and get
-   nothing. Resolve pending by re-reading the chain and turn a settled
-   transaction into `payment-made`. The server already has the pieces: the
-   ledger keeps `pending-unknown` with its transaction, and
-   `resolveOutstanding` settles them at startup. What is missing is the
-   round's half — "a payment resolves later" is new vocabulary for the runtime.
-2. **Agent 1309 as a separate Concordium-native service**, delivering a real
+1. **Agent 1309 as a separate Concordium-native service**, delivering a real
    on-chain report — the first delivery that is not a stand-in, and the first
    time the agent the game verifies is a thing that actually does something.
-3. **The hash-chained log, and its anchor.** It subscribes as a listener and
+2. **The hash-chained log, and its anchor.** It subscribes as a listener and
    needs no new vocabulary: the runtime already announces every accepted event,
    rejection, refusal and state change. This is where the deferred
    checks-in-the-log question gets decided.
-4. **Age verification** as a real unlock gating other, locked features.
+3. **Age verification** as a real unlock gating other, locked features.
