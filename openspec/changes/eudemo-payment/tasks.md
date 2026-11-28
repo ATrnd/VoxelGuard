@@ -167,7 +167,7 @@ fails, stop and report it — do not work around it.**
 - [x] 10.3 Read the protocol header names from `@x402/core` rather than string
       literals — verify by asserting the check and the implementation reference
       the same exported names
-- [ ] 10.4 Gate the live payment check behind an explicit opt-in setting **on
+- [x] 10.4 Gate the live payment check behind an explicit opt-in setting **on
       top of** its exclusion from `npm run check` and the pre-commit hook —
       verify it skips without the setting and that the exclusion is asserted,
       not assumed

@@ -30,8 +30,10 @@ says which check failed. No payment, no delivery, no log, no player-facing UI.
 (`npm run test:network --workspace @voxel-guard/server`, excluded from
 `npm run check` so a commit never needs the internet).
 
-**One active change:** `eudemo-payment`, planned but not implemented — see
-"The next changes" below. 13 archived under `openspec/changes/archive/`.
+**One active change:** `eudemo-payment`, implemented except for the one live
+payment, which spends real testnet EUDemo and is gated behind
+`VG_ALLOW_LIVE_PAYMENT=yes` on top of being excluded from `npm run check`. 13
+archived under `openspec/changes/archive/`.
 
 **How to run it** is in `README.md` (both halves together, real verification in
 the browser, the cast's token addresses) and `web/src/dev/README.md` (the
