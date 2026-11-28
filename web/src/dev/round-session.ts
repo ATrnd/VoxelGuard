@@ -56,6 +56,15 @@ export type Cast = {
   readonly members: readonly CastMember[];
   /** When true, every payment fails. */
   readonly paymentFails: boolean;
+  /**
+   * When true, the stand-in leaves every payment **pending** — submitted and
+   * not confirmed — so the resolve path can be played by hand.
+   *
+   * Only the stand-in. A real pending payment needs a confirmation that times
+   * out, which a testnet will not do on request, so with real payment on this
+   * does nothing.
+   */
+  readonly paymentPending: boolean;
   /** When true, every delivery fails. */
   readonly deliveryFails: boolean;
   /** When true, answers are held back until released. */
@@ -89,6 +98,7 @@ export function defaultCast(): Cast {
   return {
     members: [{ agentId: castAgentId('legit'), role: 'legit' }],
     paymentFails: false,
+    paymentPending: false,
     deliveryFails: false,
     holdAnswers: false,
     // The stand-in by default, so the standard tests and the offline guarantee
@@ -268,6 +278,9 @@ export function createRoundSession(cast: Cast): RoundSession {
   const config: FakeServicesConfig = {
     roles,
     ...(cast.paymentFails ? { paymentFails: 'the stand-in was set to fail payments' } : {}),
+    ...(cast.paymentPending
+      ? { paymentPends: 'the stand-in was set to leave payments unconfirmed' }
+      : {}),
     ...(cast.deliveryFails ? { deliveryFails: 'the stand-in was set to fail deliveries' } : {}),
   };
 

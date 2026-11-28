@@ -13,6 +13,7 @@ import {
   toAgentId,
   toAgentTokenId,
   toAmount,
+  toOrderRef,
   toServiceId,
   UNESTABLISHED_ROLE,
   type Agent,
@@ -455,6 +456,9 @@ describe('a service that throws rather than answering', () => {
         pay: () => {
           throw new Error('the network exploded');
         },
+        status: () => {
+          throw new Error('asking about a payment must not happen in this case');
+        },
       },
     };
     const runtime = createRoundRuntime(throwing);
@@ -722,5 +726,223 @@ describe('what is in flight', () => {
 
     // The delivery a payment starts by itself is announced the same way.
     expect(delivering.some((orders) => orders.length > 0)).toBe(true);
+  });
+});
+
+describe('a payment that comes back pending', () => {
+  const PENDS = 'the stand-in was set to leave payments pending';
+
+  /** Pay the legit agent and let the pending answer arrive. */
+  async function payAndPend(config: FakeServicesConfig = {}) {
+    const built = build({ paymentPends: PENDS, ...config });
+    openRound(built.runtime);
+    built.runtime.pickAgent(LEGIT);
+    built.runtime.verifyAgent(LEGIT);
+    await settle();
+    built.runtime.payAgent(LEGIT, AMOUNT);
+    await settle();
+    return built;
+  }
+
+  it('announces no failed payment', async () => {
+    const { notices } = await payAndPend();
+
+    // The bug this change exists for: a pending payment announced as a failure
+    // leaves the player with nothing to show for real money.
+    const failures = notices.filter(
+      (notice) => notice.kind === 'event-accepted' && notice.event.type === 'payment-failed',
+    );
+    expect(failures).toEqual([]);
+  });
+
+  it('creates no order yet, because nothing is confirmed', async () => {
+    const { runtime } = await payAndPend();
+
+    expect(Object.keys(runtime.orders())).toEqual([]);
+  });
+
+  it('keeps it as unresolved, with its reference and reason', async () => {
+    const { runtime, fakes } = await payAndPend();
+
+    const orders = Object.keys(runtime.unresolved());
+    expect(orders).toHaveLength(1);
+    const kept = runtime.unresolved()[orders[0] as string];
+    expect(kept?.transactionRef).toBe(`tx-for-${orders[0] ?? ''}`);
+    expect(kept?.reason).toBe(PENDS);
+    expect(fakes.payments()).toHaveLength(1);
+  });
+
+  it('records nothing about it as an event', async () => {
+    const { notices } = await payAndPend();
+
+    const accepted = notices
+      .filter((notice) => notice.kind === 'event-accepted')
+      .map((notice) => (notice.kind === 'event-accepted' ? notice.event.type : ''));
+    expect(accepted).not.toContain('payment-made');
+    expect(accepted).not.toContain('payment-failed');
+  });
+
+  it('is not a payment in flight, so the round can pay again', async () => {
+    const { runtime } = await payAndPend();
+
+    // If pending held the in-flight flag, a round with one unresolved payment
+    // could never pay again.
+    expect(runtime.inFlight().paying).toBe(false);
+    expect(runtime.payAgent(LEGIT, AMOUNT).outcome).toBe('accepted');
+  });
+});
+
+describe('resolving a pending payment', () => {
+  const PENDS = 'not confirmed in time';
+
+  async function pending(config: FakeServicesConfig = {}) {
+    const built = build({ paymentPends: PENDS, ...config });
+    openRound(built.runtime);
+    built.runtime.pickAgent(LEGIT);
+    built.runtime.verifyAgent(LEGIT);
+    await settle();
+    built.runtime.payAgent(LEGIT, AMOUNT);
+    await settle();
+    const order = Object.keys(built.runtime.unresolved())[0] as OrderRef;
+    return { ...built, order };
+  }
+
+  it('turns a settled payment into a payment made, with its order', async () => {
+    const { runtime, order } = await pending({ pendingResolvesTo: 'paid' });
+
+    expect(runtime.resolvePayment(order).outcome).toBe('accepted');
+    await settle();
+
+    // The order it always had, and the amount and service it was asked for.
+    expect(Object.keys(runtime.orders())).toEqual([order]);
+    expect(runtime.unresolved()[order]).toBeUndefined();
+  });
+
+  it('starts the delivery that follows a payment', async () => {
+    const { runtime, fakes, order } = await pending({ pendingResolvesTo: 'paid' });
+
+    runtime.resolvePayment(order);
+    await settle();
+
+    expect(fakes.calls().collect).toBeGreaterThan(0);
+  });
+
+  it('reaches a collected delivery through the resolved path', async () => {
+    const { runtime, order } = await pending({ pendingResolvesTo: 'paid' });
+
+    runtime.resolvePayment(order);
+    await settle();
+    runtime.collectDelivery(order);
+
+    expect(runtime.orders()[order]?.status.kind).toBe('collected');
+  });
+
+  it('turns a rejected payment into a failed one, with no order', async () => {
+    const { runtime, notices, order } = await pending({ pendingResolvesTo: 'failed' });
+
+    runtime.resolvePayment(order);
+    await settle();
+
+    const failed = notices.some(
+      (notice) => notice.kind === 'event-accepted' && notice.event.type === 'payment-failed',
+    );
+    expect(failed).toBe(true);
+    expect(Object.keys(runtime.orders())).toEqual([]);
+    expect(runtime.unresolved()[order]).toBeUndefined();
+  });
+
+  it('leaves one still unknown unresolved, and lets it be asked again', async () => {
+    const { runtime, fakes, order } = await pending({ pendingResolvesTo: 'pending' });
+
+    runtime.resolvePayment(order);
+    await settle();
+
+    expect(runtime.unresolved()[order]).toBeDefined();
+    expect(runtime.resolvePayment(order).outcome).toBe('accepted');
+    await settle();
+    expect(fakes.calls().status).toBe(2);
+  });
+
+  it('asks about the order it was told to', async () => {
+    const { runtime, fakes, order } = await pending({ pendingResolvesTo: 'paid' });
+
+    runtime.resolvePayment(order);
+    await settle();
+
+    expect(fakes.statuses()).toEqual([order]);
+  });
+
+  it('refuses an order with no unresolved payment', () => {
+    const { runtime } = build();
+    openRound(runtime);
+
+    const result = runtime.resolvePayment(toOrderRef('order-nobody-has'));
+
+    expect(result).toEqual({ outcome: 'refused', refusal: 'nothing-to-resolve' });
+  });
+
+  it('refuses an order that was paid normally', async () => {
+    const { runtime } = build();
+    openRound(runtime);
+    runtime.pickAgent(LEGIT);
+    runtime.verifyAgent(LEGIT);
+    await settle();
+    runtime.payAgent(LEGIT, AMOUNT);
+    await settle();
+
+    // Settled, so there is nothing to resolve.
+    expect(runtime.resolvePayment(onlyOrder(runtime)).outcome).toBe('refused');
+  });
+
+  it('refuses a second resolution while the first is under way', async () => {
+    // Held answers: the stand-in waits for a release, so the first resolution
+    // is still in flight when the second arrives.
+    const gate = createGate();
+    const built = build({ paymentPends: PENDS, pendingResolvesTo: 'paid' }, gate);
+    openRound(built.runtime);
+    built.runtime.pickAgent(LEGIT);
+    built.runtime.verifyAgent(LEGIT);
+    gate.release();
+    await settle();
+    built.runtime.payAgent(LEGIT, AMOUNT);
+    gate.release();
+    await settle();
+    const order = Object.keys(built.runtime.unresolved())[0] as OrderRef;
+
+    built.runtime.resolvePayment(order);
+    const second = built.runtime.resolvePayment(order);
+
+    expect(second).toEqual({ outcome: 'refused', refusal: 'resolution-already-running' });
+
+    gate.release();
+    await settle();
+  });
+
+  it('keeps two unresolved orders apart', async () => {
+    const { runtime, order } = await pending({ pendingResolvesTo: 'paid' });
+    runtime.payAgent(LEGIT, AMOUNT);
+    await settle();
+
+    const orders = Object.keys(runtime.unresolved());
+    expect(orders).toHaveLength(2);
+
+    runtime.resolvePayment(order);
+    await settle();
+
+    // One resolved, the other untouched.
+    expect(runtime.unresolved()[order]).toBeUndefined();
+    expect(Object.keys(runtime.unresolved())).toHaveLength(1);
+  });
+
+  it('still creates the order when the round has ended', async () => {
+    const { runtime, order } = await pending({ pendingResolvesTo: 'paid' });
+
+    runtime.endRound();
+    runtime.resolvePayment(order);
+    await settle();
+
+    // The round and the order book decide independently, which is what lets a
+    // payment landing after the round ended still create its order.
+    expect(Object.keys(runtime.orders())).toEqual([order]);
   });
 });

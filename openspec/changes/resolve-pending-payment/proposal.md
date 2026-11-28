@@ -84,9 +84,13 @@ rather than adds.
   the path can be exercised by hand.
 - **Server:** a new route, reusing `confirm` and the ledger as they are. No new
   chain reads and no new settings.
-- **Shared:** nothing new — `PaymentOutcome` already carries `pending` with its
-  transaction, which is what made this fixable without new vocabulary on the
-  wire.
+- **Shared:** one addition the plan missed. `PaymentOutcome` already carries
+  `pending` with its transaction, but **asking** about an order has an answer
+  that making a payment never has: *nothing can be said*. An order nobody paid
+  for, a record that cannot be read, and a payment written down but never
+  confirmed submitted all land there — and the last of those **may or may not
+  have moved value**, so it cannot be `refused`, which asserts that nothing was
+  signed. Hence an `unknown` outcome, produced only by asking.
 - **Forcing it by hand is the hard part.** A pending payment needs a
   confirmation that times out, which the testnet will not do to order. The
   harness needs a way to stage one, or this change ships tested only by

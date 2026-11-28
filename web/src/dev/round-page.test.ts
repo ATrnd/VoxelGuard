@@ -556,3 +556,82 @@ describe('one whole round, through the controls alone', () => {
     expect(page.readout()).toContain('agent-legit — paid');
   });
 });
+
+describe('the unresolved payments section', () => {
+  /** Open a round, verify and pay the legit agent, with pending staged. */
+  async function payAndPend(page: ReturnType<typeof mount>): Promise<void> {
+    page.toggle('payment-pending', true);
+    openRound(page);
+    page.press('verify', { agent: 'agent-legit' });
+    await settle();
+    page.press('pay', { agent: 'agent-legit' });
+    await settle();
+  }
+
+  it('says there are none to begin with', () => {
+    const page = mount();
+
+    expect(page.readout()).toContain('unresolved payments:');
+    expect(page.readout()).toContain('(none)');
+  });
+
+  it('lists a pending payment with its reason and reference', async () => {
+    const page = mount();
+
+    await payAndPend(page);
+
+    expect(page.readout()).toContain('unconfirmed');
+    expect(page.readout()).toContain('tx-for-');
+  });
+
+  it('offers a resolve control for it', async () => {
+    const page = mount();
+
+    await payAndPend(page);
+
+    expect(page.has('resolve')).toBe(true);
+  });
+
+  it('announces no failed payment while it is pending', async () => {
+    const page = mount();
+
+    await payAndPend(page);
+
+    // The whole point: a payment that may have moved value is not a failure.
+    expect(page.activity().join('\n')).not.toContain('payment-failed');
+  });
+
+  it('resolves it when the control is pressed, and the order appears', async () => {
+    const page = mount();
+    await payAndPend(page);
+
+    page.press('resolve');
+    await settle();
+
+    expect(page.readout()).toContain('unresolved payments:\n  (none)');
+    expect(page.readout()).not.toContain('(no orders)');
+    expect(page.activity().join('\n')).toContain('payment-made');
+  });
+
+  it('reaches a collected delivery through the resolved path', async () => {
+    const page = mount();
+    await payAndPend(page);
+
+    page.press('resolve');
+    await settle();
+    page.press('collect');
+
+    expect(page.readout()).toContain('collected');
+  });
+
+  it('offers no resolve control when a payment settles normally', async () => {
+    const page = mount();
+    openRound(page);
+    page.press('verify', { agent: 'agent-legit' });
+    await settle();
+    page.press('pay', { agent: 'agent-legit' });
+    await settle();
+
+    expect(page.has('resolve')).toBe(false);
+  });
+});

@@ -105,7 +105,7 @@ export function readVerifyRequest(
 }
 
 /** Paths that exist, but only for POST. Reached by a GET, they are a 405. */
-const POST_ONLY_PATHS: readonly string[] = ['/verify', '/pay'];
+const POST_ONLY_PATHS: readonly string[] = ['/verify', '/pay', '/payment-status'];
 
 /** The only fields a paying request may carry. */
 const PAY_FIELDS = ['order', 'claimedToken', 'amountAtomic'] as const;
@@ -159,6 +159,45 @@ export function readPayRequest(body: string): PaymentRequest | { readonly reject
   }
 
   return { order, claimedToken, amountAtomic };
+}
+
+/**
+ * Read a request asking about an order's payment, or say what was wrong.
+ *
+ * **Exactly one field.** The rejected list is the point: a request carrying a
+ * `transaction`, an `outcome`, an `amount`, an `account` or a `key` is somebody
+ * trying to tell the server what it should say, and the whole value of this
+ * endpoint is that the answer comes from the ledger and the chain.
+ */
+export function readPaymentStatusRequest(
+  body: string,
+): { readonly order: string } | { readonly rejected: string } {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    return { rejected: 'the request body is not JSON' };
+  }
+
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    return { rejected: 'the request body must be an object' };
+  }
+
+  const keys = Object.keys(parsed);
+  const unexpected = keys.filter((key) => key !== 'order');
+  if (unexpected.length > 0) {
+    // Field names the sender chose, never values.
+    return {
+      rejected: `the request may contain only order; unexpected: ${unexpected.join(', ')}`,
+    };
+  }
+
+  const { order } = parsed as { readonly order: unknown };
+  if (typeof order !== 'string' || order.trim() === '') {
+    return { rejected: 'order must say which order is being asked about' };
+  }
+
+  return { order };
 }
 
 /** Read the whole body, giving up if it is implausibly long. */
@@ -258,6 +297,33 @@ export function createRequestHandler(
         // The outcome is the server's own, established from the registry, the
         // ledger and the chain. Paying answers with a value whatever happens.
         writeJson(response, 200, await payments.pay(read));
+      })();
+      return;
+    }
+
+    if (request.method === 'POST' && path === '/payment-status') {
+      void (async () => {
+        if (payments === undefined) {
+          writeJson(response, 503, { error: 'this server cannot pay' });
+          return;
+        }
+
+        const body = await readBody(request);
+        if (body === null) {
+          writeJson(response, 413, { error: 'the request body is too large' });
+          return;
+        }
+
+        const read = readPaymentStatusRequest(body);
+        if ('rejected' in read) {
+          writeJson(response, 400, { error: read.rejected });
+          return;
+        }
+
+        // Reads the ledger, and the chain only when the ledger is not final.
+        // Submits nothing — that is what makes a separate endpoint from /pay
+        // worth having rather than one that sometimes pays.
+        writeJson(response, 200, await payments.statusOf(read.order));
       })();
       return;
     }

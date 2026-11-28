@@ -19,6 +19,7 @@ import {
   ROUND_FINISHED,
   ROUND_STEPS,
   roundStepPosition,
+  toOrderRef,
   toServiceId,
   type AgentId,
   type OrderRef,
@@ -204,6 +205,7 @@ export function mountDevRoundPage(host: HTMLElement): void {
   const actionBox = element('div');
   const agentBox = element('div');
   const orderBox = element('div');
+  const unresolvedBox = element('div');
   const readout = element('pre');
   const activity = element('ul');
 
@@ -214,6 +216,7 @@ export function mountDevRoundPage(host: HTMLElement): void {
     actionBox,
     agentBox,
     orderBox,
+    unresolvedBox,
     readout,
     element('p', 'activity'),
     activity,
@@ -239,6 +242,7 @@ export function mountDevRoundPage(host: HTMLElement): void {
     const orders = allOrders(session.runtime.orders());
     const inFlight = session.runtime.inFlight();
     const findings = session.runtime.findings();
+    const unresolved = Object.entries(session.runtime.unresolved());
 
     readout.textContent = [
       describeStep(round),
@@ -261,10 +265,18 @@ export function mountDevRoundPage(host: HTMLElement): void {
       `  verifying: ${inFlight.verifying.length === 0 ? 'nothing' : inFlight.verifying.join(', ')}`,
       `  paying: ${inFlight.paying ? 'yes' : 'no'}`,
       `  delivering: ${inFlight.delivering.length === 0 ? 'nothing' : inFlight.delivering.join(', ')}`,
+      'unresolved payments:',
+      ...(unresolved.length === 0
+        ? ['  (none)']
+        : unresolved.map(
+            ([ref, payment]) =>
+              `  ${ref} — ${payment.reason} — ${payment.transactionRef}, round ${String(payment.round)}`,
+          )),
     ].join('\n');
 
     renderAgentControls();
     renderOrderControls();
+    renderUnresolvedControls();
   }
 
   // --- the controls --------------------------------------------------------
@@ -321,6 +333,27 @@ export function mountDevRoundPage(host: HTMLElement): void {
         }),
       );
       orderBox.append(row);
+    });
+  }
+
+  /**
+   * One row per unresolved payment, each offering to ask again.
+   *
+   * Plain text and one control, like everything else here. Nothing about how
+   * this looks is a decision about the real interface.
+   */
+  function renderUnresolvedControls(): void {
+    unresolvedBox.replaceChildren(element('p', 'unresolved payments — ask again'));
+    Object.keys(session.runtime.unresolved()).forEach((ref) => {
+      const order = toOrderRef(ref);
+      const row = element('div');
+      row.append(
+        element('span', `${ref} `),
+        control('resolve', 'resolve', () => void session.runtime.resolvePayment(order), {
+          order,
+        }),
+      );
+      unresolvedBox.append(row);
     });
   }
 
@@ -388,6 +421,14 @@ export function mountDevRoundPage(host: HTMLElement): void {
       switchFor('payment-fails', 'payments fail', cast.paymentFails, (on) => {
         cast = { ...cast, paymentFails: on };
       }),
+      switchFor(
+        'payment-pending',
+        'payments come back pending, to resolve by hand (stand-in only)',
+        cast.paymentPending,
+        (on) => {
+          cast = { ...cast, paymentPending: on };
+        },
+      ),
       switchFor('delivery-fails', 'deliveries fail', cast.deliveryFails, (on) => {
         cast = { ...cast, deliveryFails: on };
       }),

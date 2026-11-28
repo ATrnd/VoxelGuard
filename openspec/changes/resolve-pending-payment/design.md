@@ -86,12 +86,40 @@ a double payment thinkable. A separate route cannot pay by construction.
 `status(order)`. The core stays ignorant of chains: `pending` carries the same
 opaque reference `paid` does.
 
-This is the change's one real cost. `PaymentResult` is referenced by the
-runtime, the stand-ins and the recordability assertion, so a third case touches
-each — and a `switch` that was exhaustive over two cases now fails to compile
-until it handles the third. **That is the point**: the compiler finds every
-place that assumed a payment either worked or did not, which is exactly the
-assumption that lost the order.
+#### The compiler does not find the places. Measured.
+
+This design first claimed that a third case would break every exhaustive match
+and so produce its own inventory. **Adding it produced zero compile errors.**
+The inventory had to be built by hand, and it is short:
+
+| place                                 | what it does                              |
+| ------------------------------------- | ----------------------------------------- |
+| `services/round-runtime.ts:361`       | `if (outcome === 'paid') … else …` — the  |
+|                                       | `else` absorbs pending as a failure       |
+| `services/payment.ts:112`             | `asPaymentResult` switches on the         |
+|                                       | server's `PaymentOutcome`, not on this    |
+|                                       | type, so a new case here changes nothing  |
+| `dev/fake-services.ts:233`            | produces `paid` or `failed` only          |
+| `game/payment.ts:64`                  | the recordability assertion, structural   |
+
+Two reasons nothing broke, both worth knowing:
+
+1. **Producers may return a subset of a union.** `asPaymentResult` and the
+   stand-in build a `PaymentResult`; returning only two of three cases is
+   perfectly valid, so widening the type cannot fail them.
+2. **The one consumer is an `if`/`else`, not a `switch`.** And it is worse than
+   that: the `else` branch reads `result.reason`, which compiles precisely
+   *because* `pending` also carries a `reason`. Giving pending that field — a
+   reasonable thing to want — is what kept the silent absorption compiling.
+
+**So the safety net has to be built, not inherited.** The consumer becomes an
+exhaustive `switch` with a `never` check on the default, which is what makes a
+fourth outcome one day a compile error rather than another silent `else`. That
+is now a task in its own right rather than a property assumed for free.
+
+The lesson is the project's own rule, applied one level up: *anything that
+matters is a compile error* is a thing you have to arrange, and it is worth
+proving the arrangement works by trying to break it.
 
 ### Resolving refuses rather than doing nothing
 
@@ -112,9 +140,12 @@ answer; only the unresolved entry remains.
 
 ## Risks / Trade-offs
 
-- **A third `PaymentResult` case ripples.** Every exhaustive match over it must
-  grow. Mitigated by that being a compile error rather than a silent fallthrough
-  — and it is the mechanism that proves nothing still assumes two outcomes.
+- **A third `PaymentResult` case ripples, and the compiler will not say where.**
+  Measured: zero errors. The inventory is by hand and recorded above, and the
+  exhaustive `switch` with a `never` check is added so the *next* outcome does
+  fail to compile. Widening the port's interface is the one change that does
+  break callers, because an interface member is required rather than optional —
+  which is why `status(order)` lands before anything else.
 - **Staging a pending payment is hard.** The real path needs a confirmation that
   times out, and the testnet will not oblige on request. The stand-in services
   can produce `pending` directly and should gain a cast switch for it, so the

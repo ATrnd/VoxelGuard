@@ -26,7 +26,7 @@ import {
   type PaymentStage,
 } from './ledger.js';
 import type { Payee, PayeeLookup } from './payee.js';
-import { confirm, createPaymentService, type PaymentParts } from './payment.js';
+import { confirm, createPaymentService, outcomeForRecord, type PaymentParts } from './payment.js';
 import { MARKET_DATA_REPORT_ATOMIC } from './price.js';
 
 const PAYEE = '3X1KoThneXvcquLG34ywC6jXDx9KNcVmyUSNiD4sQTYXauC5Y1';
@@ -546,5 +546,244 @@ describe('resolving what a previous run left behind', () => {
     }).resolveOutstanding();
 
     expect(resolved).toEqual([]);
+  });
+});
+
+describe('asking what a record says', () => {
+  const chainSaying = (settlement: Settlement): ChainClient => ({
+    check: () => Promise.resolve({ reachable: false, reason: 'not asked here' }),
+    settlement: () => Promise.resolve(settlement),
+    holding: () => Promise.resolve({ outcome: 'holds', atomic: '100000000' }),
+  });
+
+  /** A chain that must not be asked. Reaching it is the bug. */
+  const NEVER_ASKED: ChainClient = {
+    check: () => Promise.resolve({ reachable: false, reason: 'not asked here' }),
+    settlement: () => Promise.reject(new Error('a final record must not ask the chain')),
+    holding: () => Promise.reject(new Error('not asked here')),
+  };
+
+  function recordAt(stage: PaymentStage, extra: Partial<PaymentRecord> = {}): PaymentRecord {
+    return { order: 'order-1', stage, amount: '250000', payee: PAYEE, ...extra };
+  }
+
+  it('answers a settled record from the record, without the chain', async () => {
+    const outcome = await outcomeForRecord(
+      NEVER_ASKED,
+      recordAt('settled', { transaction: TRANSACTION }),
+    );
+
+    expect(outcome).toEqual<PaymentOutcome>({ outcome: 'paid', transaction: TRANSACTION });
+  });
+
+  it('answers a rejected record from the record', async () => {
+    const outcome = await outcomeForRecord(
+      NEVER_ASKED,
+      recordAt('rejected', { reason: 'the chain rejected the transaction' }),
+    );
+
+    expect(outcome.outcome).toBe('failed');
+  });
+
+  it('answers a refused record from the record', async () => {
+    const outcome = await outcomeForRecord(NEVER_ASKED, recordAt('refused', { reason: 'the cap' }));
+
+    expect(outcome.outcome).toBe('refused');
+  });
+
+  it('asks the chain for a submitted record, and reports what it says', async () => {
+    const settled = await outcomeForRecord(
+      chainSaying({ outcome: 'settled' }),
+      recordAt('submitted', { transaction: TRANSACTION }),
+    );
+    const rejected = await outcomeForRecord(
+      chainSaying({ outcome: 'not-settled', reason: 'rejected' }),
+      recordAt('pending-unknown', { transaction: TRANSACTION }),
+    );
+    const still = await outcomeForRecord(
+      chainSaying({ outcome: 'could-not-confirm', reason: 'not final' }),
+      recordAt('pending-unknown', { transaction: TRANSACTION }),
+    );
+
+    expect(settled.outcome).toBe('paid');
+    expect(rejected.outcome).toBe('failed');
+    expect(still.outcome).toBe('pending');
+  });
+
+  it('says nothing is known for a record with no transaction', async () => {
+    // Written down, never confirmed submitted. It may or may not have moved
+    // value, so neither "paid" nor "failed" nor "refused" is honest.
+    for (const stage of ['recorded', 'submitted'] as const) {
+      const outcome = await outcomeForRecord(NEVER_ASKED, recordAt(stage));
+
+      expect(outcome.outcome).toBe('unknown');
+      expect(outcome.outcome === 'unknown' && outcome.reason).toContain('not known');
+    }
+  });
+
+  it('never reports a record as refused when its money may have moved', async () => {
+    const outcome = await outcomeForRecord(NEVER_ASKED, recordAt('recorded'));
+
+    // `refused` asserts nothing was signed. Asserting that here would be the
+    // same mistake as calling an unconfirmed payment failed.
+    expect(outcome.outcome).not.toBe('refused');
+    expect(outcome.outcome).not.toBe('failed');
+  });
+});
+
+describe('asking the service about an order', () => {
+  function serviceOver(
+    records: PaymentRecord[],
+    settlement: Settlement = { outcome: 'settled' },
+    journal: Journal = [],
+  ) {
+    const built = parts({}, journal);
+    built.records.push(...records);
+    return createPaymentService({
+      ...built,
+      chain: { ...built.chain, settlement: () => Promise.resolve(settlement) },
+    });
+  }
+
+  it('says nothing is known for an order nobody paid for', async () => {
+    const outcome = await serviceOver([]).statusOf('order-9');
+
+    expect(outcome.outcome).toBe('unknown');
+    // Distinguishable from a payment that failed.
+    expect(outcome.outcome === 'unknown' && outcome.reason).toContain('no payment has been made');
+  });
+
+  it('says nothing is known when the record cannot be read', async () => {
+    const built = parts();
+    const outcome = await createPaymentService({
+      ...built,
+      ledger: {
+        ...built.ledger,
+        find: () => Promise.resolve({ outcome: 'unavailable', reason: 'unreadable' }),
+      },
+    }).statusOf('order-1');
+
+    expect(outcome.outcome).toBe('unknown');
+    // Not a claim about money, made because a file would not open.
+    expect(outcome.outcome === 'unknown' && outcome.reason).toContain('could not be read');
+  });
+
+  it('resolves a pending record to paid and writes it back', async () => {
+    const journal: Journal = [];
+    const service = serviceOver(
+      [
+        {
+          order: 'order-1',
+          stage: 'pending-unknown',
+          amount: '250000',
+          payee: PAYEE,
+          transaction: TRANSACTION,
+        },
+      ],
+      { outcome: 'settled' },
+      journal,
+    );
+
+    const outcome = await service.statusOf('order-1');
+
+    expect(outcome).toEqual<PaymentOutcome>({ outcome: 'paid', transaction: TRANSACTION });
+    expect(journal).toContain('write:settled');
+  });
+
+  it('leaves a still-pending record alone rather than churning the ledger', async () => {
+    const journal: Journal = [];
+    const service = serviceOver(
+      [
+        {
+          order: 'order-1',
+          stage: 'pending-unknown',
+          amount: '250000',
+          payee: PAYEE,
+          transaction: TRANSACTION,
+        },
+      ],
+      { outcome: 'could-not-confirm', reason: 'not final' },
+      journal,
+    );
+
+    const outcome = await service.statusOf('order-1');
+
+    expect(outcome.outcome).toBe('pending');
+    expect(journal.filter((entry) => entry.startsWith('write:'))).toEqual([]);
+  });
+
+  it('never submits, whatever the answer', async () => {
+    for (const settlement of [
+      { outcome: 'settled' },
+      { outcome: 'not-settled', reason: 'rejected' },
+      { outcome: 'could-not-confirm', reason: 'not final' },
+    ] as const) {
+      const journal: Journal = [];
+      const service = serviceOver(
+        [
+          {
+            order: 'order-1',
+            stage: 'submitted',
+            amount: '250000',
+            payee: PAYEE,
+            transaction: TRANSACTION,
+          },
+        ],
+        settlement,
+        journal,
+      );
+
+      await service.statusOf('order-1');
+
+      expect(journal).not.toContain('submit');
+    }
+  });
+
+  it('answers a resolved order from the record the second time', async () => {
+    const journal: Journal = [];
+    const service = serviceOver(
+      [
+        {
+          order: 'order-1',
+          stage: 'pending-unknown',
+          amount: '250000',
+          payee: PAYEE,
+          transaction: TRANSACTION,
+        },
+      ],
+      { outcome: 'settled' },
+      journal,
+    );
+
+    await service.statusOf('order-1');
+    const again = await service.statusOf('order-1');
+
+    // Settled now, so the second ask is free: one write, and the chain is not
+    // consulted again.
+    expect(again.outcome).toBe('paid');
+    expect(journal.filter((entry) => entry === 'write:settled')).toHaveLength(1);
+  });
+
+  it('still refuses to pay an order resolved by asking', async () => {
+    const journal: Journal = [];
+    const service = serviceOver(
+      [
+        {
+          order: REQUEST.order,
+          stage: 'pending-unknown',
+          amount: '250000',
+          payee: PAYEE,
+          transaction: TRANSACTION,
+        },
+      ],
+      { outcome: 'settled' },
+      journal,
+    );
+
+    await service.statusOf(REQUEST.order);
+    const paid = await service.pay(REQUEST);
+
+    expect(paid.outcome).toBe('refused');
+    expect(journal).not.toContain('submit');
   });
 });

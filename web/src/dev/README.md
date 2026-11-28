@@ -61,6 +61,26 @@ agent is not branded — an outage is never a verdict. A `BAD REQUEST` line in t
 activity list means the browser sent something the endpoint refused; the console
 says what.
 
+### A payment that comes back pending
+
+Tick **payments come back pending** and the stand-in answers every payment as
+submitted-but-not-confirmed. Nothing is announced as a failure, no order is
+created yet, and the payment appears under **unresolved payments** with its
+reference — press **resolve** to ask again.
+
+With the stand-in, resolving reports the payment as settled: the order appears,
+the delivery that follows a payment begins, and the round reaches a collected
+delivery. That is the path a real pending payment would take.
+
+**Stand-in only.** A real pending payment needs a confirmation that times out,
+which a testnet will not do on request, so with **pay for real** on this switch
+does nothing. It exists because the alternative is never exercising the path.
+
+Why it matters: a pending payment used to be reported as a failure, and a
+failure carries no order — so a player could pay and have nothing to show for
+it. An unresolved payment is money that may have moved, so it is kept until the
+chain settles the question.
+
 ### Paying for real
 
 **This spends real testnet EUDemo.** Tick **pay for real** and the payment is

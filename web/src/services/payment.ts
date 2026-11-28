@@ -64,7 +64,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * Strict in the same way the verification port is, and for the same reason: the
  * server is ours but not necessarily the version this expects. The shapes are
  * checked rather than repaired — a `paid` with no transaction is refused, not
- * filled in, because an empty transaction cannot be confirmed later.
+ * filled in, because an empty transaction cannot be asked about later.
  */
 export function asPaymentOutcome(body: unknown): PaymentOutcome | null {
   if (!isRecord(body)) {
@@ -88,7 +88,7 @@ export function asPaymentOutcome(body: unknown): PaymentOutcome | null {
       : null;
   }
 
-  if (outcome === 'failed' || outcome === 'refused') {
+  if (outcome === 'failed' || outcome === 'refused' || outcome === 'unknown') {
     return typeof reason === 'string' ? { outcome, reason } : null;
   }
 
@@ -98,16 +98,22 @@ export function asPaymentOutcome(body: unknown): PaymentOutcome | null {
 /**
  * What the game is told about a server outcome.
  *
- * The game core's `PaymentResult` has two cases and the server's has four, so
- * the mapping is where the care goes:
+ * The core now has three cases and the server five, and the mapping is where
+ * the care goes:
  *
  * - `paid` → paid, carrying the transaction as the opaque reference.
+ * - `pending` → **pending**, carrying the same reference. This is the whole
+ *   point of the change that added it: a payment that may have moved value is
+ *   no longer flattened into a failure, so the round keeps its order and the
+ *   player can resolve it.
+ * - `failed` → failed. Either nothing was submitted, or the chain rejected it.
  * - `refused` → failed. Nothing was signed, so the money certainly did not
  *   move, and the server's reason is already in plain words.
- * - `failed` → failed. The chain rejected it.
- * - `pending` → failed, **but never described as money that did not move**.
- *   The reason says the payment was submitted and not confirmed, and carries
- *   the transaction so a person can look it up.
+ * - `unknown` → **pending without a reference**, which the core cannot hold —
+ *   so it becomes a failure whose reason says the money may have moved. Only
+ *   reachable by asking about an order whose payment was never confirmed
+ *   submitted; the browser never has such an order in hand, because it only
+ *   asks about payments it saw come back pending.
  */
 export function asPaymentResult(outcome: PaymentOutcome): PaymentResult {
   switch (outcome.outcome) {
@@ -115,12 +121,18 @@ export function asPaymentResult(outcome: PaymentOutcome): PaymentResult {
       return { outcome: 'paid', transactionRef: outcome.transaction };
     case 'pending':
       return {
-        outcome: 'failed',
-        reason: `${outcome.reason}; it may still have gone through — transaction ${outcome.transaction}`,
+        outcome: 'pending',
+        transactionRef: outcome.transaction,
+        reason: outcome.reason,
       };
     case 'failed':
     case 'refused':
       return { outcome: 'failed', reason: outcome.reason };
+    case 'unknown':
+      return {
+        outcome: 'failed',
+        reason: `${outcome.reason}; it may still have moved value`,
+      };
   }
 }
 
@@ -163,6 +175,42 @@ export function createPaymentPort(settings: PaymentPortSettings): PaymentPort {
           isRecord(body) && typeof body['error'] === 'string' ? body['error'] : 'no reason given';
         console.error(
           `[voxel-guard] the payment request was rejected by the server (400): ${detail}`,
+        );
+        return failed(REASONS.rejected);
+      }
+
+      if (!response.ok) {
+        return failed(REASONS.problem);
+      }
+
+      const outcome = asPaymentOutcome(body);
+      return outcome === null ? failed(REASONS.unexpected) : asPaymentResult(outcome);
+    },
+
+    status: async (order: OrderRef): Promise<PaymentResult> => {
+      let response: Response;
+      try {
+        response = await fetch(`${settings.serverUrl}/payment-status`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          // The order and nothing else. Who was paid and with what key were
+          // settled when the payment was made; restating them here would be
+          // offering the server a chance to be told what to say.
+          body: JSON.stringify({ order }),
+          signal: AbortSignal.timeout(settings.timeoutMs),
+        });
+      } catch (error) {
+        const timedOut = error instanceof Error && error.name === 'TimeoutError';
+        return failed(timedOut ? REASONS.timedOut : REASONS.unreachable);
+      }
+
+      const body = await readJson(response);
+
+      if (response.status === 400) {
+        const detail =
+          isRecord(body) && typeof body['error'] === 'string' ? body['error'] : 'no reason given';
+        console.error(
+          `[voxel-guard] the payment-status request was rejected by the server (400): ${detail}`,
         );
         return failed(REASONS.rejected);
       }

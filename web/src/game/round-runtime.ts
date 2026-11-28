@@ -29,7 +29,11 @@ export type RuntimeRefusal =
   | 'not-verified'
   | 'verification-already-running'
   | 'payment-already-running'
-  | 'delivery-already-running';
+  | 'delivery-already-running'
+  /** Asked to resolve an order with no payment awaiting an answer. */
+  | 'nothing-to-resolve'
+  /** Asked to resolve an order whose resolution is already under way. */
+  | 'resolution-already-running';
 
 /** What the runtime is waiting on. Not game state, and never recorded as an event. */
 export type InFlight = {
@@ -39,6 +43,35 @@ export type InFlight = {
   readonly paying: boolean;
   /** Orders whose delivery has been asked for and not yet answered. */
   readonly delivering: readonly OrderRef[];
+};
+
+/**
+ * A payment that was submitted and not confirmed, keyed by its order.
+ *
+ * Runtime state, like {@link InFlight} and the findings: a screen needs it to
+ * offer the resolve action, and no decision about the round or the orders reads
+ * it. It is never recorded as an event — the fifteen stay fifteen.
+ *
+ * It exists because the alternative was reporting a payment that may have moved
+ * real value as a failure, which loses the order along with it.
+ */
+export type UnresolvedPayments = {
+  readonly [orderRef: string]: UnresolvedPayment;
+};
+
+/** One unresolved payment, and everything needed to finish it. */
+export type UnresolvedPayment = {
+  /** The reference the payment came back with, to ask about again. */
+  readonly transactionRef: string;
+  /** Why it is not yet known, in the service's words. */
+  readonly reason: string;
+  /** The agent that was paid, so a resolution can announce the right payment. */
+  readonly agentId: AgentId;
+  /** What was being paid for, kept so the announcement matches the request. */
+  readonly service: ServiceId;
+  readonly amount: Amount;
+  /** The round it was asked in, which an order outlives. */
+  readonly round: number;
 };
 
 /**
@@ -102,6 +135,13 @@ export interface RoundRuntime {
    * deciding.
    */
   readonly findings: () => VerificationFindings;
+  /**
+   * Payments submitted and not confirmed, keyed by order.
+   *
+   * For showing, and for knowing what {@link RoundRuntime.resolvePayment} can
+   * be called with. Never read by a decider.
+   */
+  readonly unresolved: () => UnresolvedPayments;
 
   /** Start a round. Its number follows the previous one. */
   readonly requestRound: () => ActionResult;
@@ -116,6 +156,15 @@ export interface RoundRuntime {
   readonly endRound: () => ActionResult;
   readonly collectDelivery: (order: OrderRef) => ActionResult;
   readonly retryDelivery: (order: OrderRef) => ActionResult;
+  /**
+   * Ask again about a payment that was submitted and not confirmed.
+   *
+   * A settled payment announces the payment it always was, with the order it
+   * was made for, and the delivery that follows begins. A rejected one
+   * announces a failure. One still unknown stays unresolved, and may be asked
+   * again.
+   */
+  readonly resolvePayment: (order: OrderRef) => ActionResult;
 
   readonly subscribe: (listener: RuntimeListener) => Unsubscribe;
 }

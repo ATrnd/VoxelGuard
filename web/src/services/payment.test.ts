@@ -164,50 +164,128 @@ describe('an answer that is not an outcome', () => {
   });
 });
 
-describe('a pending payment is never reported as money that did not move', () => {
+describe('a pending payment is carried through, never flattened', () => {
   const PENDING: PaymentOutcome = {
     outcome: 'pending',
     transaction: TRANSACTION,
     reason: 'the payment was submitted but not confirmed in time',
   };
 
-  it('is a failure of confirmation, and says so', async () => {
+  it('reaches the game as pending, with its reference', async () => {
     const port = portWith(answering(PENDING));
 
     const result = await port.pay(ORDER, AGENT, AMOUNT);
 
-    expect(result.outcome).toBe('failed');
-    expect(result.outcome === 'failed' && result.reason).toContain('may still have gone through');
+    // This is the change. It used to be a failure, which lost the order along
+    // with it, and a player could pay and get nothing.
+    expect(result.outcome).toBe('pending');
+    expect(result.outcome === 'pending' && result.transactionRef).toBe(TRANSACTION);
   });
 
-  it('carries the transaction, so a person can look it up', () => {
+  it('is not a failure', async () => {
+    const port = portWith(answering(PENDING));
+
+    expect((await port.pay(ORDER, AGENT, AMOUNT)).outcome).not.toBe('failed');
+  });
+
+  it('keeps the server’s reason, so a person can see why', () => {
     const result = asPaymentResult(PENDING);
 
-    expect(result.outcome === 'failed' && result.reason).toContain(TRANSACTION);
+    expect(result.outcome === 'pending' && result.reason).toContain('not confirmed');
   });
 
-  it('does not read like a refusal or a rejection', () => {
-    const pending = asPaymentResult(PENDING);
-    const refused = asPaymentResult({ outcome: 'refused', reason: 'the cap was exceeded' });
-    const rejected = asPaymentResult({ outcome: 'failed', reason: 'the chain rejected it' });
-
-    expect(pending).not.toEqual(refused);
-    expect(pending).not.toEqual(rejected);
-    // Neither of those carries a transaction, because neither moved money.
-    expect(refused.outcome === 'failed' && refused.reason).not.toContain(TRANSACTION);
-    expect(rejected.outcome === 'failed' && rejected.reason).not.toContain(TRANSACTION);
-  });
-
-  it('is kept distinct through the whole mapping', () => {
+  it('is distinct from every other outcome through the whole mapping', () => {
     const outcomes: readonly PaymentOutcome[] = [
       { outcome: 'paid', transaction: TRANSACTION },
       PENDING,
       { outcome: 'failed', reason: 'the chain rejected the transaction' },
       { outcome: 'refused', reason: 'the cap was exceeded' },
+      { outcome: 'unknown', reason: 'no payment has been made for this order' },
     ];
 
     const mapped = outcomes.map((outcome) => JSON.stringify(asPaymentResult(outcome)));
 
-    expect(new Set(mapped).size).toBe(4);
+    expect(new Set(mapped).size).toBe(5);
+  });
+
+  it('never gives a refusal or a rejection a reference', () => {
+    const refused = asPaymentResult({ outcome: 'refused', reason: 'the cap was exceeded' });
+    const rejected = asPaymentResult({ outcome: 'failed', reason: 'the chain rejected it' });
+
+    // Neither moved money, so neither has anything to look up.
+    expect(refused).not.toHaveProperty('transactionRef');
+    expect(rejected).not.toHaveProperty('transactionRef');
+  });
+
+  it('says the money may have moved when nothing is known', () => {
+    // `unknown` has no reference, so the core cannot hold it as pending — but
+    // it must still not read as money that stayed put.
+    const result = asPaymentResult({
+      outcome: 'unknown',
+      reason: 'the payment was recorded but never confirmed submitted',
+    });
+
+    expect(result.outcome).toBe('failed');
+    expect(result.outcome === 'failed' && result.reason).toContain('may still have moved value');
+  });
+});
+
+describe('asking again about a payment', () => {
+  it('sends only the order', async () => {
+    const fetcher = answering({ outcome: 'paid', transaction: TRANSACTION });
+    const port = portWith(fetcher);
+
+    await port.status(ORDER);
+
+    expect(Object.keys(sentBody(fetcher))).toEqual(['order']);
+  });
+
+  it('reports a settled payment as paid', async () => {
+    const port = portWith(answering({ outcome: 'paid', transaction: TRANSACTION }));
+
+    await expect(port.status(ORDER)).resolves.toEqual({
+      outcome: 'paid',
+      transactionRef: TRANSACTION,
+    });
+  });
+
+  it('reports a still-pending payment as pending', async () => {
+    const port = portWith(
+      answering({ outcome: 'pending', transaction: TRANSACTION, reason: 'not final' }),
+    );
+
+    expect((await port.status(ORDER)).outcome).toBe('pending');
+  });
+
+  it('reports a rejected payment as failed', async () => {
+    const port = portWith(answering({ outcome: 'failed', reason: 'the chain rejected it' }));
+
+    expect((await port.status(ORDER)).outcome).toBe('failed');
+  });
+
+  it.each([
+    ['nothing listening', new TypeError('fetch failed')],
+    ['a timeout', Object.assign(new Error('x'), { name: 'TimeoutError' })],
+  ])('reports %s as a failure, never as a throw', async (_label, error: Error) => {
+    const port = portWith(vi.fn(() => Promise.reject(error)));
+
+    expect((await port.status(ORDER)).outcome).toBe('failed');
+  });
+
+  it('reports a rejected request as a failure, and says so on the console', async () => {
+    const complained = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const port = portWith(answering({ error: 'the request may contain only order' }, 400));
+
+    expect((await port.status(ORDER)).outcome).toBe('failed');
+    expect(complained).toHaveBeenCalled();
+    complained.mockRestore();
+  });
+
+  it('never reports an unreadable answer as paid', async () => {
+    for (const body of [{ outcome: 'paid' }, { outcome: 'pending', reason: 'no reference' }, {}]) {
+      const port = portWith(answering(body));
+
+      expect((await port.status(ORDER)).outcome).toBe('failed');
+    }
   });
 });

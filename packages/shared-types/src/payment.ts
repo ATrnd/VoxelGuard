@@ -45,4 +45,17 @@ export type PaymentOutcome =
   | { readonly outcome: 'paid'; readonly transaction: string }
   | { readonly outcome: 'pending'; readonly transaction: string; readonly reason: string }
   | { readonly outcome: 'failed'; readonly reason: string }
-  | { readonly outcome: 'refused'; readonly reason: string };
+  | { readonly outcome: 'refused'; readonly reason: string }
+  /**
+   * Nothing can be said about this order's payment, and that is the answer.
+   *
+   * Only ever produced by *asking about* a payment, never by making one. It is
+   * what covers an order nobody paid for, a record that cannot be read, and —
+   * the case that forced this to exist — a payment written down but never
+   * confirmed submitted, which **may or may not have moved value**.
+   *
+   * It is deliberately not `refused`: a refusal asserts that nothing was
+   * signed, and asserting that about a payment nobody can account for is the
+   * same mistake as calling an unconfirmed payment failed.
+   */
+  | { readonly outcome: 'unknown'; readonly reason: string };

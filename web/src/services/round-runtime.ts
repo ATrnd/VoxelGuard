@@ -34,6 +34,8 @@ import {
   type DeliveryPort,
   type GameEvent,
   type InFlight,
+  type UnresolvedPayment,
+  type UnresolvedPayments,
   type OrderBook,
   type OrderEvent,
   type OrderRef,
@@ -90,6 +92,18 @@ export function createRoundRuntime(parts: RoundRuntimeParts): RoundRuntime {
    * rules accepted the result that produced it.
    */
   let findings: VerificationFindings = {};
+  /**
+   * Payments submitted and not confirmed, keyed by order. Runtime state, like
+   * the findings: for showing and for resolving, never for deciding.
+   *
+   * **Not cleared when a round ends**, unlike the findings. The findings
+   * describe agents who are leaving; an unresolved payment is money that may
+   * have moved, and an order outlives its round — so it stays until it is
+   * resolved, whichever round that happens in.
+   */
+  let unresolved: UnresolvedPayments = {};
+  /** Orders whose resolution is under way. One at a time per order. */
+  const resolving = new Set<OrderRef>();
 
   const listeners = new Set<RuntimeListener>();
 
@@ -358,19 +372,49 @@ export function createRoundRuntime(parts: RoundRuntimeParts): RoundRuntime {
       let paid = false;
       try {
         const result = await parts.payment.pay(order, agent, amount);
-        if (result.outcome === 'paid') {
-          paid = true;
-          dispatch({
-            type: 'payment-made',
-            round: askedInRound,
-            agentId,
-            orderRef: order,
-            service,
-            amount,
-            receiptRef: result.transactionRef,
-          });
-        } else {
-          dispatch({ type: 'payment-failed', round: askedInRound, agentId, reason: result.reason });
+
+        // An exhaustive switch, not an `if`/`else`. The `else` it replaces
+        // absorbed a pending payment as a failure — and compiled, because
+        // pending also carries a `reason`. The `never` below is what makes a
+        // fourth outcome one day a compile error instead of another silent
+        // branch.
+        switch (result.outcome) {
+          case 'paid':
+            paid = true;
+            dispatch({
+              type: 'payment-made',
+              round: askedInRound,
+              agentId,
+              orderRef: order,
+              service,
+              amount,
+              receiptRef: result.transactionRef,
+            });
+            break;
+          case 'pending':
+            // Submitted, not confirmed. **No failure is announced**, and the
+            // order is kept so it can be resolved: the money may have moved.
+            keepUnresolved(order, {
+              transactionRef: result.transactionRef,
+              reason: result.reason,
+              agentId,
+              service,
+              amount,
+              round: askedInRound,
+            });
+            break;
+          case 'failed':
+            dispatch({
+              type: 'payment-failed',
+              round: askedInRound,
+              agentId,
+              reason: result.reason,
+            });
+            break;
+          default: {
+            const unhandled: never = result;
+            throw new Error(`unhandled payment outcome: ${JSON.stringify(unhandled)}`);
+          }
         }
       } catch {
         dispatch({
@@ -380,6 +424,10 @@ export function createRoundRuntime(parts: RoundRuntimeParts): RoundRuntime {
           reason: 'the payment service failed',
         });
       }
+
+      // Released whatever the answer was, pending included: a payment awaiting
+      // an answer is not one in flight, and holding the flag would stop a round
+      // with one unresolved payment ever paying again.
       waiting(() => {
         paying = false;
       });
@@ -387,6 +435,96 @@ export function createRoundRuntime(parts: RoundRuntimeParts): RoundRuntime {
       // A successful payment starts its delivery by itself, in the background.
       if (paid) {
         askForDelivery(order, askedInRound);
+      }
+    })();
+
+    return accepted;
+  }
+
+  /** Remember a payment that was submitted and not confirmed. */
+  function keepUnresolved(order: OrderRef, payment: UnresolvedPayment): void {
+    waiting(() => {
+      unresolved = { ...unresolved, [order]: payment };
+    });
+  }
+
+  /** Forget one, because it resolved. */
+  function dropUnresolved(order: OrderRef): void {
+    waiting(() => {
+      unresolved = Object.fromEntries(Object.entries(unresolved).filter(([ref]) => ref !== order));
+    });
+  }
+
+  /**
+   * Ask again about a payment that was submitted and not confirmed.
+   *
+   * Guarded like {@link retryDelivery}: nothing to resolve, or a resolution
+   * already under way, are refusals rather than silence.
+   */
+  function resolvePayment(order: OrderRef): ActionResult {
+    const pending = unresolved[order];
+    if (pending === undefined) {
+      // Covers both an order nobody is waiting on and one that never existed:
+      // from here they are the same thing, and saying so is more useful than
+      // pretending to tell them apart.
+      return refuse('nothing-to-resolve');
+    }
+    if (resolving.has(order)) {
+      return refuse('resolution-already-running');
+    }
+
+    resolving.add(order);
+    void (async () => {
+      let paid = false;
+      try {
+        const result = await parts.payment.status(order);
+
+        switch (result.outcome) {
+          case 'paid':
+            paid = true;
+            dropUnresolved(order);
+            // The order it was always made for, with the amount and service it
+            // was asked for. The round may well decline this — it has probably
+            // moved on — and the order book will accept it anyway, which is
+            // what makes a late resolution still produce an order.
+            dispatch({
+              type: 'payment-made',
+              round: pending.round,
+              agentId: pending.agentId,
+              orderRef: order,
+              service: pending.service,
+              amount: pending.amount,
+              receiptRef: result.transactionRef,
+            });
+            break;
+          case 'failed':
+            dropUnresolved(order);
+            dispatch({
+              type: 'payment-failed',
+              round: pending.round,
+              agentId: pending.agentId,
+              reason: result.reason,
+            });
+            break;
+          case 'pending':
+            // Still unknown. Nothing is announced and nothing is dropped: the
+            // only move is to ask again, and the reason may have changed.
+            keepUnresolved(order, { ...pending, reason: result.reason });
+            break;
+          default: {
+            const unhandled: never = result;
+            throw new Error(`unhandled payment outcome: ${JSON.stringify(unhandled)}`);
+          }
+        }
+      } catch {
+        // A thrown status is not an answer about the payment, so nothing is
+        // announced and it stays unresolved — asking again is still the move.
+      }
+      resolving.delete(order);
+      tell({ kind: 'state-changed' });
+
+      if (paid) {
+        askForDelivery(order, pending.round);
       }
     })();
 
@@ -479,6 +617,7 @@ export function createRoundRuntime(parts: RoundRuntimeParts): RoundRuntime {
     orders: (): OrderBook => book,
     inFlight,
     findings: () => findings,
+    unresolved: () => unresolved,
     requestRound,
     chooseService,
     agentArrives,
@@ -489,6 +628,7 @@ export function createRoundRuntime(parts: RoundRuntimeParts): RoundRuntime {
     endRound,
     collectDelivery,
     retryDelivery,
+    resolvePayment,
     subscribe,
   };
 }

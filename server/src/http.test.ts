@@ -15,7 +15,12 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { BadgeCheck } from './badge-check.js';
 import type { ChainClient } from './chain.js';
 import type { Settings } from './config.js';
-import { createHttpServer, LISTEN_ADDRESS, readPayRequest } from './http.js';
+import {
+  createHttpServer,
+  LISTEN_ADDRESS,
+  readPaymentStatusRequest,
+  readPayRequest,
+} from './http.js';
 import type { PaymentService } from './payment.js';
 
 const SETTINGS: Settings = {
@@ -445,6 +450,10 @@ describe('POST /pay', () => {
         asked.push(request);
         return Promise.resolve(outcome);
       },
+      statusOf: (order: string) => {
+        asked.push({ askedAbout: order });
+        return Promise.resolve(outcome);
+      },
       resolveOutstanding: () => Promise.resolve([]),
     };
   }
@@ -539,5 +548,144 @@ describe('POST /pay', () => {
     const response = await fetch(`${base}/pay`);
 
     expect(response.status).toBe(405);
+  });
+});
+
+describe('readPaymentStatusRequest', () => {
+  it('reads a request naming only an order', () => {
+    expect(readPaymentStatusRequest(JSON.stringify({ order: 'order-1' }))).toEqual({
+      order: 'order-1',
+    });
+  });
+
+  it.each([
+    ['transaction', { transaction: 'a'.repeat(64) }],
+    ['outcome', { outcome: 'paid' }],
+    ['amountAtomic', { amountAtomic: '250000' }],
+    ['account', { account: '4JPYw1tFceEy9WbkstsKgKFLJhThnhUvfAK8azupgCBkXTrCsG' }],
+    ['signingKey', { signingKey: 'a'.repeat(64) }],
+    ['claimedToken', { claimedToken: LEGIT_ADDRESS }],
+    ['settled', { settled: true }],
+  ])('rejects a request carrying %s, rather than ignoring it', (name, extra) => {
+    const read = readPaymentStatusRequest(JSON.stringify({ order: 'order-1', ...extra }));
+
+    // The answer comes from the ledger and the chain. A sender telling the
+    // server what to say is the whole thing this endpoint exists to avoid.
+    expect(read).toHaveProperty('rejected');
+    expect('rejected' in read && read.rejected).toContain(name);
+  });
+
+  it.each([
+    ['nothing at all', '{}'],
+    ['an empty order', JSON.stringify({ order: '  ' })],
+    ['an order that is not text', JSON.stringify({ order: 7 })],
+    ['a body that is not JSON', 'nonsense'],
+    ['an array', '[]'],
+    ['null', 'null'],
+  ])('rejects %s', (_label, body) => {
+    expect(readPaymentStatusRequest(body)).toHaveProperty('rejected');
+  });
+
+  it('names only field names, never a value', () => {
+    const read = readPaymentStatusRequest(
+      JSON.stringify({ order: 'order-1', signingKey: 'feedface'.repeat(8) }),
+    );
+
+    expect('rejected' in read && read.rejected).not.toContain('feedface');
+  });
+});
+
+describe('POST /payment-status', () => {
+  const PAID = { outcome: 'paid', transaction: 'a'.repeat(64) } as const;
+
+  function paymentsThatSay(
+    outcome: Awaited<ReturnType<PaymentService['statusOf']>> = PAID,
+  ): PaymentService & { asked: unknown[] } {
+    const asked: unknown[] = [];
+    return {
+      asked,
+      pay: () => Promise.reject(new Error('asking about a payment must not pay')),
+      statusOf: (order: string) => {
+        asked.push(order);
+        return Promise.resolve(outcome);
+      },
+      resolveOutstanding: () => Promise.resolve([]),
+    };
+  }
+
+  async function ask(
+    payments: PaymentService | undefined,
+    body = JSON.stringify({ order: 'order-1' }),
+  ): Promise<Response> {
+    const base = await serve(REACHABLE, badgesThatSay(LEGIT_VERDICT), payments);
+    return fetch(`${base}/payment-status`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body,
+    });
+  }
+
+  it('answers with what the server established', async () => {
+    const response = await ask(paymentsThatSay());
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual(PAID);
+  });
+
+  it('passes the order through and asks about nothing else', async () => {
+    const payments = paymentsThatSay();
+
+    await ask(payments);
+
+    expect(payments.asked).toEqual(['order-1']);
+  });
+
+  it('never pays — the stand-in rejects if it is asked to', async () => {
+    // `pay` on this stand-in throws, so a route that paid would fail the test.
+    const response = await ask(paymentsThatSay());
+
+    expect(response.status).toBe(200);
+  });
+
+  it.each([
+    ['pending', { outcome: 'pending', transaction: 'a'.repeat(64), reason: 'not final' }],
+    ['failed', { outcome: 'failed', reason: 'the chain rejected the transaction' }],
+    ['unknown', { outcome: 'unknown', reason: 'no payment has been made for this order' }],
+  ] as const)('passes a %s outcome through as it is', async (_label, outcome) => {
+    const response = await ask(paymentsThatSay(outcome));
+
+    await expect(response.json()).resolves.toEqual(outcome);
+  });
+
+  it('rejects a request carrying a transaction, and asks about nothing', async () => {
+    const payments = paymentsThatSay();
+
+    const response = await ask(
+      payments,
+      JSON.stringify({ order: 'order-1', transaction: 'a'.repeat(64) }),
+    );
+
+    expect(response.status).toBe(400);
+    expect(payments.asked).toEqual([]);
+  });
+
+  it('answers a rejection with an error and no outcome', async () => {
+    const response = await ask(paymentsThatSay(), '{}');
+
+    const body = (await response.json()) as Record<string, unknown>;
+    expect(body).toHaveProperty('error');
+    expect(body).not.toHaveProperty('outcome');
+  });
+
+  it('says plainly when nothing is wired to pay with', async () => {
+    const response = await ask(undefined);
+
+    expect(response.status).toBe(503);
+  });
+
+  it('refuses any method but POST', async () => {
+    const base = await serve(REACHABLE, badgesThatSay(LEGIT_VERDICT), paymentsThatSay());
+
+    expect((await fetch(`${base}/payment-status`)).status).toBe(405);
   });
 });

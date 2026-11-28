@@ -38,6 +38,20 @@ export type FakeServicesConfig = {
   readonly roles?: { readonly [agentId: string]: FakeAgentRole };
   /** When set, every payment fails with this reason. */
   readonly paymentFails?: string;
+  /**
+   * When set, every payment comes back **pending** with this reason, until it
+   * is asked about.
+   *
+   * The only way to stage a pending payment without a chain: a real one needs
+   * a confirmation that times out, which a testnet will not do on request.
+   */
+  readonly paymentPends?: string;
+  /**
+   * What asking about a pending payment answers. Defaults to settled.
+   *
+   * `pending` keeps it unresolved, so asking repeatedly can be watched.
+   */
+  readonly pendingResolvesTo?: 'paid' | 'failed' | 'pending';
   /** When set, every delivery fails with this reason. */
   readonly deliveryFails?: string;
   /** When set, the first delivery per order fails with this reason, then succeeds. */
@@ -165,7 +179,15 @@ export type FakeServices = {
   /** A fresh order reference per call: order-1, order-2, and so on. */
   readonly newOrderRef: () => OrderRef;
   /** How many times each service was asked, for tests about double-clicking. */
-  readonly calls: () => { readonly verify: number; readonly pay: number; readonly collect: number };
+  readonly calls: () => {
+    readonly verify: number;
+    readonly pay: number;
+    readonly collect: number;
+    /** How many times a payment was asked about again. */
+    readonly status: number;
+  };
+  /** Which orders were asked about, in order, so a test can check it. */
+  readonly statuses: () => readonly OrderRef[];
   /** What each payment was asked to do, in order, so a test can check it. */
   readonly payments: () => readonly PaymentAsked[];
 };
@@ -177,6 +199,8 @@ export function createFakeServices(
   const roles = config.roles ?? {};
   let verifyCalls = 0;
   let payCalls = 0;
+  let statusCalls = 0;
+  const statusAsked: OrderRef[] = [];
   let collectCalls = 0;
   let orderCount = 0;
   const deliveriesAttempted = new Set<string>();
@@ -237,7 +261,35 @@ export function createFakeServices(
       if (config.paymentFails !== undefined) {
         return { outcome: 'failed', reason: config.paymentFails };
       }
+      if (config.paymentPends !== undefined) {
+        // Submitted, not confirmed. Carries a reference, because that is what
+        // makes it answerable again.
+        return {
+          outcome: 'pending',
+          transactionRef: `tx-for-${order}`,
+          reason: config.paymentPends,
+        };
+      }
       return { outcome: 'paid', transactionRef: `tx-for-${order}` };
+    },
+
+    status: async (order: OrderRef): Promise<PaymentResult> => {
+      statusCalls += 1;
+      statusAsked.push(order);
+      await gate.wait();
+
+      switch (config.pendingResolvesTo ?? 'paid') {
+        case 'failed':
+          return { outcome: 'failed', reason: 'the stand-in was set to reject on resolution' };
+        case 'pending':
+          return {
+            outcome: 'pending',
+            transactionRef: `tx-for-${order}`,
+            reason: config.paymentPends ?? 'the stand-in is still not sure',
+          };
+        case 'paid':
+          return { outcome: 'paid', transactionRef: `tx-for-${order}` };
+      }
     },
   };
 
@@ -273,7 +325,13 @@ export function createFakeServices(
       orderCount += 1;
       return `order-${orderCount}` as OrderRef;
     },
-    calls: () => ({ verify: verifyCalls, pay: payCalls, collect: collectCalls }),
+    calls: () => ({
+      verify: verifyCalls,
+      pay: payCalls,
+      collect: collectCalls,
+      status: statusCalls,
+    }),
+    statuses: () => [...statusAsked],
     payments: () => [...paymentsAsked],
   };
 }

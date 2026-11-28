@@ -29,7 +29,12 @@ import type { PaymentOutcome, PaymentRequest } from '@voxel-guard/shared-types';
 
 import type { BadgeCheck } from './badge-check.js';
 import type { ChainClient } from './chain.js';
-import { blocksAnotherAttempt, type Ledger, type PaymentRecord } from './ledger.js';
+import {
+  awaitsResolution,
+  blocksAnotherAttempt,
+  type Ledger,
+  type PaymentRecord,
+} from './ledger.js';
 import type { PayeeLookup } from './payee.js';
 import { covers, EUDEMO_ASSET, eudemoAtomic, exceeds, type Price } from './price.js';
 
@@ -81,6 +86,17 @@ const REASONS = {
   balanceUnknown: 'the paying account’s balance could not be read',
   rejected: 'the chain rejected the transaction',
   unconfirmed: 'the payment was submitted but not confirmed in time',
+  nothingRecorded: 'no payment has been made for this order',
+  recordUnreadable: 'what was recorded about this payment could not be read',
+  /**
+   * Written down, never confirmed submitted.
+   *
+   * The conservative reading, and the reason `unknown` exists: the process may
+   * have died after submitting, so this must not claim either that the money
+   * moved or that it did not.
+   */
+  neverSubmitted:
+    'the payment was recorded but never confirmed submitted, so whether it moved is not known',
 } as const;
 
 /** A refusal: nothing was signed, nothing was submitted. */
@@ -121,6 +137,43 @@ export async function confirm(
   return { outcome: 'pending', transaction, reason: last };
 }
 
+/**
+ * What one record says, asking the chain only when the record is not final.
+ *
+ * Exported for its own tests: the mapping from a record to an answer is the
+ * whole of this behaviour, and it is worth exercising without a ledger or a
+ * chain behind it.
+ */
+export async function outcomeForRecord(
+  chain: ChainClient,
+  record: PaymentRecord,
+): Promise<PaymentOutcome> {
+  switch (record.stage) {
+    case 'settled':
+      // Final. Answered from the record, so repeated asking is free and the
+      // chain is not troubled for something it already told us.
+      return { outcome: 'paid', transaction: record.transaction ?? '' };
+    case 'rejected':
+      return { outcome: 'failed', reason: record.reason ?? REASONS.rejected };
+    case 'refused':
+      return { outcome: 'refused', reason: record.reason ?? REASONS.alreadyAttempted };
+    case 'submitted':
+    case 'pending-unknown': {
+      const transaction = record.transaction ?? '';
+      if (transaction === '') {
+        // Submitted according to the record, but with no transaction to ask
+        // about. Nothing can be said, and nothing is submitted to find out.
+        return { outcome: 'unknown', reason: REASONS.neverSubmitted };
+      }
+      // One look, not five: a person is waiting on a control, and an honest
+      // "still pending" beats a long pause.
+      return confirm(chain, transaction, 1);
+    }
+    case 'recorded':
+      return { outcome: 'unknown', reason: REASONS.neverSubmitted };
+  }
+}
+
 /** The record to write for an outcome that has been reached. */
 function recordFor(
   order: string,
@@ -144,11 +197,30 @@ function recordFor(
       return { order, stage: 'rejected', amount, payee, reason: outcome.reason };
     case 'refused':
       return { order, stage: 'refused', amount, payee, reason: outcome.reason };
+    case 'unknown':
+      // Nothing was established, so nothing is written: the record stays as it
+      // was rather than being overwritten with "we do not know", which would
+      // lose the stage that said how far the payment got.
+      return { order, stage: 'recorded', amount, payee, reason: outcome.reason };
   }
+}
+
+/** Whether an outcome settled the question, and so is worth recording. */
+function resolvesIt(outcome: PaymentOutcome): boolean {
+  return outcome.outcome === 'paid' || outcome.outcome === 'failed';
 }
 
 export type PaymentService = {
   readonly pay: (request: PaymentRequest) => Promise<PaymentOutcome>;
+  /**
+   * What is known about an order's payment, without paying for it.
+   *
+   * Answers from the record when the record is final, and from the chain when
+   * it is not — writing back whatever the chain settled, so the next ask needs
+   * no second look. **It never submits anything**, which is what makes it safe
+   * to call as often as somebody presses a control.
+   */
+  readonly statusOf: (order: string) => Promise<PaymentOutcome>;
   /** Settle what a previous run left unresolved, by reading the chain. */
   readonly resolveOutstanding: () => Promise<readonly PaymentOutcome[]>;
 };
@@ -242,6 +314,35 @@ export function createPaymentService(parts: PaymentParts): PaymentService {
       // 7. Ask the chain, not the facilitator.
       const outcome = await confirm(chain, bought.transaction);
       await ledger.write(recordFor(request.order, asked.price.amount, payee.account, outcome));
+      return outcome;
+    },
+
+    statusOf: async (order: string): Promise<PaymentOutcome> => {
+      const existing = await ledger.find(order);
+      if (existing.outcome !== 'ok') {
+        // Unreadable is not "nobody paid for it": that would be a claim about
+        // money, made because a file would not open.
+        return { outcome: 'unknown', reason: REASONS.recordUnreadable };
+      }
+      if (existing.value === null) {
+        return { outcome: 'unknown', reason: REASONS.nothingRecorded };
+      }
+
+      const outcome = await outcomeForRecord(chain, existing.value);
+
+      // Write back only when this ask actually settled something: the record
+      // was waiting on the chain, and the chain answered either way.
+      //
+      // A request named "status" having an effect is surprising enough to
+      // defend: without the write, every ask would read the chain again
+      // forever. And both halves of the condition matter — gating on the
+      // outcome alone rewrites an already-settled record on every ask, which
+      // is how this first behaved.
+      if (awaitsResolution(existing.value) && resolvesIt(outcome)) {
+        const was = existing.value;
+        await ledger.write(recordFor(was.order, was.amount, was.payee, outcome));
+      }
+
       return outcome;
     },
 
