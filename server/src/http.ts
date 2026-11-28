@@ -1,5 +1,5 @@
 /**
- * The HTTP server: two paths, one allowed origin, and nothing else.
+ * The HTTP server: a few paths, one allowed origin, and nothing else.
  *
  * Built on `node:http` deliberately — two endpoints and a one-origin CORS reply
  * do not need a framework, and x402's merchant side is reachable without one
@@ -8,12 +8,14 @@
  * See openspec/specs/server-runtime.
  */
 
+import type { PaymentRequest } from '@voxel-guard/shared-types';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 
 import { health, status } from './answers.js';
 import { claimProblemOf, type BadgeCheck } from './badge-check.js';
 import type { ChainClient } from './chain.js';
 import type { Settings } from './config.js';
+import type { PaymentService } from './payment.js';
 
 /**
  * The only address this server is ever offered on.
@@ -102,6 +104,63 @@ export function readVerifyRequest(
   return { claimedToken: claimed };
 }
 
+/** Paths that exist, but only for POST. Reached by a GET, they are a 405. */
+const POST_ONLY_PATHS: readonly string[] = ['/verify', '/pay'];
+
+/** The only fields a paying request may carry. */
+const PAY_FIELDS = ['order', 'claimedToken', 'amountAtomic'] as const;
+
+/**
+ * Read a paying request, or say what was wrong with it.
+ *
+ * **Exactly three fields**, and anything else is rejected rather than ignored.
+ * The rejected list is what matters here, not the accepted one: a request
+ * carrying a `payTo`, an `account`, a `key`, a `transaction`, an `outcome` or a
+ * `role` is somebody trying to decide something that is not theirs to decide,
+ * and quietly dropping it would hide that. The payee comes from the registry
+ * and the keys come from the settings; neither can arrive from outside, because
+ * there is nowhere to put them.
+ */
+export function readPayRequest(body: string): PaymentRequest | { readonly rejected: string } {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    return { rejected: 'the request body is not JSON' };
+  }
+
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    return { rejected: 'the request body must be an object' };
+  }
+
+  const keys = Object.keys(parsed);
+  const unexpected = keys.filter((key) => !(PAY_FIELDS as readonly string[]).includes(key));
+  if (unexpected.length > 0) {
+    // Field names the sender chose, never values.
+    return {
+      rejected: `the request may contain only ${PAY_FIELDS.join(', ')}; unexpected: ${unexpected.join(', ')}`,
+    };
+  }
+
+  const missing = PAY_FIELDS.filter((field) => !keys.includes(field));
+  if (missing.length > 0) {
+    return { rejected: `the request must say ${missing.join(', ')}` };
+  }
+
+  const { order, claimedToken, amountAtomic } = parsed as Record<string, unknown>;
+  if (typeof order !== 'string' || order.trim() === '') {
+    return { rejected: 'order must say which order is being paid for' };
+  }
+  if (typeof claimedToken !== 'string' || claimProblemOf(claimedToken) !== null) {
+    return { rejected: 'claimedToken is not a badge token address' };
+  }
+  if (typeof amountAtomic !== 'string' || !/^\d{1,20}$/.test(amountAtomic)) {
+    return { rejected: "amountAtomic must be a whole number of EUDemo's smallest unit" };
+  }
+
+  return { order, claimedToken, amountAtomic };
+}
+
 /** Read the whole body, giving up if it is implausibly long. */
 async function readBody(request: IncomingMessage): Promise<string | null> {
   let size = 0;
@@ -133,6 +192,7 @@ export function createRequestHandler(
   settings: Settings,
   chain: ChainClient,
   badges: BadgeCheck,
+  payments?: PaymentService,
 ): (request: IncomingMessage, response: ServerResponse) => void {
   return (request, response) => {
     applyCors(request, response, settings);
@@ -172,6 +232,36 @@ export function createRequestHandler(
       return;
     }
 
+    if (request.method === 'POST' && path === '/pay') {
+      void (async () => {
+        if (payments === undefined) {
+          // Nothing is wired to pay with. Said plainly rather than answered
+          // with a refusal, which would read as a decision about the payment.
+          writeJson(response, 503, { error: 'this server cannot pay' });
+          return;
+        }
+
+        const body = await readBody(request);
+        if (body === null) {
+          writeJson(response, 413, { error: 'the request body is too large' });
+          return;
+        }
+
+        const read = readPayRequest(body);
+        if ('rejected' in read) {
+          // A rejected request has an `error` and no outcome, so nothing can
+          // mistake it for a payment that was refused.
+          writeJson(response, 400, { error: read.rejected });
+          return;
+        }
+
+        // The outcome is the server's own, established from the registry, the
+        // ledger and the chain. Paying answers with a value whatever happens.
+        writeJson(response, 200, await payments.pay(read));
+      })();
+      return;
+    }
+
     if (request.method !== 'GET') {
       writeJson(response, 405, { error: 'method not allowed' });
       return;
@@ -199,6 +289,14 @@ export function createRequestHandler(
       return;
     }
 
+    if (POST_ONLY_PATHS.includes(path)) {
+      // The path exists; the method does not belong to it. Says so, rather
+      // than claiming there is nothing here — the same answer a GET-only path
+      // gives a POST.
+      writeJson(response, 405, { error: 'method not allowed' });
+      return;
+    }
+
     writeJson(response, 404, { error: 'not found' });
   };
 }
@@ -208,6 +306,7 @@ export function createHttpServer(
   settings: Settings,
   chain: ChainClient,
   badges: BadgeCheck,
+  payments?: PaymentService,
 ): Server {
-  return createServer(createRequestHandler(settings, chain, badges));
+  return createServer(createRequestHandler(settings, chain, badges, payments));
 }

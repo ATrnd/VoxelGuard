@@ -15,7 +15,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { BadgeCheck } from './badge-check.js';
 import type { ChainClient } from './chain.js';
 import type { Settings } from './config.js';
-import { createHttpServer, LISTEN_ADDRESS } from './http.js';
+import { createHttpServer, LISTEN_ADDRESS, readPayRequest } from './http.js';
+import type { PaymentService } from './payment.js';
 
 const SETTINGS: Settings = {
   port: 0,
@@ -83,8 +84,9 @@ let running: Server | undefined;
 async function serve(
   chain: ChainClient = REACHABLE,
   badges: BadgeCheck = badgesThatSay(LEGIT_VERDICT),
+  payments?: PaymentService,
 ): Promise<string> {
-  const server = createHttpServer(SETTINGS, chain, badges);
+  const server = createHttpServer(SETTINGS, chain, badges, payments);
   running = server;
   await new Promise<void>((resolve) => {
     // Port 0: the OS picks a free one, so tests never collide.
@@ -364,5 +366,178 @@ describe('asking the server to verify an agent', () => {
 
     expect(text).not.toContain('agent-registry-mcp.concordium.com');
     expect(text).not.toContain('15000');
+  });
+});
+
+describe('readPayRequest', () => {
+  const GOOD = { order: 'order-1', claimedToken: LEGIT_ADDRESS, amountAtomic: '250000' };
+
+  it('reads a well-formed request', () => {
+    expect(readPayRequest(JSON.stringify(GOOD))).toEqual(GOOD);
+  });
+
+  it.each([
+    ['payTo', { payTo: '3X1KoThneXvcquLG34ywC6jXDx9KNcVmyUSNiD4sQTYXauC5Y1' }],
+    ['account', { account: '4JPYw1tFceEy9WbkstsKgKFLJhThnhUvfAK8azupgCBkXTrCsG' }],
+    ['signingKey', { signingKey: 'a'.repeat(64) }],
+    ['transaction', { transaction: 'a'.repeat(64) }],
+    ['outcome', { outcome: 'paid' }],
+    ['role', { role: 'legit' }],
+    ['settled', { settled: true }],
+    ['payer', { payer: 'somebody else' }],
+    ['paymentCapAtomic', { paymentCapAtomic: '999999999' }],
+  ])('rejects a request carrying %s, rather than ignoring it', (name, extra) => {
+    const read = readPayRequest(JSON.stringify({ ...GOOD, ...extra }));
+
+    // Rejected, not dropped: a sender trying to decide the outcome, the payee
+    // or the payer is a misunderstanding worth saying out loud.
+    expect(read).toHaveProperty('rejected');
+    expect('rejected' in read && read.rejected).toContain(name);
+  });
+
+  it.each([
+    ['nothing at all', '{}'],
+    ['no order', JSON.stringify({ claimedToken: LEGIT_ADDRESS, amountAtomic: '250000' })],
+    ['no claimed token', JSON.stringify({ order: 'order-1', amountAtomic: '250000' })],
+    ['no amount', JSON.stringify({ order: 'order-1', claimedToken: LEGIT_ADDRESS })],
+    ['a body that is not JSON', 'nonsense'],
+    ['an array', '[]'],
+    ['a string', '"order-1"'],
+    ['null', 'null'],
+  ])('rejects a request with %s', (_label, body) => {
+    expect(readPayRequest(body)).toHaveProperty('rejected');
+  });
+
+  it.each([
+    ['an empty order', { order: '   ' }],
+    ['an order that is not text', { order: 7 }],
+    ['a numeric token id rather than a token address', { claimedToken: '1309' }],
+    [
+      'an account address where a token belongs',
+      { claimedToken: '4JPYw1tFceEy9WbkstsKgKFLJhThnhUvfAK8azupgCBkXTrCsG' },
+    ],
+    ['a decimal amount', { amountAtomic: '0.25' }],
+    ['a negative amount', { amountAtomic: '-250000' }],
+    ['an amount in scientific notation', { amountAtomic: '2.5e5' }],
+    ['an amount that is a number, not text', { amountAtomic: 250000 }],
+  ])('rejects %s', (_label, bad) => {
+    expect(readPayRequest(JSON.stringify({ ...GOOD, ...bad }))).toHaveProperty('rejected');
+  });
+
+  it('names only field names, never a value', () => {
+    const read = readPayRequest(JSON.stringify({ ...GOOD, signingKey: 'feedface'.repeat(8) }));
+
+    expect('rejected' in read && read.rejected).not.toContain('feedface');
+  });
+});
+
+describe('POST /pay', () => {
+  const PAID = { outcome: 'paid', transaction: 'a'.repeat(64) } as const;
+
+  /** A payment service that answers the same way, and records what it was asked. */
+  function paymentsThatSay(
+    outcome: Awaited<ReturnType<PaymentService['pay']>> = PAID,
+  ): PaymentService & { asked: unknown[] } {
+    const asked: unknown[] = [];
+    return {
+      asked,
+      pay: (request) => {
+        asked.push(request);
+        return Promise.resolve(outcome);
+      },
+      resolveOutstanding: () => Promise.resolve([]),
+    };
+  }
+
+  const BODY = JSON.stringify({
+    order: 'order-1',
+    claimedToken: LEGIT_ADDRESS,
+    amountAtomic: '250000',
+  });
+
+  async function pay(payments: PaymentService | undefined, body: string = BODY): Promise<Response> {
+    const base = await serve(REACHABLE, badgesThatSay(LEGIT_VERDICT), payments);
+    return fetch(`${base}/pay`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body,
+    });
+  }
+
+  it('answers with the outcome the server established', async () => {
+    const response = await pay(paymentsThatSay());
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual(PAID);
+  });
+
+  it('passes the request through unchanged', async () => {
+    const payments = paymentsThatSay();
+
+    await pay(payments);
+
+    expect(payments.asked).toEqual([
+      { order: 'order-1', claimedToken: LEGIT_ADDRESS, amountAtomic: '250000' },
+    ]);
+  });
+
+  it('rejects a request carrying a recipient, and never asks for a payment', async () => {
+    const payments = paymentsThatSay();
+
+    const response = await pay(
+      payments,
+      JSON.stringify({
+        order: 'order-1',
+        claimedToken: LEGIT_ADDRESS,
+        amountAtomic: '250000',
+        payTo: '3X1KoThneXvcquLG34ywC6jXDx9KNcVmyUSNiD4sQTYXauC5Y1',
+      }),
+    );
+
+    expect(response.status).toBe(400);
+    expect(payments.asked).toEqual([]);
+  });
+
+  it('answers a rejection with an error and no outcome', async () => {
+    const response = await pay(paymentsThatSay(), '{}');
+
+    // Nothing can mistake a rejected request for a refused payment.
+    const body = (await response.json()) as Record<string, unknown>;
+    expect(body).toHaveProperty('error');
+    expect(body).not.toHaveProperty('outcome');
+  });
+
+  it('says plainly when nothing is wired to pay with', async () => {
+    const response = await pay(undefined);
+
+    // Not a refusal, which would read as a decision about the payment.
+    expect(response.status).toBe(503);
+    expect(await response.json()).not.toHaveProperty('outcome');
+  });
+
+  it('passes a refusal through as the outcome it is', async () => {
+    const refused = { outcome: 'refused', reason: 'the agent did not verify' } as const;
+
+    const response = await pay(paymentsThatSay(refused));
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual(refused);
+  });
+
+  it('never writes a key or an account into the answer', async () => {
+    const response = await pay(paymentsThatSay());
+
+    const printed = JSON.stringify(await response.json());
+    expect(printed).not.toContain(SETTINGS.playerSigningKey);
+    expect(printed).not.toContain(SETTINGS.facilitatorSigningKey);
+    expect(printed).not.toContain(SETTINGS.playerAccount);
+  });
+
+  it('refuses any method but POST on /pay', async () => {
+    const base = await serve(REACHABLE, badgesThatSay(LEGIT_VERDICT), paymentsThatSay());
+
+    const response = await fetch(`${base}/pay`);
+
+    expect(response.status).toBe(405);
   });
 });

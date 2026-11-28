@@ -1,0 +1,550 @@
+/**
+ * Paying, and every way it must refuse.
+ *
+ * Each guard is driven in the failing direction, because a guard only tested
+ * in the passing direction has not been tested. Two cases matter more than the
+ * rest and are easy to get wrong:
+ *
+ * - **the write happens before the submission**, asserted by recording the
+ *   order of the calls rather than only the end state;
+ * - **"could not confirm" is not a failure**, so a payment that may have gone
+ *   through is never reported as one.
+ */
+
+import type { PaymentOutcome, PaymentRequest } from '@voxel-guard/shared-types';
+import type { VerificationResult } from '@voxel-guard/shared-types';
+
+import { describe, expect, it } from 'vitest';
+
+import type { BadgeCheck, EstablishedBadge } from './badge-check.js';
+import type { ChainClient, Holding, Settlement } from './chain.js';
+import {
+  awaitsResolution,
+  type Ledger,
+  type LedgerOutcome,
+  type PaymentRecord,
+  type PaymentStage,
+} from './ledger.js';
+import type { Payee, PayeeLookup } from './payee.js';
+import { confirm, createPaymentService, type PaymentParts } from './payment.js';
+import { MARKET_DATA_REPORT_ATOMIC } from './price.js';
+
+const PAYEE = '3X1KoThneXvcquLG34ywC6jXDx9KNcVmyUSNiD4sQTYXauC5Y1';
+const PLAYER = '4JPYw1tFceEy9WbkstsKgKFLJhThnhUvfAK8azupgCBkXTrCsG';
+const TRANSACTION = 'a'.repeat(64);
+
+const LEGIT: VerificationResult = { outcome: 'passed', role: 'legit', checks: [], issues: [] };
+
+const REQUEST: PaymentRequest = {
+  order: 'order-1',
+  claimedToken: 'JyP9USAPxy4jtXQMrtKT9',
+  amountAtomic: MARKET_DATA_REPORT_ATOMIC,
+};
+
+/** Everything that happened, in order, so write-before-submit is checkable. */
+type Journal = string[];
+
+function parts(
+  overrides: Partial<PaymentParts> = {},
+  journal: Journal = [],
+): PaymentParts & { readonly journal: Journal; readonly records: PaymentRecord[] } {
+  const records: PaymentRecord[] = [];
+
+  const badges: BadgeCheck = {
+    check: () => Promise.resolve(LEGIT),
+    establish: (): Promise<EstablishedBadge> => Promise.resolve({ result: LEGIT, tokenId: '1309' }),
+  };
+
+  const payees: PayeeLookup = {
+    find: (): Promise<Payee> => Promise.resolve({ outcome: 'wallet', account: PAYEE }),
+  };
+
+  const chain: ChainClient = {
+    check: () => Promise.resolve({ reachable: false, reason: 'not asked here' }),
+    settlement: (): Promise<Settlement> => Promise.resolve({ outcome: 'settled' }),
+    holding: (): Promise<Holding> => Promise.resolve({ outcome: 'holds', atomic: '100000000' }),
+  };
+
+  const ledger: Ledger = {
+    find: (order: string): Promise<LedgerOutcome<PaymentRecord | null>> => {
+      const latest = [...records].reverse().find((record) => record.order === order) ?? null;
+      return Promise.resolve({ outcome: 'ok', value: latest });
+    },
+    write: (record: PaymentRecord): Promise<LedgerOutcome<void>> => {
+      journal.push(`write:${record.stage}`);
+      records.push(record);
+      return Promise.resolve({ outcome: 'ok', value: undefined });
+    },
+    unresolved: () => Promise.resolve({ outcome: 'ok', value: records.filter(awaitsResolution) }),
+  };
+
+  return {
+    badges,
+    payees,
+    chain,
+    ledger,
+    buy: () => {
+      journal.push('submit');
+      return Promise.resolve({ outcome: 'submitted', transaction: TRANSACTION } as const);
+    },
+    settings: { playerAccount: PLAYER, paymentCapAtomic: '1000000' },
+    priceAtomic: MARKET_DATA_REPORT_ATOMIC,
+    journal,
+    records,
+    ...overrides,
+  };
+}
+
+async function payWith(overrides: Partial<PaymentParts> = {}): Promise<PaymentOutcome> {
+  return createPaymentService(parts(overrides)).pay(REQUEST);
+}
+
+describe('a payment that goes through', () => {
+  it('is reported paid, carrying the transaction', async () => {
+    await expect(payWith()).resolves.toEqual<PaymentOutcome>({
+      outcome: 'paid',
+      transaction: TRANSACTION,
+    });
+  });
+
+  it('records the payment before submitting it', async () => {
+    const journal: Journal = [];
+    const built = parts({}, journal);
+
+    await createPaymentService(built).pay(REQUEST);
+
+    // The order is the assertion. Written after, a crash between submitting
+    // and recording loses the payment entirely.
+    expect(journal.indexOf('write:recorded')).toBeLessThan(journal.indexOf('submit'));
+    expect(journal[0]).toBe('write:recorded');
+  });
+
+  it('leaves the ledger saying settled', async () => {
+    const built = parts();
+
+    await createPaymentService(built).pay(REQUEST);
+
+    expect(built.records.at(-1)).toMatchObject({ stage: 'settled', transaction: TRANSACTION });
+  });
+
+  it('pays the wallet the registry gave, never the request', async () => {
+    const built = parts();
+
+    await createPaymentService(built).pay(REQUEST);
+
+    expect(built.records.every((record) => record.payee === PAYEE)).toBe(true);
+  });
+});
+
+describe('an order that was already attempted', () => {
+  it.each(['recorded', 'submitted', 'settled', 'pending-unknown'] as const)(
+    'is refused when a %s record exists, and submits nothing',
+    async (stage: PaymentStage) => {
+      const journal: Journal = [];
+      const built = parts({}, journal);
+      built.records.push({ order: REQUEST.order, stage, amount: '250000', payee: PAYEE });
+
+      const outcome = await createPaymentService(built).pay(REQUEST);
+
+      expect(outcome.outcome).toBe('refused');
+      expect(journal).not.toContain('submit');
+    },
+  );
+
+  it.each(['rejected', 'refused'] as const)(
+    'is allowed again after a %s record',
+    async (stage: PaymentStage) => {
+      const built = parts();
+      built.records.push({ order: REQUEST.order, stage, amount: '250000', payee: PAYEE });
+
+      const outcome = await createPaymentService(built).pay(REQUEST);
+
+      expect(outcome.outcome).toBe('paid');
+    },
+  );
+
+  it('is refused when the ledger cannot be read at all', async () => {
+    const journal: Journal = [];
+    const built = parts({}, journal);
+    const outcome = await createPaymentService({
+      ...built,
+      ledger: {
+        ...built.ledger,
+        find: () => Promise.resolve({ outcome: 'unavailable', reason: 'unreadable' }),
+      },
+    }).pay(REQUEST);
+
+    // Unreadable must not read as "no record" — that permits a double payment.
+    expect(outcome.outcome).toBe('refused');
+    expect(journal).not.toContain('submit');
+  });
+
+  it('submits nothing when the record cannot be written', async () => {
+    const journal: Journal = [];
+    const built = parts({}, journal);
+
+    const outcome = await createPaymentService({
+      ...built,
+      ledger: {
+        ...built.ledger,
+        write: () => Promise.resolve({ outcome: 'unavailable', reason: 'unwritable' }),
+      },
+    }).pay(REQUEST);
+
+    expect(outcome.outcome).toBe('refused');
+    expect(journal).not.toContain('submit');
+  });
+});
+
+describe('an agent that must verify again, at the moment of paying', () => {
+  it.each([
+    ['villain', { outcome: 'failed', role: 'villain', checks: [], issues: [] }],
+    ['stranger', { outcome: 'failed', role: 'stranger', checks: [], issues: [] }],
+  ] as const)('refuses a %s, however it verified earlier', async (_role, result) => {
+    const journal: Journal = [];
+    const built = parts({}, journal);
+
+    const outcome = await createPaymentService({
+      ...built,
+      badges: {
+        check: () => Promise.resolve(result as VerificationResult),
+        establish: () => Promise.resolve({ result, tokenId: '1484' }),
+      },
+    }).pay(REQUEST);
+
+    expect(outcome.outcome).toBe('refused');
+    expect(journal).not.toContain('submit');
+  });
+
+  it('refuses, distinguishably, when the registry cannot be reached', async () => {
+    const built = parts();
+    const unavailable: VerificationResult = { outcome: 'unavailable', reason: 'down' };
+
+    const outcome = await createPaymentService({
+      ...built,
+      badges: {
+        check: () => Promise.resolve(unavailable),
+        establish: () => Promise.resolve({ result: unavailable, tokenId: null }),
+      },
+    }).pay(REQUEST);
+
+    expect(outcome).toMatchObject({ outcome: 'refused' });
+    // Not the same refusal as an agent that verified and failed.
+    expect(outcome.outcome === 'refused' && outcome.reason).toContain('could not be verified');
+  });
+
+  it('refuses when the agent is legit but the registry gave no token id', async () => {
+    const built = parts();
+
+    const outcome = await createPaymentService({
+      ...built,
+      badges: {
+        check: () => Promise.resolve(LEGIT),
+        establish: () => Promise.resolve({ result: LEGIT, tokenId: null }),
+      },
+    }).pay(REQUEST);
+
+    expect(outcome.outcome).toBe('refused');
+  });
+});
+
+describe('an agent with nowhere to be paid', () => {
+  it('is refused when its wallet is unset', async () => {
+    const built = parts();
+
+    const outcome = await createPaymentService({
+      ...built,
+      payees: { find: () => Promise.resolve({ outcome: 'no-wallet' }) },
+    }).pay(REQUEST);
+
+    expect(outcome.outcome === 'refused' && outcome.reason).toContain('no payment wallet');
+  });
+
+  it('is refused, distinguishably, when the registry could not say', async () => {
+    const built = parts();
+
+    const outcome = await createPaymentService({
+      ...built,
+      payees: { find: () => Promise.resolve({ outcome: 'unavailable', reason: 'down' }) },
+    }).pay(REQUEST);
+
+    expect(outcome.outcome === 'refused' && outcome.reason).toContain('could not be established');
+  });
+});
+
+describe('the amount, the cap and the balance', () => {
+  it("refuses an amount that is not this server's price", async () => {
+    const journal: Journal = [];
+    const built = parts({}, journal);
+
+    const outcome = await createPaymentService(built).pay({ ...REQUEST, amountAtomic: '500000' });
+
+    expect(outcome.outcome === 'refused' && outcome.reason).toContain("server's price");
+    expect(journal).not.toContain('submit');
+  });
+
+  it.each(['0.25', '-1', 'nonsense', '', '2.5e5'])(
+    'refuses a malformed amount of %s',
+    async (amountAtomic) => {
+      const outcome = await payWith();
+      expect(outcome.outcome).toBe('paid');
+
+      const built = parts();
+      const refused = await createPaymentService(built).pay({ ...REQUEST, amountAtomic });
+
+      expect(refused.outcome).toBe('refused');
+    },
+  );
+
+  it('refuses an amount above the cap, before signing', async () => {
+    const journal: Journal = [];
+    // A price above the cap: the server's own price is what is being guarded
+    // against here, which spend controls cannot see.
+    const built = parts(
+      { priceAtomic: '2000000', settings: { playerAccount: PLAYER, paymentCapAtomic: '1000000' } },
+      journal,
+    );
+
+    const outcome = await createPaymentService(built).pay({ ...REQUEST, amountAtomic: '2000000' });
+
+    expect(outcome.outcome === 'refused' && outcome.reason).toContain('above the limit');
+    expect(journal).not.toContain('submit');
+    // Nothing recorded either: a refusal before signing costs no fee and
+    // leaves no live record.
+    expect(journal).not.toContain('write:recorded');
+  });
+
+  it('allows an amount exactly at the cap', async () => {
+    const built = parts({
+      priceAtomic: '1000000',
+      settings: { playerAccount: PLAYER, paymentCapAtomic: '1000000' },
+    });
+
+    const outcome = await createPaymentService(built).pay({ ...REQUEST, amountAtomic: '1000000' });
+
+    expect(outcome.outcome).toBe('paid');
+  });
+
+  it('refuses when the balance does not cover the amount, before signing', async () => {
+    const journal: Journal = [];
+    const built = parts({}, journal);
+
+    const outcome = await createPaymentService({
+      ...built,
+      chain: { ...built.chain, holding: () => Promise.resolve({ outcome: 'holds', atomic: '1' }) },
+    }).pay(REQUEST);
+
+    expect(outcome.outcome === 'refused' && outcome.reason).toContain('does not hold enough');
+    expect(journal).not.toContain('submit');
+  });
+
+  it('refuses, distinguishably, when the balance cannot be read', async () => {
+    const built = parts();
+
+    const outcome = await createPaymentService({
+      ...built,
+      chain: {
+        ...built.chain,
+        holding: () => Promise.resolve({ outcome: 'could-not-read', reason: 'down' }),
+      },
+    }).pay(REQUEST);
+
+    // Not the same as a balance that was read and found wanting.
+    expect(outcome.outcome === 'refused' && outcome.reason).toContain('could not be read');
+  });
+
+  it('never names the configured cap in a refusal', async () => {
+    const built = parts({
+      priceAtomic: '9000000',
+      settings: { playerAccount: PLAYER, paymentCapAtomic: '7777777' },
+    });
+
+    const outcome = await createPaymentService(built).pay({ ...REQUEST, amountAtomic: '9000000' });
+
+    expect(JSON.stringify(outcome)).not.toContain('7777777');
+  });
+});
+
+describe('confirming against the chain', () => {
+  const chainSaying = (...answers: readonly Settlement[]): ChainClient => {
+    let next = 0;
+    return {
+      check: () => Promise.resolve({ reachable: false, reason: 'not asked here' }),
+      settlement: () => {
+        const answer = answers[Math.min(next, answers.length - 1)];
+        next += 1;
+        return Promise.resolve(answer as Settlement);
+      },
+      holding: () => Promise.resolve({ outcome: 'holds', atomic: '100000000' }),
+    };
+  };
+
+  it('reports paid when the chain records success', async () => {
+    await expect(confirm(chainSaying({ outcome: 'settled' }), TRANSACTION)).resolves.toEqual({
+      outcome: 'paid',
+      transaction: TRANSACTION,
+    });
+  });
+
+  it('reports failed only when the chain records a rejection', async () => {
+    const outcome = await confirm(
+      chainSaying({ outcome: 'not-settled', reason: 'rejected' }),
+      TRANSACTION,
+    );
+
+    expect(outcome.outcome).toBe('failed');
+  });
+
+  it('reports pending, not failed, when it cannot confirm', async () => {
+    const outcome = await confirm(
+      chainSaying({ outcome: 'could-not-confirm', reason: 'not final yet' }),
+      TRANSACTION,
+    );
+
+    // The money may have moved. This is the assertion that keeps a successful
+    // payment from ever being called failed.
+    expect(outcome.outcome).toBe('pending');
+    expect(outcome.outcome === 'pending' && outcome.transaction).toBe(TRANSACTION);
+  });
+
+  it('settles on a later look when the first was inconclusive', async () => {
+    const outcome = await confirm(
+      chainSaying(
+        { outcome: 'could-not-confirm', reason: 'not final yet' },
+        { outcome: 'settled' },
+      ),
+      TRANSACTION,
+    );
+
+    expect(outcome.outcome).toBe('paid');
+  });
+
+  it('is bounded, returning even when every answer is inconclusive', async () => {
+    // No loop that can repeat without a bound.
+    const outcome = await confirm(
+      chainSaying({ outcome: 'could-not-confirm', reason: 'never final' }),
+      TRANSACTION,
+      3,
+    );
+
+    expect(outcome.outcome).toBe('pending');
+  });
+
+  it('ignores the facilitator and asks the chain', async () => {
+    const journal: Journal = [];
+    const built = parts({}, journal);
+
+    // The submitter says it worked; the chain disagrees. The chain wins.
+    const outcome = await createPaymentService({
+      ...built,
+      chain: {
+        ...built.chain,
+        settlement: () => Promise.resolve({ outcome: 'not-settled', reason: 'rejected' }),
+      },
+    }).pay(REQUEST);
+
+    expect(outcome.outcome).toBe('failed');
+  });
+
+  it('leaves an unconfirmed payment pending in the ledger, with its transaction', async () => {
+    const built = parts();
+
+    const outcome = await createPaymentService({
+      ...built,
+      chain: {
+        ...built.chain,
+        settlement: () => Promise.resolve({ outcome: 'could-not-confirm', reason: 'not final' }),
+      },
+    }).pay(REQUEST);
+
+    expect(outcome.outcome).toBe('pending');
+    expect(built.records.at(-1)).toMatchObject({
+      stage: 'pending-unknown',
+      transaction: TRANSACTION,
+    });
+  });
+
+  it('never reports a failure for a payment with no chain-recorded rejection', async () => {
+    // A failure implies either nothing submitted, or the chain rejecting it.
+    for (const settlement of [
+      { outcome: 'could-not-confirm', reason: 'not final' },
+      { outcome: 'settled' },
+    ] as const) {
+      const built = parts();
+      const outcome = await createPaymentService({
+        ...built,
+        chain: { ...built.chain, settlement: () => Promise.resolve(settlement) },
+      }).pay(REQUEST);
+
+      expect(outcome.outcome).not.toBe('failed');
+    }
+  });
+});
+
+describe('resolving what a previous run left behind', () => {
+  it('settles a submitted record by reading the chain, submitting nothing', async () => {
+    const journal: Journal = [];
+    const built = parts({}, journal);
+    built.records.push({
+      order: 'order-9',
+      stage: 'submitted',
+      amount: '250000',
+      payee: PAYEE,
+      transaction: TRANSACTION,
+    });
+
+    const resolved = await createPaymentService(built).resolveOutstanding();
+
+    expect(resolved).toEqual([{ outcome: 'paid', transaction: TRANSACTION }]);
+    expect(journal).not.toContain('submit');
+    expect(built.records.at(-1)).toMatchObject({ order: 'order-9', stage: 'settled' });
+  });
+
+  it('resolves a pending-unknown record to rejected when the chain says so', async () => {
+    const built = parts();
+    built.records.push({
+      order: 'order-9',
+      stage: 'pending-unknown',
+      amount: '250000',
+      payee: PAYEE,
+      transaction: TRANSACTION,
+    });
+
+    const resolved = await createPaymentService({
+      ...built,
+      chain: {
+        ...built.chain,
+        settlement: () => Promise.resolve({ outcome: 'not-settled', reason: 'rejected' }),
+      },
+    }).resolveOutstanding();
+
+    expect(resolved[0]?.outcome).toBe('failed');
+  });
+
+  it('leaves a record with no transaction alone, and submits nothing', async () => {
+    const journal: Journal = [];
+    const built = parts({}, journal);
+    // `recorded` with no transaction: it may or may not have been submitted,
+    // and submitting to find out is exactly the double payment to avoid.
+    built.records.push({ order: 'order-9', stage: 'submitted', amount: '250000', payee: PAYEE });
+
+    const resolved = await createPaymentService(built).resolveOutstanding();
+
+    expect(resolved).toEqual([]);
+    expect(journal).not.toContain('submit');
+  });
+
+  it('has nothing to do when the ledger cannot be read', async () => {
+    const built = parts();
+
+    const resolved = await createPaymentService({
+      ...built,
+      ledger: {
+        ...built.ledger,
+        unresolved: () => Promise.resolve({ outcome: 'unavailable', reason: 'unreadable' }),
+      },
+    }).resolveOutstanding();
+
+    expect(resolved).toEqual([]);
+  });
+});

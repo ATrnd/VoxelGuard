@@ -10,6 +10,7 @@ import { createBadgeCheck } from './badge-check.js';
 import { createChainClient } from './chain.js';
 import { describeProblems, readSettings } from './config.js';
 import { createHttpServer, LISTEN_ADDRESS } from './http.js';
+import { createPaying } from './paying.js';
 import { createRegistryClient } from './registry.js';
 import { startupLine } from './startup.js';
 
@@ -22,11 +23,18 @@ if (result.outcome !== 'ok') {
   process.exitCode = 1;
 } else {
   const settings = result.settings;
-  const server = createHttpServer(
-    settings,
-    createChainClient(settings),
-    createBadgeCheck(createRegistryClient(settings)),
-  );
+  const chain = createChainClient(settings);
+  const registry = createRegistryClient(settings);
+  const badges = createBadgeCheck(registry);
+
+  const paying = await createPaying(settings, chain, badges, registry);
+
+  // Anything a previous run left in flight is settled by reading the chain,
+  // never by submitting again. Done before listening, so no new payment can
+  // race a record that is still being resolved.
+  await paying.payments.resolveOutstanding();
+
+  const server = createHttpServer(settings, chain, badges, paying.payments);
 
   server.listen(settings.port, LISTEN_ADDRESS, () => {
     // The port and the network are the only setting values permitted here, and

@@ -72,13 +72,13 @@ fails, stop and report it — do not work around it.**
 - [x] 5.1 Add a durable payment record keyed by order reference, with states
       recorded / submitted / settled / rejected / pending-unknown — verify unit
       tests cover each transition and that the file survives being reopened
-- [ ] 5.2 Write the record before anything is submitted — verify a check that
+- [x] 5.2 Write the record before anything is submitted — verify a check that
       fails if submission happens first, by asserting write order rather than
       only the end state
 - [x] 5.3 Refuse a second payment for an order with any record but `rejected` —
       verify checks for settled, in-flight and recorded, each refusing without
       submitting
-- [ ] 5.4 Resolve a `submitted` or `pending-unknown` record on startup by
+- [x] 5.4 Resolve a `submitted` or `pending-unknown` record on startup by
       reading the chain, never by submitting again — verify a check that starts
       with a planted record and asserts nothing is submitted
 - [x] 5.5 Verify a refusal before signing is distinguishable in the ledger from
@@ -94,7 +94,7 @@ fails, stop and report it — do not work around it.**
 - [x] 6.2 Add a read-only balance question for the payer's EUDemo holding
       through the same seam — verify a check covering sufficient, insufficient
       and could-not-read
-- [ ] 6.3 Refuse before signing when the amount exceeds the configured
+- [x] 6.3 Refuse before signing when the amount exceeds the configured
       per-payment cap, or the balance does not cover it — verify both refuse
       with nothing signed, and that the cap's configured value is not printed
 - [x] 6.4 Add the payer module holding the player's key and signing against the
@@ -108,51 +108,51 @@ fails, stop and report it — do not work around it.**
 
 ## 7. Confirming settlement
 
-- [ ] 7.1 Confirm settlement by reading the chain and ignoring the
+- [x] 7.1 Confirm settlement by reading the chain and ignoring the
       facilitator's `success` — verify a check where the facilitator reports
       success and the chain disagrees, and the payment is **not** reported paid
-- [ ] 7.2 Wrap every wait in our own deadline, as `chain.ts` does, with a
+- [x] 7.2 Wrap every wait in our own deadline, as `chain.ts` does, with a
       bounded number of confirmation attempts — verify a check where
       confirmation never finalises returns within the deadline and clears its
       timer
-- [ ] 7.3 Report an unconfirmed settlement as pending and unknown, carrying the
+- [x] 7.3 Report an unconfirmed settlement as pending and unknown, carrying the
       transaction hash — verify it is reported neither as failed nor as
       successful, and that the three outcomes are not interchangeable
-- [ ] 7.4 Resolve a pending payment by re-reading the chain — verify a check
+- [x] 7.4 Resolve a pending payment by re-reading the chain — verify a check
       that a pending record becomes settled or rejected from what the chain
       says, with nothing submitted
-- [ ] 7.5 Verify a payment that went through is never reported as failed — add a
+- [x] 7.5 Verify a payment that went through is never reported as failed — add a
       check asserting that a failure implies either nothing submitted or a
       chain-recorded rejection
 
 ## 8. The server's paying request
 
-- [ ] 8.1 Move the payment request and result into
+- [x] 8.1 Move the payment request and result into
       `@voxel-guard/shared-types` — verify `npm run check` passes with no
       behaviour change and nothing that runs was added to the package
-- [ ] 8.2 Add `POST /pay` to `server/src/http.ts`, taking an order reference,
+- [x] 8.2 Add `POST /pay` to `server/src/http.ts`, taking an order reference,
       the agent and the amount — verify `http.test.ts` covers the success answer
-- [ ] 8.3 Re-establish the agent as legit by asking the registry at the moment
+- [x] 8.3 Re-establish the agent as legit by asking the registry at the moment
       of paying — verify a check where an agent legit earlier no longer
       verifies, and no payment is made
-- [ ] 8.4 Reject a request carrying its own outcome, a key, an account, a
+- [x] 8.4 Reject a request carrying its own outcome, a key, an account, a
       recipient or a choice of payer — verify each is rejected rather than
       ignored, in the failing direction, mirroring `/verify`'s rejection tests
-- [ ] 8.5 Refuse the payment when the browser's amount disagrees with the
+- [x] 8.5 Refuse the payment when the browser's amount disagrees with the
       server's price for that order — verify the mismatch is refused and the
       reason says so
-- [ ] 8.6 Verify the no-leak requirement still holds for the new route — assert
+- [x] 8.6 Verify the no-leak requirement still holds for the new route — assert
       neither key appears in any response body or log line on success or failure
 
 ## 9. The browser's payment port
 
-- [ ] 9.1 Add a real `PaymentPort` in `web/src/services`, mirroring
+- [x] 9.1 Add a real `PaymentPort` in `web/src/services`, mirroring
       `services/verification.ts` — verify its tests cover paid, failed, pending
       and unreachable, each as a value
-- [ ] 9.2 Verify the game core is untouched by this change — confirm
+- [x] 9.2 Verify the game core is untouched by this change — confirm
       `web/src/game` has no new import and the `payment` capability's existing
       tests still pass unchanged
-- [ ] 9.3 Confirm the layer rules still hold — verify `npm run lint` passes and
+- [x] 9.3 Confirm the layer rules still hold — verify `npm run lint` passes and
       no `@x402` import reaches `web/src/game` or the dev page
 
 ## 10. The real round trip, and the real chain
