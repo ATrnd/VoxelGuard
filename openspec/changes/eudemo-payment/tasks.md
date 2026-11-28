@@ -171,7 +171,7 @@ fails, stop and report it — do not work around it.**
       top of** its exclusion from `npm run check` and the pre-commit hook —
       verify it skips without the setting and that the exclusion is asserted,
       not assumed
-- [ ] 10.5 Run the live check by hand once with the opt-in set, paying a small
+- [x] 10.5 Run the live check by hand once with the opt-in set, paying a small
       EUDemo amount, and confirm on chain that EUDemo moved from the player to
       1309's wallet, that VG Facilitator's EUDemo holding is still nil, and that
       its CCD fell by the fee only

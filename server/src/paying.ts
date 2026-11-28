@@ -14,6 +14,7 @@
 
 import { buildBasicAccountSigner } from '@concordium/web-sdk';
 import { CONCORDIUM_TESTNET_CAIP2, toConcordiumFacilitatorSigner } from '@x402/concordium';
+import { fileURLToPath } from 'node:url';
 
 import type { BadgeCheck } from './badge-check.js';
 import type { ChainClient } from './chain.js';
@@ -27,8 +28,21 @@ import { createPaymentService, type PaymentService } from './payment.js';
 import { MARKET_DATA_REPORT_ATOMIC, type Price } from './price.js';
 import type { RegistryClient } from './registry.js';
 
-/** Where the payment ledger lives. Beside the server, which owns it. */
-export const LEDGER_PATH = 'server/.payments.jsonl';
+/**
+ * Where the payment ledger lives: beside the server, which owns it.
+ *
+ * **Absolute, and derived from this module's own location.** It was once
+ * written as the relative `'server/.payments.jsonl'`, and the first live
+ * payment landed it in `server/server/` because the test runner's working
+ * directory was `server/`. A cwd-relative ledger is worse than no ledger: a
+ * process started from a different directory reads an *empty* one and would
+ * pay an already-paid order a second time, which is the single thing the
+ * ledger exists to prevent.
+ *
+ * `../` from both `src/` and the built `dist/` is the `server/` directory, so
+ * running from source and running the build agree on the file.
+ */
+export const LEDGER_PATH = fileURLToPath(new URL('../.payments.jsonl', import.meta.url));
 
 /**
  * Build the paying side, and the two services it needs listening.

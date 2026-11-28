@@ -11,6 +11,9 @@ build/
 .env.*
 !.env.example
 
+# the server's payment ledger — local runtime state, never the repo's
+.payments.jsonl
+
 # tooling caches
 .vite/
 coverage/
