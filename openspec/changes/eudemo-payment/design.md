@@ -110,6 +110,111 @@ not confirm** (the chain was unreachable, or the deadline passed). The third is
 not a failed payment and must never be reported as one — the project's "an
 outage is never a verdict" rule, applied to money.
 
+### The payee comes from the registry, in a second question
+
+Probed against the real registry while planning this change: `check_badge`'s
+payload carries `token_id`, `on_chain.owner_account`, the card hash and the
+checks — but **no payment wallet**. CIS-8004 keeps the payment-routing wallet
+separately, reachable as `get_agent_wallet(token_id)` ("Base58 AccountAddress to
+route payments to", null when unset). `agent_of(token_id)` returns it alongside
+the rest of the record in one call.
+
+So establishing where to pay is a second question to the registry, keyed by the
+`token_id` that `check_badge` already returned — no address-to-id mapping
+needed. It goes through the existing `RegistryClient` seam rather than a new
+path to the registry.
+
+**A trap worth naming:** for agent 1309 the payment wallet and the owner account
+are *the same address* (`3X1Ko…`). An implementation that wrongly read
+`owner_account` would therefore pass every test against the cast and be wrong
+for any agent that routes payments elsewhere. The spec requires the value to
+come from the wallet answer, and the fixture used to prove it must have wallet ≠
+owner — otherwise the test cannot fail. This is the same shape of defect the
+project has already been bitten by once, when every cast member shared the legit
+agent's token.
+
+Both cast wallets were checked on chain: 1309's wallet and 1484's wallet each
+hold 100 EUDemo and are on its allow list, so a payee can actually receive.
+
+### The agent verifies again at the moment of paying
+
+The browser's `LegitAgent` type makes an unverified payment unexpressible *in
+the browser*. That is a guarantee about the game core, not about the server: the
+server's `/pay` is reachable without the browser, and a type in `web` constrains
+nothing on the wire. So the server asks the registry again before paying, and
+the verdict it acts on is the one it just established.
+
+This means a payment costs two registry round trips plus the chain reads. That
+is accepted: a stale verdict moving money is the thing being prevented, and the
+registry's own timeout already bounds it.
+
+_Alternative considered:_ trust the verdict from the round's earlier
+verification, passed through the request. Rejected — it is a verdict arriving
+from outside, which `/verify` already refuses on principle, and it would make a
+revoked badge payable for as long as a page stayed open.
+
+### A payment is recorded on disk before it is submitted
+
+An order must never be paid twice, including across a restart, so the record has
+to be durable and has to be written *before* submission. Written after, a crash
+between submitting and recording loses the payment entirely — the worst case,
+because the money moved and nothing knows.
+
+The record is keyed by order reference and moves through: **recorded →
+submitted (with the transaction hash) → settled / rejected / pending-unknown**.
+A payment attempt for an order that already has a record in any state other than
+rejected is refused without submitting. On startup, any record left `submitted`
+or `pending-unknown` is resolved by reading the chain — never by submitting
+again.
+
+This is the project's first durable state, and it is deliberately **not** the
+order book. The orders obligation in `docs/HANDOFF.md` is about the player's
+order surviving a reload; this is a payment ledger the server owns, which the
+browser never reads. Conflating them would put the game's state in the server.
+A file holding one JSON record per order is enough; nothing here needs a
+database, and the format should be dull because the log change may later want to
+read it.
+
+_Alternative considered:_ in-memory guard against double payment. Rejected
+outright by the requirement — it cannot survive a restart, which is precisely
+when a double payment is most likely.
+
+### A cap and a balance check, before signing
+
+Two separate limits, deliberately both:
+
+- **The client-side `spendControls` cap** filters what a payer will accept from
+  a merchant's demand. It guards against a merchant demanding too much.
+- **A server-side per-payment cap**, configured, checked before signing. It
+  guards against our own code computing a wrong price. `spendControls` cannot
+  do this job, because the same process is stating the demand.
+
+The balance check reads the payer's EUDemo balance before signing and refuses if
+it does not cover the amount. Refusing early turns "the transaction was
+rejected on chain, fee spent" into "we did not try". Reading the balance is the
+same read-only PLT account query used to plan this change, and needs no key.
+
+A refusal names the cap without printing its configured value, matching
+`Problem`'s discipline in `config.ts`.
+
+### Payer, merchant and facilitator are three modules, not three roles
+
+Each is its own module with its own entry point, and they talk over HTTP:
+
+- the **merchant** answers `402` with the requirements and verifies the payment,
+- the **payer** holds the player's key and signs against those requirements,
+- the **facilitator** holds the fee-paying key and submits to the chain.
+
+`@x402/concordium` has an export per role (`./exact/client`, `./exact/server`,
+`./exact/facilitator`), so this follows the library's own seams rather than
+inventing a split. Collapsing them would make the `402` round trip a function
+call, and the protocol-level check meaningless — the very thing task group 1's
+gate and the round-trip test exist to prevent.
+
+The cost is honest: three modules and real sockets in tests are more setup than
+one function. The benefit is that each can be replaced by a real external
+party — which is what change 2, agent 1309 as its own service, will need.
+
 ### Our own deadline wraps the library's
 
 `@x402/concordium` ships `DEFAULT_FINALIZATION_TIMEOUT_MS = 60000`. It is passed
@@ -197,25 +302,46 @@ drifts from the library is a silent 402 loop.
   reason should make that legible.
 - **Two sources for one price** (server's and browser's) → mitigated by refusing
   on mismatch rather than preferring one silently.
+- **1309's payment wallet equals its owner account** → a wrong implementation
+  passes against the cast. The fixture proving the payee's source must have
+  wallet ≠ owner, so the test can fail.
+- **The ledger is written before submission, so a crash can leave a record with
+  no transaction** → that state is `recorded`, and resolving it means reading
+  the chain for the payer's recent transactions rather than assuming either way.
+  The conservative reading is that it may have been submitted, so it blocks a
+  second attempt until resolved — a stuck order is better than a double payment.
+- **A refused payment leaves a record** → only `rejected` records permit a
+  retry, so a refusal before signing must be distinguishable in the ledger from
+  a submitted-and-rejected transaction, or a legitimate retry becomes
+  impossible.
+- **Three modules and real sockets make tests slower and more fragile** → they
+  stay off the standard check's critical path where possible, and the live
+  payment check is opt-in twice over (see tasks).
 
 ## Migration Plan
 
-Nothing to migrate: no persisted payment data exists, and the stand-in stays for
-the dev harness. The real port is wired only in the player direction, which is
-still unreachable until delivery is real — so this change can land without being
-reachable by a player, and be exercised by the harness and the live check.
+There is nothing to migrate *into*: this change introduces the payment ledger,
+so the first run starts with an empty one and every record it reads is one it
+wrote. The stand-in stays for the dev harness. The real port is wired only in
+the player direction, which is still unreachable until delivery is real — so
+this change can land without being reachable by a player, and be exercised by
+the harness and the live check.
 
-Rolling back is removing the route and the settings; no on-chain state is ours
-to undo.
+Rolling back means removing the route and the settings. The ledger file is then
+orphaned rather than wrong, and must be read before being deleted: a record left
+`submitted` or `pending-unknown` may name a transaction that moved real value.
+No on-chain state is ours to undo.
 
 ## Open Questions
 
 - **Where the merchant's price for an order comes from.** This change needs one
   price for the one service in scope, so a constant is enough. A real price list
   belongs with the service catalogue, which does not exist yet.
-- **What happens to an unconfirmed payment on reload.** Orders do not survive a
-  page reload today, so there is nowhere to record "paid but unconfirmed". This
-  is the persisted-order-book obligation, not this change's.
+- **Where the ledger file lives, and what prunes it.** The server owns it and
+  nothing else reads it yet, so a path beside the server's own files is enough.
+  Nothing prunes it in this change; it grows by one record per order, which at
+  demo scale is not a problem worth solving before the log change decides
+  whether it wants to read the same file.
 - **Whether a payment's individual steps reach the hash-chained log.** The same
   question the verification change deliberately left to the log change, and it
   stays there.

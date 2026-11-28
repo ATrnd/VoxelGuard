@@ -28,7 +28,20 @@ being enforced by code.
   `spendControls: false` is never used — it disables every cap at once.
 - **Settlement is confirmed by re-reading the chain**, never by trusting the
   facilitator's report. A facilitator that says `success` is a claim; the
-  transaction on the chain is the fact.
+  transaction on the chain is the fact. A settlement that times out is **pending
+  and unknown**, resolved by re-reading the chain later — never reported as a
+  failure, because a payment that went through must never be called failed.
+- **The payee is the agent's own on-chain payment wallet**, established by the
+  server from the registry, never taken from the request. CIS-8004 has a
+  first-class payment-routing wallet for exactly this.
+- **The server establishes the agent as legit again at the moment of paying.**
+  A verdict the browser reached earlier never moves money.
+- **A payment is recorded on disk before it is submitted**, so an order cannot
+  be paid twice even if the server restarts mid-payment.
+- **A per-payment cap and a balance check before signing**, on top of the
+  client-side spend controls.
+- **Payer, merchant and facilitator are separate modules** speaking real x402
+  over HTTP to one another, not three roles collapsed into one process.
 - **Every wait has our own overall deadline**, wrapping the library's 60 s
   finalization default, as `server/src/chain.ts` already does for the node. No
   polling loop that can run forever.
@@ -54,9 +67,14 @@ specified yet and is never invented here.
 
 ### Modified Capabilities
 
-- `server-runtime`: a new request that pays for an order, two new required
-  settings holding keys, and the rule that a paying request carries no key and
-  no account.
+- `server-runtime`: a new request that pays for an order; four new required
+  settings, two of them keys; the rule that a paying request carries no key,
+  account or verdict; re-establishing the agent as legit at the moment of
+  paying; and the payee coming from the registry rather than the request.
+- `agent-badge-check`: the registry is now also asked for the agent's
+  payment-routing wallet. That capability owns what the registry is asked and
+  what each answer means, and this adds a question to it. An unset wallet is not
+  a verdict about the agent, and the wallet is never inferred from the owner.
 
 The `shared-types` capability is **not** modified, though this change is what
 finally moves the payment request and result into the shared package. That move

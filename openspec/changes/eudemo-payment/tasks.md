@@ -25,16 +25,17 @@ fails, stop and report it — do not work around it.**
 ## 2. Settings and secrets
 
 - [ ] 2.1 Add `CCD_PLAYER_ACCOUNT`, `CCD_PLAYER_SIGNING_KEY`,
-      `CCD_FACILITATOR_ACCOUNT` and `CCD_FACILITATOR_SIGNING_KEY` to
-      `server/src/config.ts` as required settings with no defaults — verify
-      `config.test.ts` covers each one absent and each one malformed
-- [ ] 2.2 Verify a refusal names the four settings and leaks nothing — add a
+      `CCD_FACILITATOR_ACCOUNT`, `CCD_FACILITATOR_SIGNING_KEY` and the
+      per-payment cap to `server/src/config.ts` as required settings with no
+      defaults — verify `config.test.ts` covers each one absent and each one
+      malformed
+- [ ] 2.2 Verify a refusal names the new settings and leaks nothing — add a
       check asserting no part of a planted key's value appears in
       `describeProblems`' output, in the failing direction
-- [ ] 2.3 Add the four settings to `.env.example` with placeholder values only,
-      and verify by grepping the tracked file for anything key-shaped
-- [ ] 2.4 Note in `.env.example` that the two keys are pasted by the user and
-      that `.env` is git-ignored — verify `git check-ignore .env` confirms it
+- [ ] 2.3 **STOP HERE AND TELL THE USER.** Add the settings to `.env.example`
+      with placeholder values only, note that the two keys are pasted by the
+      user, and verify by grepping the tracked file for anything key-shaped and
+      confirming `git check-ignore .env`
 
 ## 3. Prices that cannot be money strings
 
@@ -48,82 +49,144 @@ fails, stop and report it — do not work around it.**
       `parsePrice`'s short-circuit — verify a reader can tell why without
       opening the library
 
-## 4. Paying, and confirming it on the chain
+## 4. Where to pay, established from the registry
 
-- [ ] 4.1 Extend the `ChainClient` seam in `server/src/chain.ts` with a
+- [ ] 4.1 Add a registry question for an agent's payment-routing wallet through
+      the existing `RegistryClient` seam, answering wallet / no wallet / outage
+      as a value — verify unit tests cover all three without a network
+- [ ] 4.2 Verify an unset wallet leaves the badge verdict untouched — add a
+      check that an agent with a valid badge and no wallet is still legit and
+      merely unpayable
+- [ ] 4.3 Verify the payee comes from the wallet answer and never the owner
+      account — **the fixture MUST have wallet ≠ owner**, since the cast's 1309
+      has them equal and an owner-reading bug would pass otherwise
+- [ ] 4.4 Add the wallet question to the live registry check and confirm by hand
+      that 1309 answers with its wallet — verify it is in the opt-in network
+      suite, not the standard check
+
+## 5. The payment ledger
+
+- [ ] 5.1 Add a durable payment record keyed by order reference, with states
+      recorded / submitted / settled / rejected / pending-unknown — verify unit
+      tests cover each transition and that the file survives being reopened
+- [ ] 5.2 Write the record before anything is submitted — verify a check that
+      fails if submission happens first, by asserting write order rather than
+      only the end state
+- [ ] 5.3 Refuse a second payment for an order with any record but `rejected` —
+      verify checks for settled, in-flight and recorded, each refusing without
+      submitting
+- [ ] 5.4 Resolve a `submitted` or `pending-unknown` record on startup by
+      reading the chain, never by submitting again — verify a check that starts
+      with a planted record and asserts nothing is submitted
+- [ ] 5.5 Verify a refusal before signing is distinguishable in the ledger from
+      a submitted-and-rejected transaction, so a legitimate retry is still
+      possible
+
+## 6. Paying, capped and checked
+
+- [ ] 6.1 Extend the `ChainClient` seam in `server/src/chain.ts` with a
       read-only transaction-status question answering settled / not settled /
       could-not-confirm as a value — verify `chain.test.ts` covers all three
       through a stand-in `NodeReader`, never throwing
-- [ ] 4.2 Add the payment module: build the price, make the x402 payment with
-      the facilitator sponsoring the CCD fee, and return the transaction hash —
-      verify a stand-in facilitator exercises the success path
-- [ ] 4.3 Confirm settlement by reading the chain and ignoring the
+- [ ] 6.2 Add a read-only balance question for the payer's EUDemo holding
+      through the same seam — verify a check covering sufficient, insufficient
+      and could-not-read
+- [ ] 6.3 Refuse before signing when the amount exceeds the configured
+      per-payment cap, or the balance does not cover it — verify both refuse
+      with nothing signed, and that the cap's configured value is not printed
+- [ ] 6.4 Add the payer module holding the player's key and signing against the
+      merchant's requirements — verify its tests cover a signed payment and a
+      refused demand
+- [ ] 6.5 Add the facilitator module holding the fee-paying key and submitting
+      to the chain — verify a stand-in exercises submission and that it never
+      holds EUDemo
+- [ ] 6.6 Add the merchant module answering `402` with the requirements and
+      verifying the payment — verify its tests cover the unpaid and paid answers
+
+## 7. Confirming settlement
+
+- [ ] 7.1 Confirm settlement by reading the chain and ignoring the
       facilitator's `success` — verify a check where the facilitator reports
       success and the chain disagrees, and the payment is **not** reported paid
-- [ ] 4.4 Wrap every wait in our own deadline, as `chain.ts` does, with a
+- [ ] 7.2 Wrap every wait in our own deadline, as `chain.ts` does, with a
       bounded number of confirmation attempts — verify a check where
-      confirmation never finalises returns unconfirmed within the deadline and
-      clears its timer
-- [ ] 4.5 Verify "could not confirm" stays distinct from "did not happen" and
-      carries the transaction hash — add a check asserting the two outcomes are
-      not interchangeable
+      confirmation never finalises returns within the deadline and clears its
+      timer
+- [ ] 7.3 Report an unconfirmed settlement as pending and unknown, carrying the
+      transaction hash — verify it is reported neither as failed nor as
+      successful, and that the three outcomes are not interchangeable
+- [ ] 7.4 Resolve a pending payment by re-reading the chain — verify a check
+      that a pending record becomes settled or rejected from what the chain
+      says, with nothing submitted
+- [ ] 7.5 Verify a payment that went through is never reported as failed — add a
+      check asserting that a failure implies either nothing submitted or a
+      chain-recorded rejection
 
-## 5. The server's paying request
+## 8. The server's paying request
 
-- [ ] 5.1 Move the payment request and result into
+- [ ] 8.1 Move the payment request and result into
       `@voxel-guard/shared-types` — verify `npm run check` passes with no
       behaviour change and nothing that runs was added to the package
-- [ ] 5.2 Add `POST /pay` to `server/src/http.ts`, taking an order reference,
+- [ ] 8.2 Add `POST /pay` to `server/src/http.ts`, taking an order reference,
       the agent and the amount — verify `http.test.ts` covers the success answer
-- [ ] 5.3 Reject a request carrying its own outcome, a key, an account, or a
-      choice of payer — verify each is rejected rather than ignored, in the
-      failing direction, mirroring `/verify`'s rejection tests
-- [ ] 5.4 Refuse the payment when the browser's amount disagrees with the
+- [ ] 8.3 Re-establish the agent as legit by asking the registry at the moment
+      of paying — verify a check where an agent legit earlier no longer
+      verifies, and no payment is made
+- [ ] 8.4 Reject a request carrying its own outcome, a key, an account, a
+      recipient or a choice of payer — verify each is rejected rather than
+      ignored, in the failing direction, mirroring `/verify`'s rejection tests
+- [ ] 8.5 Refuse the payment when the browser's amount disagrees with the
       server's price for that order — verify the mismatch is refused and the
       reason says so
-- [ ] 5.5 Verify the no-leak requirement still holds for the new route — assert
+- [ ] 8.6 Verify the no-leak requirement still holds for the new route — assert
       neither key appears in any response body or log line on success or failure
 
-## 6. The browser's payment port
+## 9. The browser's payment port
 
-- [ ] 6.1 Add a real `PaymentPort` in `web/src/services`, mirroring
-      `services/verification.ts` — verify its tests cover paid, failed and
-      unreachable, each as a value
-- [ ] 6.2 Verify the game core is untouched by this change — confirm
+- [ ] 9.1 Add a real `PaymentPort` in `web/src/services`, mirroring
+      `services/verification.ts` — verify its tests cover paid, failed, pending
+      and unreachable, each as a value
+- [ ] 9.2 Verify the game core is untouched by this change — confirm
       `web/src/game` has no new import and the `payment` capability's existing
       tests still pass unchanged
-- [ ] 6.3 Confirm the layer rules still hold — verify `npm run lint` passes and
+- [ ] 9.3 Confirm the layer rules still hold — verify `npm run lint` passes and
       no `@x402` import reaches `web/src/game` or the dev page
 
-## 7. The real round trip, and the real chain
+## 10. The real round trip, and the real chain
 
-- [ ] 7.1 Add a round-trip check over a real socket on an ephemeral port: unpaid
-      request, assert the payment-required answer and its requirements, repeat
-      with the signature — verify it fails when the payment header is withheld
-- [ ] 7.2 Read the protocol header names from `@x402/core` rather than string
+- [ ] 10.1 Add a round-trip check over a real socket on an ephemeral port:
+      unpaid request, assert the payment-required answer and its requirements,
+      repeat with the signature — verify it fails when the payment header is
+      withheld
+- [ ] 10.2 Verify the three parties reach each other only over HTTP — assert
+      each is separately addressable and that replacing one leaves the others
+      untouched
+- [ ] 10.3 Read the protocol header names from `@x402/core` rather than string
       literals — verify by asserting the check and the implementation reference
       the same exported names
-- [ ] 7.3 Add a live payment check to the existing `npm run test:network`
-      command, paying a small EUDemo amount — verify it is excluded from
-      `npm run check` and the pre-commit hook, and that the exclusion is
-      asserted, not assumed
-- [ ] 7.4 Run the live check by hand once and confirm on chain that EUDemo moved
-      player to merchant, that VG Facilitator's EUDemo holding is still nil, and
-      that its CCD fell by the fee only
-- [ ] 7.5 Play a round by hand in the browser against the real server and
+- [ ] 10.4 Gate the live payment check behind an explicit opt-in setting **on
+      top of** its exclusion from `npm run check` and the pre-commit hook —
+      verify it skips without the setting and that the exclusion is asserted,
+      not assumed
+- [ ] 10.5 Run the live check by hand once with the opt-in set, paying a small
+      EUDemo amount, and confirm on chain that EUDemo moved from the player to
+      1309's wallet, that VG Facilitator's EUDemo holding is still nil, and that
+      its CCD fell by the fee only
+- [ ] 10.6 Play a round by hand in the browser against the real server and
       confirm a payment succeeds end to end — the project's standing by-hand
       step, because a stand-in and the real thing can disagree about what
       decides an answer
 
-## 8. Integration
+## 11. Integration
 
-- [ ] 8.1 Run `npm run check` and verify every test passes with no network
-      required
-- [ ] 8.2 Update `README.md` with how to run a real payment and which settings
-      it needs — verify the documented commands run as written
-- [ ] 8.3 Verify the four settings are the only new required ones, and that a
-      fresh clone with `.env.example` copied and the two keys pasted starts the
-      server
+- [ ] 11.1 Run `npm run check` and verify every test passes with no network
+      required and no opt-in set
+- [ ] 11.2 Update `README.md` with how to run a real payment, which settings it
+      needs and how to set the live check's opt-in — verify the documented
+      commands run as written
+- [ ] 11.3 Verify a fresh clone with `.env.example` copied and the two keys
+      pasted starts the server, and that a missing ledger file is created rather
+      than fatal
 
 ## Workflow follow-up
 
