@@ -56,6 +56,10 @@ function badgesThatSay(result: Awaited<ReturnType<BadgeCheck['check']>>): BadgeC
       badges.calls += 1;
       return Promise.resolve(result);
     },
+    establish: () => {
+      badges.calls += 1;
+      return Promise.resolve({ result, tokenId: '1309' });
+    },
   };
   return badges;
 }

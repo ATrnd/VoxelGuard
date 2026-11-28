@@ -13,7 +13,7 @@
  * unexpected is the same as the registry being down, which the game already
  * treats as an outage the player can retry.
  *
- * Read-only: the one tool it names is `check_badge`.
+ * Read-only: the two tools it names are `check_badge` and `get_agent_wallet`.
  *
  * See openspec/specs/agent-badge-check.
  */
@@ -43,6 +43,14 @@ export type RegistrySettings = {
 export type RegistryClient = {
   /** Ask the registry about one badge. Answers with a value either way. */
   readonly checkBadge: (tokenAddress: string) => Promise<RegistryAnswer>;
+  /**
+   * Ask where an agent wants to be paid: its CIS-8004 payment-routing wallet.
+   *
+   * Keyed by numeric token id, which is what `check_badge` already returns —
+   * so establishing a payee needs no separate address-to-id lookup. The wallet
+   * may legitimately be unset, which is not a failure of the call.
+   */
+  readonly agentWallet: (tokenId: string) => Promise<RegistryAnswer>;
 };
 
 /** What the handshake established, kept for the life of the process. */
@@ -255,7 +263,8 @@ export function createRegistryClient(settings: RegistrySettings): RegistryClient
   /** One `tools/call`, with the id checked against what was asked. */
   async function callTool(
     current: Session,
-    tokenAddress: string,
+    tool: string,
+    args: Readonly<Record<string, unknown>>,
   ): Promise<
     | { readonly ok: true; readonly payload: unknown }
     | { readonly ok: false; readonly reason: string; readonly sessionGone?: boolean }
@@ -268,8 +277,8 @@ export function createRegistryClient(settings: RegistrySettings): RegistryClient
         id,
         method: 'tools/call',
         params: {
-          name: 'check_badge',
-          arguments: { id: tokenAddress, network: settings.network },
+          name: tool,
+          arguments: { ...args, network: settings.network },
         },
       },
       current,
@@ -305,32 +314,48 @@ export function createRegistryClient(settings: RegistrySettings): RegistryClient
     }
   }
 
+  /**
+   * Ask the registry one question, handshaking and recovering as needed.
+   *
+   * Every tool goes through here, so the session, its one recovery and the
+   * single retry are not reimplemented per question — subtly different
+   * recovery per tool is exactly the kind of thing that works until it does
+   * not.
+   */
+  async function ask(
+    tool: string,
+    args: Readonly<Record<string, unknown>>,
+  ): Promise<RegistryAnswer> {
+    if (session === null) {
+      const started = await handshake();
+      if (!started.ok) {
+        return { ok: false, reason: started.reason };
+      }
+      session = started.session;
+    }
+
+    const first = await callTool(session, tool, args);
+    if (first.ok || first.sessionGone !== true) {
+      return first.ok ? first : { ok: false, reason: first.reason };
+    }
+
+    // Session recovery: shake hands again and ask once more. This is not a
+    // retry of a failed call — the first one never reached the tool.
+    session = null;
+    const restarted = await handshake();
+    if (!restarted.ok) {
+      return { ok: false, reason: restarted.reason };
+    }
+    session = restarted.session;
+
+    const second = await callTool(session, tool, args);
+    return second.ok ? second : { ok: false, reason: second.reason };
+  }
+
   return {
-    checkBadge: async (tokenAddress: string): Promise<RegistryAnswer> => {
-      if (session === null) {
-        const started = await handshake();
-        if (!started.ok) {
-          return { ok: false, reason: started.reason };
-        }
-        session = started.session;
-      }
-
-      const first = await callTool(session, tokenAddress);
-      if (first.ok || first.sessionGone !== true) {
-        return first.ok ? first : { ok: false, reason: first.reason };
-      }
-
-      // Session recovery: shake hands again and ask once more. This is not a
-      // retry of a failed badge check — the first call never reached the tool.
-      session = null;
-      const restarted = await handshake();
-      if (!restarted.ok) {
-        return { ok: false, reason: restarted.reason };
-      }
-      session = restarted.session;
-
-      const second = await callTool(session, tokenAddress);
-      return second.ok ? second : { ok: false, reason: second.reason };
-    },
+    checkBadge: (tokenAddress: string): Promise<RegistryAnswer> =>
+      ask('check_badge', { id: tokenAddress }),
+    agentWallet: (tokenId: string): Promise<RegistryAnswer> =>
+      ask('get_agent_wallet', { token_id: tokenId }),
   };
 }

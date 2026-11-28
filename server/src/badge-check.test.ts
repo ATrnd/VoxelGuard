@@ -46,6 +46,9 @@ function registryThatSays(answer: RegistryAnswer): RegistryClient & { calls: num
       client.calls += 1;
       return Promise.resolve(answer);
     },
+    // Where to pay is a different question, answered by payee.ts. A badge
+    // check must never reach it, so this stand-in refuses rather than answers.
+    agentWallet: () => Promise.reject(new Error('a badge check must not ask where to pay')),
   };
   return client;
 }

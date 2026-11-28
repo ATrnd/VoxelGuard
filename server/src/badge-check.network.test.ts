@@ -13,6 +13,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { createBadgeCheck } from './badge-check.js';
+import { createPayeeLookup } from './payee.js';
 import { createRegistryClient, type RegistrySettings } from './registry.js';
 
 const TESTNET: RegistrySettings = {
@@ -31,7 +32,12 @@ const TESTNET: RegistrySettings = {
  * 1484's card was edited after it was pinned, so it still fetches but no longer
  * hashes to the on-chain `metadata_hash` — a permanently broken badge.
  */
-const LEGIT = { tokenId: 1309, address: 'JyP9USAPxy4jtXQMrtKT9' } as const;
+const LEGIT = {
+  tokenId: 1309,
+  address: 'JyP9USAPxy4jtXQMrtKT9',
+  /** Its CIS-8004 payment-routing wallet, which here equals its owner. */
+  wallet: '3X1KoThneXvcquLG34ywC6jXDx9KNcVmyUSNiD4sQTYXauC5Y1',
+} as const;
 const VILLAIN = { tokenId: 1484, address: 'JyP9XjhfyVMA6MyyU4S8Y' } as const;
 
 function badges() {
@@ -77,5 +83,35 @@ describe('the real agent registry', () => {
 
     // The registry's `badge_embedding: "extension"` must not appear as a check.
     expect(JSON.stringify(result)).not.toContain('badge_embedding');
+  });
+});
+
+describe('where the real registry says to pay', () => {
+  it(`answers agent ${String(LEGIT.tokenId)} with its payment wallet`, async () => {
+    const payee = await createPayeeLookup(createRegistryClient(TESTNET)).find(
+      String(LEGIT.tokenId),
+    );
+
+    expect(payee.outcome).toBe('wallet');
+    expect(payee).toMatchObject({ account: LEGIT.wallet });
+  });
+
+  it('answers with a wallet that is 50 base58 characters, payable as it stands', async () => {
+    const payee = await createPayeeLookup(createRegistryClient(TESTNET)).find(
+      String(LEGIT.tokenId),
+    );
+
+    expect(payee.outcome === 'wallet' && /^[1-9A-HJ-NP-Za-km-z]{50}$/.test(payee.account)).toBe(
+      true,
+    );
+  });
+
+  it('establishes the verdict and the token id in one answer', async () => {
+    // The token id the payee lookup is keyed by comes from this same answer,
+    // so a live run proves the two questions line up without a second lookup.
+    const established = await badges().establish(LEGIT.address);
+
+    expect(established.result.outcome).toBe('passed');
+    expect(established.tokenId).toBe(String(LEGIT.tokenId));
   });
 });

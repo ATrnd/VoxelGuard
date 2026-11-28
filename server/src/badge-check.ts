@@ -29,6 +29,22 @@ export type BadgeReport =
 export type BadgeCheck = {
   /** `null` means the agent claims no on-chain token at all. */
   readonly check: (claimedToken: string | null) => Promise<VerificationResult>;
+  /**
+   * The same check, plus the token id the registry reported.
+   *
+   * Paying needs both: a verdict established now, and the numeric token id that
+   * identifies the agent to `get_agent_wallet`. The id comes from this answer
+   * rather than from the request, so a payee cannot be redirected by asking
+   * about one agent and paying another.
+   */
+  readonly establish: (claimedToken: string | null) => Promise<EstablishedBadge>;
+};
+
+/** A verdict, and the agent the registry answered about. */
+export type EstablishedBadge = {
+  readonly result: VerificationResult;
+  /** The registry's numeric token id, or `null` when it reported none. */
+  readonly tokenId: string | null;
 };
 
 /** Why a claim never reached the registry. Not a verdict about an agent. */
@@ -61,6 +77,7 @@ type RegistryReport = {
   readonly badge_valid?: unknown;
   readonly checks?: RegistryChecks;
   readonly issues?: readonly unknown[];
+  readonly token_id?: unknown;
 };
 
 function reportOf(payload: unknown): RegistryReport {
@@ -164,20 +181,46 @@ export function strangerForNoClaim(): VerificationResult {
   };
 }
 
+/**
+ * The numeric token id the registry answered about, as text.
+ *
+ * `check_badge` reports it as a number; `get_agent_wallet` wants a decimal
+ * string. Converted in one place, and only for a whole non-negative number, so
+ * nothing downstream has to guess which form it holds.
+ */
+export function tokenIdFor(payload: unknown): string | null {
+  const report = reportOf(payload);
+  const id = report.token_id;
+
+  if (typeof id === 'number' && Number.isInteger(id) && id >= 0) {
+    return String(id);
+  }
+  if (typeof id === 'string' && /^\d+$/.test(id)) {
+    return id;
+  }
+  return null;
+}
+
 export function createBadgeCheck(registry: RegistryClient): BadgeCheck {
+  const establish = async (claimedToken: string | null): Promise<EstablishedBadge> => {
+    // Nothing claimed: decided here, with no call made at all.
+    if (claimedToken === null) {
+      return { result: strangerForNoClaim(), tokenId: null };
+    }
+
+    const answer = await registry.checkBadge(claimedToken);
+    if (!answer.ok) {
+      return { result: { outcome: 'unavailable', reason: answer.reason }, tokenId: null };
+    }
+
+    return { result: verdictFor(answer.payload), tokenId: tokenIdFor(answer.payload) };
+  };
+
   return {
-    check: async (claimedToken: string | null): Promise<VerificationResult> => {
-      // Nothing claimed: decided here, with no call made at all.
-      if (claimedToken === null) {
-        return strangerForNoClaim();
-      }
-
-      const answer = await registry.checkBadge(claimedToken);
-      if (!answer.ok) {
-        return { outcome: 'unavailable', reason: answer.reason };
-      }
-
-      return verdictFor(answer.payload);
-    },
+    // Verifying is the same call with the id dropped, so the two can never
+    // disagree about what the registry said.
+    check: async (claimedToken: string | null): Promise<VerificationResult> =>
+      (await establish(claimedToken)).result,
+    establish,
   };
 }

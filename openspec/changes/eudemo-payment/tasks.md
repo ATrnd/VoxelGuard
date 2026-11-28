@@ -42,28 +42,28 @@ fails, stop and report it — do not work around it.**
 
 ## 3. Prices that cannot be money strings
 
-- [ ] 3.1 Add a price module owning EUDemo's 6 decimals and building every price
+- [x] 3.1 Add a price module owning EUDemo's 6 decimals and building every price
       as explicit atomic units — verify unit tests cover the decimal conversion
       including a sub-unit amount
-- [ ] 3.2 Make a money-string price unexpressible in the type, not merely
+- [x] 3.2 Make a money-string price unexpressible in the type, not merely
       avoided — verify with a deliberately failing type probe, then confirm
       `npm run typecheck` rejects it before reverting the probe
-- [ ] 3.3 Document in the module why the explicit form is the only form, citing
+- [x] 3.3 Document in the module why the explicit form is the only form, citing
       `parsePrice`'s short-circuit — verify a reader can tell why without
       opening the library
 
 ## 4. Where to pay, established from the registry
 
-- [ ] 4.1 Add a registry question for an agent's payment-routing wallet through
+- [x] 4.1 Add a registry question for an agent's payment-routing wallet through
       the existing `RegistryClient` seam, answering wallet / no wallet / outage
       as a value — verify unit tests cover all three without a network
-- [ ] 4.2 Verify an unset wallet leaves the badge verdict untouched — add a
+- [x] 4.2 Verify an unset wallet leaves the badge verdict untouched — add a
       check that an agent with a valid badge and no wallet is still legit and
       merely unpayable
-- [ ] 4.3 Verify the payee comes from the wallet answer and never the owner
+- [x] 4.3 Verify the payee comes from the wallet answer and never the owner
       account — **the fixture MUST have wallet ≠ owner**, since the cast's 1309
       has them equal and an owner-reading bug would pass otherwise
-- [ ] 4.4 Add the wallet question to the live registry check and confirm by hand
+- [x] 4.4 Add the wallet question to the live registry check and confirm by hand
       that 1309 answers with its wallet — verify it is in the opt-in network
       suite, not the standard check
 
