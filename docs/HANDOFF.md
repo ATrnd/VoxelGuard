@@ -30,8 +30,8 @@ says which check failed. No payment, no delivery, no log, no player-facing UI.
 (`npm run test:network --workspace @voxel-guard/server`, excluded from
 `npm run check` so a commit never needs the internet).
 
-**Last commit:** `4656fd4`. **No active changes**; 13 archived under
-`openspec/changes/archive/`.
+**One active change:** `eudemo-payment`, planned but not implemented — see
+"The next changes" below. 13 archived under `openspec/changes/archive/`.
 
 **How to run it** is in `README.md` (both halves together, real verification in
 the browser, the cast's token addresses) and `web/src/dev/README.md` (the
@@ -128,16 +128,21 @@ broken, so the cast is unaffected.
 ## The next changes, in order
 
 1. **Real EUDemo payment.** x402 over Concordium, replacing the stand-in payment
-   port. **Needs `VG_PLAYER` and `VG_FACILITATOR` keys, pasted by the user** —
-   the first change that touches a secret, so the rules above stop being
-   theoretical. Findings already in hand: `@x402/core@2.32.0` exposes the
-   merchant side without a framework (`x402ResourceServer`,
-   `x402HTTPResourceServer`, a `./facilitator` entry), so `node:http` is not a
-   corner; `@x402/concordium@2.32.0` exists and shares the pinned
-   `@concordium/web-sdk@12.1.0`; but its **default assets are CCD and USDR, not
-   EUDemo**, which looks like a custom asset to register. Use the scoped
-   `@x402/*@2.32.x` family — the unscoped `x402-*@1.2.0` generation has no
-   Concordium implementation.
+   port. **Planned: `openspec/changes/eudemo-payment/`.** **Needs the player's
+   and facilitator's keys, pasted by the user** — the first change that touches a
+   secret, so the rules above stop being theoretical. The exact setting names are
+   in that change's `design.md`; they are `CCD_`-prefixed, superseding the
+   informal `VG_PLAYER` and `VG_FACILITATOR` named here before. Findings already
+   in hand: `@x402/core@2.32.0` exposes the merchant side without a framework
+   (`x402ResourceServer`, `x402HTTPResourceServer`, a `./facilitator` entry), so
+   `node:http` is not a corner; `@x402/concordium@2.32.0` exists and shares the
+   pinned `@concordium/web-sdk@12.1.0` (it declares `^12.0.0`); its **default
+   asset table holds USDR only** — not CCD, which is a separate identifier and
+   never a silent fallback. **EUDemo needs no custom registration**: a price
+   given as an explicit `{amount, asset}` in atomic units short-circuits before
+   the default table is consulted, so only a money string would need EUDemo to be
+   a known asset. Use the scoped `@x402/*@2.32.x` family — the unscoped
+   `x402-*@1.2.0` generation has no Concordium implementation.
 2. **Agent 1309 as a separate Concordium-native service**, delivering a real
    on-chain report — the first delivery that is not a stand-in, and the first
    time the agent the game verifies is a thing that actually does something.
