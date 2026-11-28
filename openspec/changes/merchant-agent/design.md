@@ -1,0 +1,220 @@
+# Design
+
+## Context
+
+See `proposal.md` — Why. What already exists and shapes this:
+
+- **The merchant is already a module, already parameterised.**
+  `server/src/merchant.ts` takes `{payTo, price, facilitatorUrl}` and holds no
+  key. Moving it is a move, not a rewrite — and the thing it most wants (its own
+  process) is what this change gives it.
+- **`x402-payment` already demands three separate parties over HTTP**, and its
+  test asserts each is addressable independently. The merchant moving out of the
+  server makes that requirement literally rather than structurally true.
+- **The delivery port is already opaque.** `DeliveryPort.collect(order)` answers
+  with `{deliveryRef, viewHandle, downloadHandle}` or a failure with a reason,
+  and the game core "treats every field as opaque text and never inspects it."
+  Markdown and JSON land on those two handles with no spec change — the reason
+  that was specified opaquely is exactly this.
+- **The payee pattern exists.** `payee.ts` asks the registry for an agent's
+  payment wallet by token id, answering wallet / no wallet / outage as a value.
+  The agent needs the same question about *itself*, which is the same code with
+  a different token id.
+- **The chain seam exists.** `chain.ts` wraps the node behind one interface that
+  never throws and owns its deadline, with `settlement` and `holding` already on
+  it. The agent needs the same shape for its own reads.
+- **The ledger is the precedent for the report store** — append-only, dull
+  format, absolute path derived from the module's own URL, git-ignored. That path
+  lesson was learned the hard way and should not be re-learned.
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- The agent is a party the game cannot talk into anything: its own price, its
+  own payment check, its own wallet from the registry.
+- A report whose every figure a reader can verify against the chain.
+- A report that cannot change or duplicate once produced.
+- An AI summary that can fail freely and never costs a delivery.
+
+**Non-Goals:**
+
+- Delivery wiring, the dev page, and an end-to-end round — change 2.
+- The hash-chained log, refunds, UI design.
+- Any change to the Agent Card, its gist, or the agent's on-chain identity.
+- Making the agent hold a key, now or later.
+
+## Decisions
+
+### What the report contains, and why these figures
+
+Checked against the pinned `@concordium/web-sdk@12.1.0` rather than chosen from
+memory. Every figure below is one read-only call:
+
+| figure | from |
+| --- | --- |
+| chain height, finalized height | `getConsensusStatus()` → `bestBlockHeight`, `lastFinalizedBlockHeight` |
+| the block each figure was read at | `getConsensusStatus()` → `bestBlock`, `lastFinalizedBlock` |
+| block time | `getBlockInfo(hash)` → `blockSlotTime` |
+| transactions, size, energy per block | `getBlockInfo(hash)` → `transactionCount`, `transactionsSize`, `transactionEnergyCost` |
+| transactions per block, average | `getConsensusStatus()` → `transactionsPerBlockEMA` |
+| finalizations so far | `getConsensusStatus()` → `finalizationCount` |
+| EUDemo supply, decimals, flags | `getTokenInfo('EUDemo')` → `totalSupply`, `decimals`, decoded `moduleState` |
+| the recent window | `getBlocksAtHeight(h)` walked back N heights, each via `getBlockInfo` |
+
+The window is the one genuinely arbitrary number. It should be small — tens of
+blocks, not thousands — because every block is a round trip and the report is
+produced while a player waits. Its width goes *in* the report, so a reader
+knows what "recent" meant.
+
+**`bigint` everywhere.** Heights, counts and supply are all `bigint` from the
+SDK, and the project's own rule already applies: money and chain figures are
+compared as `bigint` and carried as text, never as `number`. `JSON.stringify`
+throws on a `bigint`, so the data form holds them as strings — which is also
+what makes the "written down and read back is identical" requirement hold.
+
+### The payment check is the agent's own, and it is the chain's answer
+
+Three things must hold, read from the chain, not from the request: the
+transaction is **finalized**; its EUDemo transfer went **to the agent's own
+wallet**; and the amount is **at least the price**. The existing transaction
+read gives the first and the transfer event gives the other two — the same
+`TokenTransfer` event the live payment check already inspects.
+
+The request carries the order and the transaction to check. It may carry *no*
+assertion about the outcome — same discipline as `/verify` and `/pay`, and for
+the same reason: an endpoint that can be told its own answer has no value.
+
+_Alternative considered:_ trust the server's `/payment-status`. Rejected, and
+not narrowly — the whole point of the agent being a separate party is that it
+does not take the counterparty's word for whether it was paid. It would also be
+circular: the server is the payer.
+
+### The agent's wallet comes from the registry, not a setting
+
+The agent asks the registry for the payment wallet of its own token id. A
+setting would be a second source of truth for where it gets paid, and the two
+could drift — at which point the agent either rejects payments that were
+correct, or accepts payments to an address it no longer controls. Neither is
+recoverable by reading the code.
+
+This costs a registry round trip per payment check, cached for the process's
+life at most. The registry already answers in ~1s, and it is the same call
+`payee.ts` makes.
+
+### One report per order means pinning the bytes, not the figures
+
+"The same report" is stronger than "the same figures": the markdown must be
+byte-identical too, or a reader comparing two downloads sees a diff. So the
+**produced report is stored**, both forms, and a second ask returns the stored
+bytes without touching the chain.
+
+That is also the only way the free-retry rule in `orders` stays honest: a retry
+exists so a *failed delivery* can be re-attempted, not so a player can re-roll
+the numbers. A report produced at height H says height H forever.
+
+The store follows the ledger exactly: one directory, absolute path derived from
+the module's own URL — **not** cwd-relative, which put the ledger in
+`server/server/` the first time — JSON per order, git-ignored.
+
+### The Claude summary: on by configuration, off by default, never load-bearing
+
+Checked against the current API reference rather than written from memory:
+
+- **Model `claude-opus-5`.** Not downgraded for cost — that is the user's call,
+  and the call here is one or two hundred output tokens.
+- **Thinking stays on, at `effort: 'low'`.** Thinking is *on by default* on this
+  model, and disabling it has a documented failure mode that matters here:
+  `<thinking>` tags can leak into the visible text. A leaked tag in a
+  player-facing report is a defect, and `low` effort already gets the cost and
+  latency saving that disabling thinking was reaching for. **Do not pass
+  `thinking: {type: 'disabled'}`** — and note it would be a 400 anyway above
+  `high` effort.
+- **`max_tokens` small and deliberate**, around 512. The general guidance is
+  ~16000 for a non-streaming call, with "deliberately short outputs" an
+  explicit reason to go lower — this is that. On this model `max_tokens` caps
+  thinking *and* text together, so it needs enough headroom that a short
+  summary is not truncated at `low` effort.
+- **Our own deadline**, same as everywhere else in this project: the SDK's
+  client timeout is in **milliseconds** in TypeScript and defaults to 10
+  minutes, which is far too long to hold a delivery. The per-request override
+  (`{timeout: ms}`) is set *and* wrapped, because "the library has an option" is
+  a weaker promise than "this function returns within the time".
+- **A refusal is just another failure.** This model can answer `200` with
+  `stop_reason: 'refusal'`, so the code must check that *before* reading
+  `content[0]`. The usual advice is to opt into the server-side `fallbacks`
+  parameter — **not taken here**, deliberately: this change already has a
+  better fallback than another model, namely the plain report. Summarising
+  public chain numbers is also about as unlikely to trip a classifier as a
+  prompt gets. Mapping a refusal onto the existing no-summary path is less
+  machinery and the same outcome.
+- **No prompt caching.** The minimum cacheable prefix on this model is 512
+  tokens and this prompt is smaller, so `cache_control` would do nothing. Worth
+  recording so nobody adds it expecting a hit.
+- **Cost shape:** $5 per million input, $25 per million output. A few hundred
+  tokens each way is a fraction of a cent per report — immaterial next to the
+  0.25 EUDemo being paid, and not worth a budget mechanism.
+- **Only figures go in the prompt**, and that is asserted in the failing
+  direction: a test configures keys and accounts, produces a summary, and
+  checks none of those values appears in what was sent.
+
+### The server keeps the payer and the facilitator
+
+`paying.ts` stops starting a merchant per payment and points the payer at
+`AGENT_URL` instead. This *simplifies* the server: the per-payment merchant
+lifecycle goes away, because the agent's endpoint is long-lived.
+
+One consequence to plan for: the payer currently buys from a merchant it just
+started, so the resource URL is known. Now the agent must be running, and a
+payment against a stopped agent must fail as a refusal with a clear reason
+rather than a timeout nobody can read.
+
+## Risks / Trade-offs
+
+- **The report's figures are a product decision wearing a technical hat.** The
+  list above is defensible and verifiable, but "what a market data report should
+  contain" is not really a chain question. It is written as a spec requirement
+  so it can be argued with, and the window width is called out as arbitrary.
+- **A report produced while a player waits does ~N+3 chain round trips.** With a
+  small window that is well under a second against testnet, but the window is
+  the knob that could make a delivery feel slow. It is a setting, not a
+  constant, for that reason.
+- **The agent asking the registry about itself adds a dependency on the registry
+  to the delivery path.** A registry outage then blocks delivery of an
+  already-paid order. Mitigated by that being a clear, distinguishable reason
+  and by the order staying payable-but-undelivered, which the free-retry rule
+  already covers — but it is a real coupling, and the alternative (a setting)
+  was rejected for worse reasons.
+- **`ANTHROPIC_API_KEY` is a second secret in the project**, and the first that
+  is not a chain key. The existing discipline covers it — a refusal names
+  settings and never values — but it widens what "never print a secret" has to
+  hold for. The agent is also the only process that holds it; the server and the
+  browser never see it.
+- **Moving `merchant.ts` moves its tests**, including the round-trip check that
+  caught three real bugs. That check must keep passing against the agent, or the
+  move has silently cost the project its best x402 test.
+- **Two new capabilities in one change** is more spec surface than the last two
+  changes each had. The split above is the mitigation; if `market-data-report`
+  starts growing product requirements, it wants its own change rather than more
+  of this one.
+
+## Migration Plan
+
+Nothing to migrate into: the report store starts empty and every record it reads
+is one it wrote. The two settled orders in the payment ledger have no reports
+and will not get retroactive ones — a report is produced when it is asked for.
+
+Rolling back means restoring `merchant.ts` to the server, pointing `paying.ts`
+back at a per-payment merchant, and removing the workspace. Produced reports are
+then orphaned rather than wrong; nothing on chain is ours to undo.
+
+## Open Questions
+
+- **How wide the recent-blocks window should be.** Starts small and configurable;
+  the right number is whatever keeps a delivery feeling instant.
+- **Whether the agent should cache its own wallet for the process's life or ask
+  per payment.** Per payment is simpler and correct; caching is an optimisation
+  to make only if the round trip shows up.
+- **What a second service would share with this one.** If change 2 or the 1309
+  work spawns another agent, the chain-reading and store code are the obvious
+  common parts — but one agent is not yet evidence of a pattern.

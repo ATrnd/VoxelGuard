@@ -1,0 +1,169 @@
+# Tasks
+
+## 1. The workspace, and the boundary around it
+
+- [ ] 1.1 Add `agent/` to the root `workspaces` with its own `package.json`,
+      `tsconfig.json`, and vitest configs mirroring `server`'s — verify
+      `npm run check` picks it up and passes with one placeholder test
+- [ ] 1.2 Add an `eslint.config.mjs` block for `agent/src/**` forbidding imports
+      from `web` and `server` — verify with a deliberately failing import, then
+      revert it. **The lint rule is the requirement**; a README asking nicely is
+      not
+- [ ] 1.3 Verify the agent can import `@voxel-guard/shared-types` and that
+      nothing it needs is missing from there — add what is missing to the shared
+      package rather than duplicating it
+- [ ] 1.4 Add the agent's settings to `config` and `.env.example` with
+      placeholders: `AGENT_PORT`, `AGENT_TOKEN_ID`, `AGENT_URL`,
+      `AGENT_SUMMARY_TIMEOUT_MS` — verify each absent and each malformed, and
+      that a refusal names them without values. **`ANTHROPIC_API_KEY` is
+      deliberately not added here** — see 6.1
+
+## 2. Moving the merchant
+
+- [ ] 2.1 Move `server/src/merchant.ts` and its tests into `agent/` — verify the
+      tests pass unchanged in their new home before anything else is touched
+- [ ] 2.2 Move the real-socket round-trip check with it — verify all its cases
+      still pass, including the two that assert a withheld and a wrongly-named
+      payment header. **That check caught three real bugs; losing its coverage
+      in the move would be the worst outcome of this change**
+- [ ] 2.3 Stop `paying.ts` starting a merchant per payment and point the payer
+      at `AGENT_URL` — verify the server's own tests pass and the per-payment
+      merchant lifecycle is gone
+- [ ] 2.4 Verify a payment attempted while the agent is not running is refused
+      with a reason a person can act on — in the failing direction, not a
+      timeout
+- [ ] 2.5 Verify the server holds no merchant code and the agent holds no payer
+      or facilitator code — grep both, and assert the agent has no Concordium
+      signing key in its settings
+
+## 3. The agent's own payment check
+
+- [ ] 3.1 Ask the registry for the agent's own payment wallet by its token id,
+      reusing the existing lookup — verify wallet / no wallet / outage each
+      answer as a value, without a network
+- [ ] 3.2 Verify the wallet is never a setting — grep the settings for an
+      address, and assert an outage asking the registry blocks delivery with a
+      distinguishable reason rather than guessing
+- [ ] 3.3 Read a transaction's EUDemo transfer from the chain behind a seam a
+      test can fill — verify finalized / not finalized / unreadable as values
+- [ ] 3.4 Establish a payment: final, to the agent's own wallet, for at least
+      the price — verify the passing case
+- [ ] 3.5 Verify each failing direction separately: no such payment, below the
+      price, to another account, not yet final, chain unreadable — and that
+      "could not check" is distinguishable from "was not paid"
+- [ ] 3.6 Reject a request carrying an outcome, a price, an amount, an asset, an
+      account or a key — verify each is rejected rather than ignored, and that
+      a request asserting the payment succeeded changes nothing
+
+## 4. The report
+
+- [ ] 4.1 Read the chain figures behind one seam: heights, the blocks they were
+      read at, block time, per-block transactions/size/energy, the per-block
+      average, finalization count — verify each as a value, and that one
+      unavailable figure does not fail the report
+- [ ] 4.2 Read EUDemo's supply, decimals and feature flags — verify against a
+      stand-in, and carry `bigint` figures as text so `JSON.stringify` cannot
+      throw on them
+- [ ] 4.3 Walk a configurable recent window of blocks — verify the window's
+      width appears in the report, and that a narrow window is fast
+- [ ] 4.4 Attach to every figure the block it was read at — verify no figure can
+      be present without one, and that a figure with nothing to attribute it to
+      is left out rather than included bare
+- [ ] 4.5 Produce the readable form and the data form — verify both name the
+      order, both describe the same figures, and the data form survives being
+      written and read back identically
+- [ ] 4.6 Verify a reader can reproduce a figure — take one from a produced
+      report with its block, ask the stand-in chain the same question, and
+      assert the same answer
+
+## 5. One report per order
+
+- [ ] 5.1 Store a produced report, both forms, keyed by order, at an **absolute
+      path derived from the module's own URL** — verify it resolves identically
+      from several working directories, including one outside the repository.
+      The ledger landed in `server/server/` by being cwd-relative; do not repeat
+      it
+- [ ] 5.2 Return the stored bytes on a second ask, without touching the chain —
+      verify with a chain stand-in that fails the test if it is consulted
+- [ ] 5.3 Verify the figures are pinned, not re-read — produce a report, advance
+      the stand-in chain, ask again, and assert the original figures
+- [ ] 5.4 Verify it survives a restart — a fresh store over the same path
+      returns the same report
+- [ ] 5.5 Git-ignore the store and verify it is neither tracked nor committed
+
+## 6. The optional summary
+
+- [ ] 6.1 **STOP HERE AND TELL THE USER.** Add `ANTHROPIC_API_KEY` to
+      `.env.example` with a placeholder and a note that it is optional and
+      pasted by the user — verify by grepping the tracked file for anything
+      key-shaped, and confirm `.env` is still ignored. **Do not read the key**
+- [ ] 6.2 Add `@anthropic-ai/sdk` to `agent/` — verify `npm run check` passes
+      and `npm ls` shows no duplicate of anything already pinned
+- [ ] 6.3 Ask for a summary with `claude-opus-5`, thinking **on** at
+      `effort: 'low'`, and a small deliberate `max_tokens` — verify against a
+      stand-in that the request carries no `thinking: {type: 'disabled'}`, since
+      disabling it can leak thinking tags into player-facing text
+- [ ] 6.4 Check `stop_reason` before reading any content, and map a refusal onto
+      the no-summary path — verify with a stand-in returning a refusal that the
+      report is still delivered
+- [ ] 6.5 Wrap the call in our own deadline as well as the SDK's per-request one
+      (milliseconds in TypeScript) — verify a summary that never arrives leaves
+      the report delivered, within the deadline, with the timer cleared
+- [ ] 6.6 Label the summary as AI-written in both forms — verify a reader can
+      tell the figures from the AI text, and that the figures are not presented
+      as the AI's findings
+- [ ] 6.7 Verify no secret reaches the prompt, in the failing direction:
+      configure keys, accounts, an order and a transaction, produce a summary,
+      and assert none of those values appears in what was sent
+- [ ] 6.8 Verify every absence is benign — no key configured, a timeout, a
+      thrown error, a refusal, an unreadable answer: each delivers the plain
+      report and none reports a failed delivery
+- [ ] 6.9 Note in the module why prompt caching is not used (the prompt is below
+      this model's cacheable minimum) — verify a reader can tell without
+      measuring
+
+## 7. Serving it
+
+- [ ] 7.1 Listen on loopback only, on `AGENT_PORT`, with the address a constant
+      rather than a setting — verify by grepping the settings and by asserting
+      the bound address
+- [ ] 7.2 Answer the unpaid request with the price, the asset and the payee, all
+      the agent's own — verify over a real socket
+- [ ] 7.3 Hand over the report only once the agent's own check passes — verify
+      the paid path end to end against stand-ins for the chain and Claude
+- [ ] 7.4 Verify the six failure cases the tests must cover: a full report,
+      Claude off, Claude timing out, payment not found, wrong amount, wrong
+      payee
+- [ ] 7.5 Verify the Agent Card and its gist are untouched — assert the card
+      still fetches and still hashes to its on-chain metadata hash
+
+## 8. The real thing, by hand
+
+- [ ] 8.1 Add a live check behind the existing `VG_ALLOW_LIVE_PAYMENT` opt-in
+      that builds a report from live testnet for a real paid order — verify it
+      skips without the setting and is excluded from `npm run check`
+- [ ] 8.2 Run it by hand once and confirm the figures against the chain
+      independently — read one figure's block yourself and check it matches
+- [ ] 8.3 Confirm by hand that the agent's own payment check accepts a real paid
+      order and rejects a transaction that paid somebody else
+- [ ] 8.4 With a key configured, confirm by hand that a real summary is produced,
+      labelled, and that pulling the key leaves the report intact
+
+## 9. Integration
+
+- [ ] 9.1 Run `npm run check` and verify everything passes with no network and
+      no opt-in set
+- [ ] 9.2 Verify the boundary holds — `npm run lint` passes and no `web` or
+      `server` import appears in `agent/`
+- [ ] 9.3 Update `README.md` with how to run all three processes and which
+      settings the agent needs, and `agent/README.md` with what it is — verify
+      the documented commands run as written
+- [ ] 9.4 Verify a fresh clone with `.env.example` copied starts the agent, and
+      that it starts and serves without `ANTHROPIC_API_KEY` set
+
+## Workflow follow-up
+
+- Commit and push, then archive the change and promote its specs.
+- Then **`agent-delivery`**: the real delivery port through the server to the
+  agent, the dev page's view and download, and a round that ends in a real
+  report. That change needs the by-hand browser step.
