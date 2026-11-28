@@ -2,38 +2,38 @@
 
 ## Where the project stands
 
-The game core is complete as pure logic, a runtime drives it, a round can be
-played by hand in a browser, and **verification is real end to end** — pressing
-Verify asks our server, which asks the Concordium agent registry, and the page
-says which check failed. No payment, no delivery, no log, no player-facing UI.
+The game core is complete as pure logic, a runtime drives it, and **a whole
+round has been played by hand with real money in the middle**: verification asks
+the Concordium agent registry, and payment moves real testnet EUDemo over x402
+to the agent's own on-chain wallet, confirmed by re-reading the chain. No
+delivery, no log, no player-facing UI.
 
-**14 capabilities, 144 requirements** in `openspec/specs/`:
+**15 capabilities, 164 requirements** in `openspec/specs/`:
 
-| capability           | reqs | what it owns                                         |
-| -------------------- | ---- | ---------------------------------------------------- |
-| `round-progression`  | 23   | what may happen when; the core rules                 |
-| `dev-round-page`     | 16   | the harness: a round played by hand, and only in dev |
-| `round-runtime`      | 16   | the player's actions, routing, guards, findings      |
-| `server-runtime`     | 14   | where the server listens, configured, and `/verify`  |
-| `agent-verification` | 12   | an outage is never a verdict; a verdict says why     |
-| `game-events`        | 11   | the fifteen events, recordable by construction       |
-| `orders`             | 11   | a payment's promise, outliving its round             |
-| `agent-badge-check`  | 10   | what the registry is asked, what each answer means   |
-| `agent-identity`     | 9    | who an agent is; the one reveal operation            |
-| `fake-services`      | 5    | deterministic stand-ins, never in production         |
-| `shared-types`       | 5    | the vocabulary the browser and the server share      |
-| `payment`            | 4    | only a verified-legit agent can be paid              |
-| `delivery`           | 4    | opaque reference, view and download                  |
-| `round-steps`        | 4    | the six-step journey                                 |
+| capability           | reqs | what it owns                                            |
+| -------------------- | ---- | ------------------------------------------------------- |
+| `round-progression`  | 23   | what may happen when; the core rules                    |
+| `server-runtime`     | 19   | where the server listens, configured, `/verify`, `/pay` |
+| `dev-round-page`     | 16   | the harness: a round played by hand, and only in dev    |
+| `round-runtime`      | 16   | the player's actions, routing, guards, findings         |
+| `agent-badge-check`  | 13   | what the registry is asked, what each answer means      |
+| `agent-verification` | 12   | an outage is never a verdict; a verdict says why        |
+| `x402-payment`       | 12   | how EUDemo is priced, paid, and confirmed on chain      |
+| `game-events`        | 11   | the fifteen events, recordable by construction          |
+| `orders`             | 11   | a payment's promise, outliving its round                |
+| `agent-identity`     | 9    | who an agent is; the one reveal operation               |
+| `fake-services`      | 5    | deterministic stand-ins, never in production            |
+| `shared-types`       | 5    | the vocabulary the browser and the server share         |
+| `payment`            | 4    | only a verified-legit agent can be paid                 |
+| `delivery`           | 4    | opaque reference, view and download                     |
+| `round-steps`        | 4    | the six-step journey                                    |
 
-**Tests:** 400 (287 web, 113 server), plus 6 live checks run by hand
+**Tests:** 655 (323 web, 332 server), plus 11 read-only live checks run by hand
 (`npm run test:network --workspace @voxel-guard/server`, excluded from
-`npm run check` so a commit never needs the internet).
+`npm run check` so a commit never needs the internet) and **2 that spend real
+EUDemo**, gated again behind `VG_ALLOW_LIVE_PAYMENT=yes`.
 
-**One active change:** `eudemo-payment`, implemented except for the one live
-payment, which spends real testnet EUDemo and is gated behind
-`VG_ALLOW_LIVE_PAYMENT=yes` on top of being excluded from `npm run check`. 13
-archived under `openspec/changes/archive/`.
+**No active changes**; 14 archived under `openspec/changes/archive/`.
 
 **How to run it** is in `README.md` (both halves together, real verification in
 the browser, the cast's token addresses) and `web/src/dev/README.md` (the
@@ -89,8 +89,14 @@ harness). Not repeated here.
 - `main.ts` is **half wired** — it builds a real runtime only in the dev
   direction. Wiring it for players waits on real payment and delivery.
 - **Orders do not survive a page reload.** Nothing persists the order book.
-- **Payment and delivery result types are not shared yet.** They move into
-  `shared-types` when something outside `web` needs them — the payment change.
+- **Delivery's result type is not shared yet.** It moves into `shared-types`
+  when something outside `web` needs it, as payment's did.
+- **A pending payment that actually settled reaches the game as a failure with
+  no order**, so a player could pay and get nothing. The next change.
+- **The EUDemo price is written in two places** — `server/src/price.ts` and the
+  harness's `payAmountFor` — because the browser cannot import the server and
+  `shared-types` ships no JavaScript. Safe only because `/pay` refuses a
+  mismatch loudly instead of preferring a side.
 - A round's `receive` step has no meaning yet beyond waiting for an order.
 - **Where the server is hosted is open**, which is safe only because it binds to
   loopback.
@@ -129,23 +135,14 @@ broken, so the cast is unaffected.
 
 ## The next changes, in order
 
-1. **Real EUDemo payment.** x402 over Concordium, replacing the stand-in payment
-   port. **Planned: `openspec/changes/eudemo-payment/`.** **Needs the player's
-   and facilitator's keys, pasted by the user** — the first change that touches a
-   secret, so the rules above stop being theoretical. The exact setting names are
-   in that change's `design.md`; they are `CCD_`-prefixed, superseding the
-   informal `VG_PLAYER` and `VG_FACILITATOR` named here before. Findings already
-   in hand: `@x402/core@2.32.0` exposes the merchant side without a framework
-   (`x402ResourceServer`, `x402HTTPResourceServer`, a `./facilitator` entry), so
-   `node:http` is not a corner; `@x402/concordium@2.32.0` exists and shares the
-   pinned `@concordium/web-sdk@12.1.0` (it declares `^12.0.0`); its **default
-   asset table holds USDR only** — not CCD, which is a separate identifier and
-   a separate identifier. **EUDemo needs no custom registration**: a price given
-   as an explicit `{amount, asset}` in atomic units short-circuits before the
-   default table is consulted. A **bare money string silently resolves to
-   USDR** — no error — so the price type forbids money strings outright; there
-   is no loud failure to catch a typo. Use the scoped `@x402/*@2.32.x` family — the unscoped
-   `x402-*@1.2.0` generation has no Concordium implementation.
+1. **Resolve a pending payment.** A payment the server submitted but could not
+   confirm in time is `pending`, which the browser must report as a failure —
+   and today that failure arrives with no order, so a player could pay and get
+   nothing. Resolve pending by re-reading the chain and turn a settled
+   transaction into `payment-made`. The server already has the pieces: the
+   ledger keeps `pending-unknown` with its transaction, and
+   `resolveOutstanding` settles them at startup. What is missing is the
+   round's half — "a payment resolves later" is new vocabulary for the runtime.
 2. **Agent 1309 as a separate Concordium-native service**, delivering a real
    on-chain report — the first delivery that is not a stand-in, and the first
    time the agent the game verifies is a thing that actually does something.
