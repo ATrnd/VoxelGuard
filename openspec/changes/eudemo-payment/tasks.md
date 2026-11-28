@@ -175,19 +175,19 @@ fails, stop and report it — do not work around it.**
       EUDemo amount, and confirm on chain that EUDemo moved from the player to
       1309's wallet, that VG Facilitator's EUDemo holding is still nil, and that
       its CCD fell by the fee only
-- [ ] 10.6 Play a round by hand in the browser against the real server and
+- [x] 10.6 Play a round by hand in the browser against the real server and
       confirm a payment succeeds end to end — the project's standing by-hand
       step, because a stand-in and the real thing can disagree about what
       decides an answer
 
 ## 11. Integration
 
-- [ ] 11.1 Run `npm run check` and verify every test passes with no network
+- [x] 11.1 Run `npm run check` and verify every test passes with no network
       required and no opt-in set
-- [ ] 11.2 Update `README.md` with how to run a real payment, which settings it
+- [x] 11.2 Update `README.md` with how to run a real payment, which settings it
       needs and how to set the live check's opt-in — verify the documented
       commands run as written
-- [ ] 11.3 Verify a fresh clone with `.env.example` copied and the two keys
+- [x] 11.3 Verify a fresh clone with `.env.example` copied and the two keys
       pasted starts the server, and that a missing ledger file is created rather
       than fatal
 

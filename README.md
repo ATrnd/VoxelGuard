@@ -101,7 +101,21 @@ npm run test:network --workspace @voxel-guard/server
 ```
 
 Deliberately **not** part of `npm run check` or the pre-commit hook, so commits
-never need the internet. Expect it to fail when the testnet is down.
+never need the internet. Expect it to fail when the testnet is down. These read
+the chain and the registry; none of them spends anything.
+
+The one check that **does** spend — a real EUDemo payment — needs a second,
+explicit opt-in on top of that:
+
+```sh
+VG_ALLOW_LIVE_PAYMENT=yes npm run test:network --workspace @voxel-guard/server
+```
+
+Without the setting it skips, so a routine check of whether the testnet is
+answering cannot move money by accident. It needs the four paying settings
+filled in with real values, and it asserts on chain — the transaction is
+settled, the player is poorer by exactly the price, and the facilitator still
+holds no EUDemo.
 
 ## Check
 
