@@ -38,6 +38,9 @@ function chainThatSays(...answers: readonly ChainStatus[]): ChainClient {
       next += 1;
       return Promise.resolve(answer as ChainStatus);
     },
+    /** A status answer never asks these. Reaching one is the bug. */
+    settlement: () => Promise.reject(new Error('this test must not ask about a transaction')),
+    holding: () => Promise.reject(new Error('this test must not ask about a balance')),
   };
 }
 

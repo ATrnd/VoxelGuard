@@ -12,6 +12,12 @@
  * See openspec/specs/server-runtime.
  */
 
+import {
+  AccountAddress,
+  isSuccessTransaction,
+  TransactionHash,
+  TransactionStatusEnum,
+} from '@concordium/web-sdk';
 import { ConcordiumGRPCNodeClient } from '@concordium/web-sdk/nodejs';
 import { credentials } from '@grpc/grpc-js';
 
@@ -30,14 +36,44 @@ export type ChainStatus =
     }
   | { readonly reachable: false; readonly reason: string };
 
+/**
+ * What the chain says about one transaction.
+ *
+ * Three answers, and the third is the one that matters: **could not confirm is
+ * not the same as did not happen.** A transaction that is still pending, or a
+ * node that cannot be reached, must never be reported as a payment that
+ * failed — the money may well have moved.
+ */
+export type Settlement =
+  | { readonly outcome: 'settled' }
+  | { readonly outcome: 'not-settled'; readonly reason: string }
+  | { readonly outcome: 'could-not-confirm'; readonly reason: string };
+
+/** What the chain says an account holds of one token. */
+export type Holding =
+  | { readonly outcome: 'holds'; readonly atomic: string }
+  | { readonly outcome: 'could-not-read'; readonly reason: string };
+
 /** The one way the rest of the server may ask about the chain. */
 export type ChainClient = {
   readonly check: () => Promise<ChainStatus>;
+  /**
+   * Whether the chain records this transaction as successful.
+   *
+   * Asked instead of trusting whoever submitted it: a facilitator reporting
+   * `success` is a claim, and the chain is the fact.
+   */
+  readonly settlement: (transactionHash: string) => Promise<Settlement>;
+  /** What an account holds of a protocol-level token, in its smallest unit. */
+  readonly holding: (account: string, tokenId: string) => Promise<Holding>;
 };
 
 /** Short, written by us, and never built from a setting's value. */
 const TIMED_OUT = 'the node did not answer in time';
 const UNREACHABLE = 'the node could not be reached';
+const NOT_YET_FINAL = 'the transaction is not final yet';
+const REJECTED_ON_CHAIN = 'the chain rejected the transaction';
+const NOT_ON_CHAIN = 'the chain has no record of the transaction';
 
 /**
  * Give up after `ms`, whatever the caller is waiting on.
@@ -89,12 +125,56 @@ function reasonFor(error: unknown): string {
 export type NodeReader = {
   readonly bestBlockHeight: () => Promise<bigint>;
   readonly peerVersion: () => Promise<string>;
+  /** A transaction's state, reduced to what a settlement decision needs. */
+  readonly transaction: (transactionHash: string) => Promise<NodeTransaction>;
+  /**
+   * An account's holding of a token in its smallest unit, or `null` when the
+   * account holds none of it.
+   */
+  readonly tokenBalance: (account: string, tokenId: string) => Promise<string | null>;
 };
+
+/**
+ * A transaction, as little of it as this server needs.
+ *
+ * Deliberately not the SDK's `BlockItemStatus`: the seam exists so a test can
+ * answer without a network, and a stand-in should not have to build a block
+ * summary to say "it failed".
+ */
+export type NodeTransaction =
+  | { readonly state: 'final'; readonly succeeded: boolean }
+  | { readonly state: 'pending' }
+  | { readonly state: 'absent' };
 
 /**
  * A client over any reader, with the waiting and the failure handling that the
  * status endpoint depends on.
  */
+/**
+ * Race any question against our own deadline, and never leave a timer behind.
+ *
+ * Extracted when the second and third questions arrived: "the library has an
+ * option" is a weaker promise than "this function returns within the time", and
+ * that promise should be made in one place rather than three.
+ */
+async function within<T>(
+  timeoutMs: number,
+  ask: () => Promise<T>,
+  onTimeout: () => T,
+  onError: (error: unknown) => T,
+): Promise<T> {
+  const deadline = giveUpAfter(timeoutMs);
+  try {
+    const answered = await Promise.race([ask(), deadline.expired]);
+    return answered === 'timeout' ? onTimeout() : answered;
+  } catch (error) {
+    return onError(error);
+  } finally {
+    // Nothing should keep the process alive because somebody asked once.
+    deadline.stop();
+  }
+}
+
 export function chainClientOver(reader: NodeReader, timeoutMs: number): ChainClient {
   return {
     check: async (): Promise<ChainStatus> => {
@@ -120,6 +200,43 @@ export function chainClientOver(reader: NodeReader, timeoutMs: number): ChainCli
         deadline.stop();
       }
     },
+
+    settlement: (transactionHash: string): Promise<Settlement> =>
+      within<Settlement>(
+        timeoutMs,
+        async () => {
+          const found = await reader.transaction(transactionHash);
+          switch (found.state) {
+            case 'final':
+              // The only two verdicts the chain is entitled to give.
+              return found.succeeded
+                ? { outcome: 'settled' }
+                : { outcome: 'not-settled', reason: REJECTED_ON_CHAIN };
+            case 'pending':
+              // Submitted and not final. Unknown, never failed.
+              return { outcome: 'could-not-confirm', reason: NOT_YET_FINAL };
+            case 'absent':
+              // No record *yet*. A transaction can be absent for a moment
+              // after submission, so this is still unknown rather than a
+              // failure — the deadline above is what stops the waiting.
+              return { outcome: 'could-not-confirm', reason: NOT_ON_CHAIN };
+          }
+        },
+        () => ({ outcome: 'could-not-confirm', reason: TIMED_OUT }),
+        (error) => ({ outcome: 'could-not-confirm', reason: reasonFor(error) }),
+      ),
+
+    holding: (account: string, tokenId: string): Promise<Holding> =>
+      within<Holding>(
+        timeoutMs,
+        async () => {
+          const balance = await reader.tokenBalance(account, tokenId);
+          // Holding none of a token is a real answer of zero, not an outage.
+          return { outcome: 'holds', atomic: balance ?? '0' };
+        },
+        () => ({ outcome: 'could-not-read', reason: TIMED_OUT }),
+        (error) => ({ outcome: 'could-not-read', reason: reasonFor(error) }),
+      ),
   };
 }
 
@@ -138,6 +255,38 @@ export function createChainClient(settings: Settings): ChainClient {
     {
       bestBlockHeight: async () => (await client.getConsensusStatus()).bestBlockHeight,
       peerVersion: async () => (await client.getNodeInfo()).peerVersion,
+
+      transaction: async (transactionHash: string): Promise<NodeTransaction> => {
+        const status = await client.getBlockItemStatus(
+          TransactionHash.fromHexString(transactionHash),
+        );
+
+        if (status.status !== TransactionStatusEnum.Finalized) {
+          // Received or Committed: on its way, not yet the chain's final word.
+          return { state: 'pending' };
+        }
+
+        const summary = status.outcome.summary;
+        // `summary` is `Upward<…>`: null when this SDK cannot read what the
+        // node sent. Unreadable is not "it failed", so it stays pending and
+        // the caller's deadline decides.
+        if (summary === null) {
+          return { state: 'pending' };
+        }
+
+        // The SDK's own predicate rather than a string comparison: a summary
+        // can be an account creation or an update, which have no transaction
+        // kind at all, and "not failed" is the wrong way to read those.
+        return { state: 'final', succeeded: isSuccessTransaction(summary) };
+      },
+
+      tokenBalance: async (account: string, tokenId: string): Promise<string | null> => {
+        const info = await client.getAccountInfo(AccountAddress.fromBase58(account));
+        const held = (info.accountTokens ?? []).find((token) => String(token.id) === tokenId);
+        // Absent means the account holds none of this token — including the
+        // case of an allow-list token it was never added to.
+        return held === undefined ? null : held.state.balance.value.toString();
+      },
     },
     settings.nodeTimeoutMs,
   );

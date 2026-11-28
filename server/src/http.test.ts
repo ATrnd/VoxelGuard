@@ -38,10 +38,16 @@ const SETTINGS: Settings = {
 const REACHABLE: ChainClient = {
   check: () =>
     Promise.resolve({ reachable: true, nodeVersion: '10.0.11', blockHeight: '51289239' }),
+  /** A status answer never asks these. Reaching one is the bug. */
+  settlement: () => Promise.reject(new Error('this test must not ask about a transaction')),
+  holding: () => Promise.reject(new Error('this test must not ask about a balance')),
 };
 
 const UNREACHABLE: ChainClient = {
   check: () => Promise.resolve({ reachable: false, reason: 'the node could not be reached' }),
+  /** A status answer never asks these. Reaching one is the bug. */
+  settlement: () => Promise.reject(new Error('this test must not ask about a transaction')),
+  holding: () => Promise.reject(new Error('this test must not ask about a balance')),
 };
 
 const LEGIT_ADDRESS = 'JyP9USAPxy4jtXQMrtKT9';

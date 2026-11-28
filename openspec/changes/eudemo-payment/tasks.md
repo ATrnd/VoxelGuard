@@ -69,41 +69,41 @@ fails, stop and report it — do not work around it.**
 
 ## 5. The payment ledger
 
-- [ ] 5.1 Add a durable payment record keyed by order reference, with states
+- [x] 5.1 Add a durable payment record keyed by order reference, with states
       recorded / submitted / settled / rejected / pending-unknown — verify unit
       tests cover each transition and that the file survives being reopened
 - [ ] 5.2 Write the record before anything is submitted — verify a check that
       fails if submission happens first, by asserting write order rather than
       only the end state
-- [ ] 5.3 Refuse a second payment for an order with any record but `rejected` —
+- [x] 5.3 Refuse a second payment for an order with any record but `rejected` —
       verify checks for settled, in-flight and recorded, each refusing without
       submitting
 - [ ] 5.4 Resolve a `submitted` or `pending-unknown` record on startup by
       reading the chain, never by submitting again — verify a check that starts
       with a planted record and asserts nothing is submitted
-- [ ] 5.5 Verify a refusal before signing is distinguishable in the ledger from
+- [x] 5.5 Verify a refusal before signing is distinguishable in the ledger from
       a submitted-and-rejected transaction, so a legitimate retry is still
       possible
 
 ## 6. Paying, capped and checked
 
-- [ ] 6.1 Extend the `ChainClient` seam in `server/src/chain.ts` with a
+- [x] 6.1 Extend the `ChainClient` seam in `server/src/chain.ts` with a
       read-only transaction-status question answering settled / not settled /
       could-not-confirm as a value — verify `chain.test.ts` covers all three
       through a stand-in `NodeReader`, never throwing
-- [ ] 6.2 Add a read-only balance question for the payer's EUDemo holding
+- [x] 6.2 Add a read-only balance question for the payer's EUDemo holding
       through the same seam — verify a check covering sufficient, insufficient
       and could-not-read
 - [ ] 6.3 Refuse before signing when the amount exceeds the configured
       per-payment cap, or the balance does not cover it — verify both refuse
       with nothing signed, and that the cap's configured value is not printed
-- [ ] 6.4 Add the payer module holding the player's key and signing against the
+- [x] 6.4 Add the payer module holding the player's key and signing against the
       merchant's requirements — verify its tests cover a signed payment and a
       refused demand
-- [ ] 6.5 Add the facilitator module holding the fee-paying key and submitting
+- [x] 6.5 Add the facilitator module holding the fee-paying key and submitting
       to the chain — verify a stand-in exercises submission and that it never
       holds EUDemo
-- [ ] 6.6 Add the merchant module answering `402` with the requirements and
+- [x] 6.6 Add the merchant module answering `402` with the requirements and
       verifying the payment — verify its tests cover the unpaid and paid answers
 
 ## 7. Confirming settlement
@@ -157,14 +157,14 @@ fails, stop and report it — do not work around it.**
 
 ## 10. The real round trip, and the real chain
 
-- [ ] 10.1 Add a round-trip check over a real socket on an ephemeral port:
+- [x] 10.1 Add a round-trip check over a real socket on an ephemeral port:
       unpaid request, assert the payment-required answer and its requirements,
       repeat with the signature — verify it fails when the payment header is
       withheld
-- [ ] 10.2 Verify the three parties reach each other only over HTTP — assert
+- [x] 10.2 Verify the three parties reach each other only over HTTP — assert
       each is separately addressable and that replacing one leaves the others
       untouched
-- [ ] 10.3 Read the protocol header names from `@x402/core` rather than string
+- [x] 10.3 Read the protocol header names from `@x402/core` rather than string
       literals — verify by asserting the check and the implementation reference
       the same exported names
 - [ ] 10.4 Gate the live payment check behind an explicit opt-in setting **on
