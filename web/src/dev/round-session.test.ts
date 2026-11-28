@@ -12,6 +12,7 @@ import {
   castAgentId,
   createRoundSession,
   defaultCast,
+  ImpossibleCast,
   type Cast,
   type CastRole,
   type RoundSession,
@@ -259,5 +260,109 @@ describe('answers are instant unless they are held', () => {
     session.release();
     await settle();
     expect(Object.keys(session.runtime.orders())).toHaveLength(1);
+  });
+});
+
+describe('paying for real', () => {
+  it('uses the stand-in by default, so nothing spends by accident', () => {
+    // The default cast is what the standard tests and an offline machine get.
+    expect(defaultCast().realPayment).toBe(false);
+    expect(defaultCast().realVerification).toBe(false);
+  });
+
+  it('refuses real payment with stand-in verification', () => {
+    // The server establishes the verdict again before it pays, so paying for
+    // real while verifying against a stand-in would mean the round and the
+    // money disagreed about who the agent is.
+    expect(() => sessionWith({ realPayment: true, realVerification: false })).toThrow(
+      ImpossibleCast,
+    );
+  });
+
+  it('says why it refused, in words a person can act on', () => {
+    expect(() => sessionWith({ realPayment: true, realVerification: false })).toThrow(
+      /requires verifying for real/,
+    );
+  });
+
+  it('allows real payment alongside real verification', () => {
+    expect(() => sessionWith({ realPayment: true, realVerification: true })).not.toThrow();
+  });
+
+  it('allows real verification on its own, as before', () => {
+    // The combination the harness has had all along must keep working.
+    expect(() => sessionWith({ realVerification: true, realPayment: false })).not.toThrow();
+  });
+
+  it('asks the server to pay, sending no payee, account or key', async () => {
+    const sent: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_url: string, init?: RequestInit) => {
+        const asked = typeof init?.body === 'string' ? init.body : '';
+        sent.push(asked);
+        // Shaped like the server's answers: a verdict, then an outcome.
+        const body = asked.includes('amountAtomic')
+          ? { outcome: 'paid', transaction: 'a'.repeat(64) }
+          : { outcome: 'passed', role: 'legit', checks: [], issues: [] };
+        return Promise.resolve(
+          new Response(JSON.stringify(body), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          }),
+        );
+      }),
+    );
+
+    const session = sessionWith({
+      members: [{ agentId: castAgentId('legit'), role: 'legit' }],
+      realVerification: true,
+      realPayment: true,
+    });
+    session.runtime.requestRound();
+    session.runtime.chooseService(SERVICE);
+    session.arrivals.forEach((agent) => session.runtime.agentArrives(agent));
+    session.runtime.pickAgent(castAgentId('legit'));
+    session.runtime.verifyAgent(castAgentId('legit'));
+    await settle();
+    session.runtime.payAgent(castAgentId('legit'), toAmount('250000'));
+    await settle();
+
+    const paying = sent.find((body) => body.includes('amountAtomic'));
+    expect(paying).toBeDefined();
+
+    const body = JSON.parse(paying ?? '{}') as Record<string, unknown>;
+    // The server decides the payee, the accounts and the keys; the request
+    // carries none of them, and /pay rejects one that tries.
+    expect(Object.keys(body).sort()).toEqual(['amountAtomic', 'claimedToken', 'order']);
+  });
+
+  it('stands payment in when the switch is off, even against the real server', async () => {
+    const sent: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_url: string, init?: RequestInit) => {
+        sent.push(typeof init?.body === 'string' ? init.body : '');
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({ outcome: 'passed', role: 'legit', checks: [], issues: [] }),
+            {
+              status: 200,
+              headers: { 'content-type': 'application/json' },
+            },
+          ),
+        );
+      }),
+    );
+
+    const session = openRoundWith('legit', { realVerification: true, realPayment: false });
+    session.runtime.verifyAgent(castAgentId('legit'));
+    await settle();
+    session.runtime.payAgent(castAgentId('legit'), AMOUNT);
+    await settle();
+
+    // Verification went out; the payment did not. Nothing was spent.
+    expect(sent.some((body) => body.includes('claimedToken'))).toBe(true);
+    expect(sent.some((body) => body.includes('amountAtomic'))).toBe(false);
   });
 });

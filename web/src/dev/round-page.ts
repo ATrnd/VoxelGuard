@@ -393,10 +393,24 @@ export function mountDevRoundPage(host: HTMLElement): void {
       }),
       switchFor(
         'real-verification',
-        'verify against the real server (pay and deliver stay stood in)',
+        'verify against the real server (deliver stays stood in)',
         cast.realVerification,
         (on) => {
-          cast = { ...cast, realVerification: on };
+          // Turning real verification off takes real payment with it: the
+          // server verifies again before paying, so the two cannot disagree
+          // about who the agent is. `createRoundSession` refuses the
+          // combination, and this is what keeps it unreachable from here.
+          cast = { ...cast, realVerification: on, realPayment: on && cast.realPayment };
+        },
+      ),
+      switchFor(
+        'real-payment',
+        'pay for real — SPENDS REAL TESTNET EUDEMO (needs the real server)',
+        cast.realPayment,
+        (on) => {
+          // Ticking this on turns real verification on with it, for the same
+          // reason. `restart` redraws the boxes, so both show what is true.
+          cast = { ...cast, realPayment: on, realVerification: on || cast.realVerification };
         },
       ),
     );

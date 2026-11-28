@@ -12,8 +12,10 @@ npm run dev:web
 http://localhost:5173/?dev-round
 ```
 
-Vite takes the next free port if 5173 is busy, so use whichever address it
-prints — the `?dev-round` part is the bit that matters.
+The dev server is **pinned to 5173** with `strictPort`, so a busy port fails at
+startup rather than quietly moving — the server allows exactly one browser
+origin, and a silent move would break verification with CORS as the only clue.
+Free the port rather than looking for another address.
 
 Without `?dev-round` the page is the ordinary development page; the harness only
 appears when it is asked for.
@@ -36,7 +38,8 @@ moment — so the steps can be watched one at a time.
 
 With `npm run dev:server` running, tick **verify against the real server** and
 verification is answered by the Concordium agent registry instead of the
-stand-in. Payment and delivery stay stood in, so a whole round still completes.
+stand-in. Delivery stays stood in, so a whole round still completes; payment
+follows the switch below.
 
 Changing the switch starts a fresh session, as every cast change does.
 
@@ -57,6 +60,31 @@ If the server is not running, verification reads `check-unavailable` and the
 agent is not branded — an outage is never a verdict. A `BAD REQUEST` line in the
 activity list means the browser sent something the endpoint refused; the console
 says what.
+
+### Paying for real
+
+**This spends real testnet EUDemo.** Tick **pay for real** and the payment is
+made by the server over x402 instead of by the stand-in: 0.25 EUDemo moves from
+the player's account to the agent's own on-chain payment wallet, and the server
+confirms it by reading the chain.
+
+It needs the server's four paying settings in `.env` — see `.env.example` for
+the names. Without them the server refuses to start and says which are missing.
+
+**Pay for real requires verify for real**, and the two switches move together:
+ticking payment on turns verification on, and turning verification off turns
+payment off. The reason is that the server establishes the agent's verdict
+_again_ before it pays, so paying for real while verifying against a stand-in
+would mean the round and the money disagreed about who the agent is. The
+session refuses that combination outright rather than quietly picking one.
+
+Only the legit agent can be paid: the server verifies the claimed token itself,
+so the villain and the stranger are refused with a reason, whatever the cast
+says. The price, the per-payment cap and the payment ledger are the server's and
+this switch does not touch them.
+
+An order can only be paid once. The ledger survives a restart, so paying the
+same order again is refused — start a new round for a new order.
 
 ### What it is not
 

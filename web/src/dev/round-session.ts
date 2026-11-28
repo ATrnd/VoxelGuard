@@ -20,6 +20,7 @@ import {
   type RoundRuntime,
 } from '../game/index';
 import { createRoundRuntime } from '../services/round-runtime';
+import { createPaymentPort } from '../services/payment';
 import { createVerificationPort } from '../services/verification';
 
 import {
@@ -59,10 +60,21 @@ export type Cast = {
   readonly holdAnswers: boolean;
   /**
    * When true, verification is answered by the real server rather than the
-   * stand-in. Payment and delivery are stood in either way, so a whole round
-   * can be played against the real registry before a payment service exists.
+   * stand-in. Delivery is stood in either way, so a whole round still
+   * completes; payment follows {@link Cast.realPayment}.
    */
   readonly realVerification: boolean;
+  /**
+   * When true, payment is made by the real server rather than the stand-in —
+   * which **moves real testnet EUDemo**.
+   *
+   * Requires {@link Cast.realVerification}: the server establishes the agent's
+   * verdict again before paying, so paying for real while verifying against a
+   * stand-in would mean the round and the money disagreed about who the agent
+   * is. {@link createRoundSession} refuses that combination rather than
+   * quietly picking one.
+   */
+  readonly realPayment: boolean;
 };
 
 /** The agent id the harness uses for each role, named for what it is. */
@@ -80,6 +92,8 @@ export function defaultCast(): Cast {
     // The stand-in by default, so the standard tests and the offline guarantee
     // are untouched: choosing the real server is a deliberate act.
     realVerification: false,
+    // And paying for real is a more deliberate one still: it spends.
+    realPayment: false,
   };
 }
 
@@ -95,6 +109,16 @@ const DEFAULT_SERVER_URL = 'http://127.0.0.1:8787';
 
 /** Long enough for a badge check, which fetches a card over the internet. */
 const SERVER_TIMEOUT_MS = 20000;
+
+/**
+ * Longer still for a payment.
+ *
+ * A payment verifies the agent again, reads a balance, submits a transaction
+ * and then waits for the chain to finalise it. The server has its own bounded
+ * deadline for all of that; this only has to outlast it, so the browser hears
+ * the answer rather than giving up first.
+ */
+const PAYMENT_TIMEOUT_MS = 120000;
 
 function serverUrl(): string {
   const configured: unknown = import.meta.env.VITE_SERVER_URL;
@@ -167,7 +191,23 @@ export type RoundSession = {
   readonly arrivals: readonly Agent[];
 };
 
+/**
+ * Why a cast cannot be played.
+ *
+ * Thrown rather than returned: the page builds a session from switches it
+ * controls, so this is a programming mistake in the harness, not a condition a
+ * player can reach. The page keeps the combination unreachable, and this is the
+ * backstop if it ever stops doing so.
+ */
+export class ImpossibleCast extends Error {}
+
 export function createRoundSession(cast: Cast): RoundSession {
+  if (cast.realPayment && !cast.realVerification) {
+    throw new ImpossibleCast(
+      'paying for real requires verifying for real: the server establishes the verdict again before it pays',
+    );
+  }
+
   const roles: Record<string, FakeAgentRole> = {};
   cast.members.forEach((member) => {
     roles[member.agentId] = toFakeRole(member.role);
@@ -191,6 +231,16 @@ export function createRoundSession(cast: Cast): RoundSession {
           verification: createVerificationPort({
             serverUrl: serverUrl(),
             timeoutMs: SERVER_TIMEOUT_MS,
+          }),
+        }
+      : {}),
+    ...(cast.realPayment
+      ? {
+          // Spends. The cap, the price and the ledger are the server's and are
+          // untouched by this switch — it only decides who is asked.
+          payment: createPaymentPort({
+            serverUrl: serverUrl(),
+            timeoutMs: PAYMENT_TIMEOUT_MS,
           }),
         }
       : {}),

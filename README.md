@@ -56,7 +56,7 @@ Browser requests are accepted from the one origin in `WEB_ORIGIN` and no other.
 Both halves have to be running, and their settings have to agree.
 
 ```sh
-cp .env.example .env     # placeholders are enough for testnet
+cp .env.example .env     # placeholders are enough to verify; paying needs real keys
 npm run dev:server       # terminal 1 — 127.0.0.1:8787
 npm run dev:web          # terminal 2 — 127.0.0.1:5173
 ```
@@ -64,8 +64,13 @@ npm run dev:web          # terminal 2 — 127.0.0.1:5173
 Then open <http://localhost:5173/?dev-round>, tick **verify against the real
 server**, and play a round: request → choose → arrives → pick → **verify**. The
 legit agent passes as legit, having really been checked on Concordium testnet;
-payment and delivery are still stood in, so the round still reaches a collected
+payment and delivery are stood in, so the round still reaches a collected
 delivery.
+
+To pay for real as well, tick **pay for real** — which **spends real testnet
+EUDemo** and needs the four paying settings filled in, not placeholders. The two
+switches move together: the server verifies the agent again before it pays, so
+paying for real requires verifying for real. See `web/src/dev/README.md`.
 
 Each cast member claims its own on-chain token, so against the real server the
 **claimed token decides the verdict** — the cast's role is ignored, because the
