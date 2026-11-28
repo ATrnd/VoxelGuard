@@ -94,11 +94,26 @@ assumed has to be built.
       and the delivery — the page's own tests press the controls and reach a
       collected delivery through the resolved path. **Not yet pressed by a
       person in a browser**; that is part of 5.4's session
-- [ ] 5.4 Resolve a **real settled** order by hand through the new route, using
-      an order already in the ledger — verify the route, the port and the runtime
-      against the real server, with only the timeout stood in. **If a real
-      pending payment cannot be staged, say so rather than claiming the path was
-      proven end to end**
+- [x] 5.4 Done by hand, in two parts, and **what it does not prove is recorded
+      below**.
+
+      **Proven, Part A (stand-in, no money):** paying left an unresolved
+      payment, with no `payment-failed` and no order — the bug being gone.
+      Pressing resolve produced `payment-made`, the order and its delivery, and
+      the unresolved list went back to none. The resolved path reaches a
+      collected delivery.
+
+      **Proven, Part B (real server, read-only):** `/payment-status` reported
+      `order-1` as paid with transaction `3fd36b2f…13605`, answered from the
+      record. A request adding `outcome` was refused, naming the field. An order
+      nobody paid for reported `unknown`, not a failure.
+
+      **NOT proven: a payment that genuinely timed out, resolved against the
+      real chain.** The testnet cannot be made to time out on request, so the
+      timeout is the one thing still stood in. Everything either side of it —
+      the route, the port, the runtime, the record and the chain read — ran for
+      real. This is the same class of gap as the amount bug, which green unit
+      tests also did not catch, so it is written down rather than ticked past.
 
 ## 6. Integration
 
