@@ -18,6 +18,8 @@
   },
   "dependencies": {
     "@concordium/web-sdk": "12.1.0",
-    "@voxel-guard/shared-types": "*"
+    "@voxel-guard/shared-types": "*",
+    "@x402/concordium": "2.32.0",
+    "@x402/core": "2.32.0"
   }
 }

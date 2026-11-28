@@ -138,10 +138,11 @@ broken, so the cast is unaffected.
    `node:http` is not a corner; `@x402/concordium@2.32.0` exists and shares the
    pinned `@concordium/web-sdk@12.1.0` (it declares `^12.0.0`); its **default
    asset table holds USDR only** — not CCD, which is a separate identifier and
-   never a silent fallback. **EUDemo needs no custom registration**: a price
-   given as an explicit `{amount, asset}` in atomic units short-circuits before
-   the default table is consulted, so only a money string would need EUDemo to be
-   a known asset. Use the scoped `@x402/*@2.32.x` family — the unscoped
+   a separate identifier. **EUDemo needs no custom registration**: a price given
+   as an explicit `{amount, asset}` in atomic units short-circuits before the
+   default table is consulted. A **bare money string silently resolves to
+   USDR** — no error — so the price type forbids money strings outright; there
+   is no loud failure to catch a typo. Use the scoped `@x402/*@2.32.x` family — the unscoped
    `x402-*@1.2.0` generation has no Concordium implementation.
 2. **Agent 1309 as a separate Concordium-native service**, delivering a real
    on-chain report — the first delivery that is not a stand-in, and the first

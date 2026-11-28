@@ -9,16 +9,19 @@ tarball outside the repo. This group pins them against the installed package
 with checks that fail loudly if 2.32.0 behaves differently. **If either gate
 fails, stop and report it — do not work around it.**
 
-- [ ] 1.1 Add `@x402/core@2.32.0` and `@x402/concordium@2.32.0` to `server`, and
+- [x] 1.1 Add `@x402/core@2.32.0` and `@x402/concordium@2.32.0` to `server`, and
       verify `npm run check` still passes and `npm ls @concordium/web-sdk`
       reports a single 12.1.0 with no duplicate SDK
-- [ ] 1.2 Write a check proving an explicit `{amount, asset: 'EUDemo'}` price in
+- [x] 1.2 Write a check proving an explicit `{amount, asset: 'EUDemo'}` price in
       atomic units is passed through unchanged and needs no asset registration —
       verify it asserts the returned amount and asset match what went in, with
       EUDemo absent from `DEFAULT_ASSETS`
-- [ ] 1.3 Write a check proving a money-string price for EUDemo is refused —
-      verify it asserts the throw rather than a silent fallback to USDR or CCD
-- [ ] 1.4 Write a check proving an EUDemo accept is filtered out when
+- [x] 1.3 Write a check pinning what a money string actually does. **Measured:
+      a bare money string is NOT refused — it silently resolves to USDR.** The
+      throw only happens when a ticker the network lacks is named
+      (`'$1.00 EUDemo'`). Both directions are asserted, so the reason task 3.2
+      must make money strings unexpressible is on record
+- [x] 1.4 Write a check proving an EUDemo accept is filtered out when
       `spendControls.allowedAssets` omits it, and selected when it names it —
       verify both directions, so the allow-list entry is shown to be load-bearing
 

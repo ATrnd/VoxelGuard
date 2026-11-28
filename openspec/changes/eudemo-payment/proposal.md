@@ -21,9 +21,11 @@ being enforced by code.
   payment signature. The round trip is exercised by a test over real HTTP, not
   in-process — an in-process flow cannot catch a header that never arrives.
 - **A price is always an explicit `{amount, asset}` in atomic units**, never a
-  money string. A money string would resolve through `getDefaultAsset`, which
-  knows only USDR and would throw; the explicit form needs no custom asset
-  registration at all. EUDemo has 6 decimals, so the conversion is ours to do.
+  money string. The explicit form needs no custom asset registration at all,
+  and EUDemo has 6 decimals, so the conversion is ours to do. A bare money
+  string **silently resolves to USDR** — measured, not assumed — so there is no
+  loud failure to rely on, and the price type has to make a money string
+  unexpressible.
 - **EUDemo is listed in `spendControls.allowedAssets` with a cap.**
   `spendControls: false` is never used — it disables every cap at once.
 - **Settlement is confirmed by re-reading the chain**, never by trusting the

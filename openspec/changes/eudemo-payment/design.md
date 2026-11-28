@@ -69,14 +69,23 @@ it makes the mismatch loud, which is the project's standing preference.
 `parsePrice` in `@x402/concordium` short-circuits on an object carrying
 `amount`: it requires `asset` and passes both through untouched, never
 consulting `DEFAULT_ASSETS`. Money strings take the other branch, into
-`getDefaultAsset`, which knows **only USDR** on both mainnet and testnet and
-throws for anything else.
+`getDefaultAsset`, which knows **only USDR** on both mainnet and testnet.
+
+**The gate measured this and the plan had it wrong.** A bare money string does
+*not* throw: `getDefaultAsset(network, undefined)` returns index 0 of the
+default table, so `'$1.00'` resolves to **USDR**, silently, with nothing
+reporting that EUDemo was not used. The throw exists only when a money string
+names a ticker the network lacks — `'$1.00 EUDemo'` fails, `'$1.00'` does not.
+A silently wrong asset is the worse failure, and it removes the loud failure the
+plan assumed was there as a backstop.
 
 So: one module builds every price as `{amount, asset: 'EUDemo'}` with the amount
 already in atomic units (6 decimals), and no other module may construct a price.
 A money string must be unexpressible rather than merely avoided — the project's
 standing rule is that anything that matters is a compile error, so the price
-type should not have a shape a money string could occupy.
+type should not have a shape a money string could occupy. Given that a bare
+money string pays USDR without complaint, this is the only thing standing
+between a typo and the wrong asset moving.
 
 This is also why EUDemo needs no custom asset registration: the explicit branch
 never looks EUDemo up. The decimals are ours to apply, since that branch does no
