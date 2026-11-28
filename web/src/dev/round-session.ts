@@ -14,9 +14,11 @@
 import {
   toAgentId,
   toAgentTokenId,
+  toAmount,
   UNESTABLISHED_ROLE,
   type Agent,
   type AgentId,
+  type Amount,
   type RoundRuntime,
 } from '../game/index';
 import { createRoundRuntime } from '../services/round-runtime';
@@ -180,6 +182,56 @@ export function castAgent(member: CastMember): Agent {
     claimedTokenId: claimed === null ? null : toAgentTokenId(claimed),
     roleKnowledge: UNESTABLISHED_ROLE,
   };
+}
+
+/**
+ * What the pay control offers, and what to call it on screen.
+ *
+ * The two paths want different things, and sending the wrong one is the bug
+ * this type exists to stop:
+ *
+ * - the **stand-in** takes any text, and the harness has always offered an
+ *   arbitrary `12.500000` — an amount, not a price, because pricing is not a
+ *   decided thing in the game;
+ * - the **server** takes the amount in EUDemo's smallest unit, as digits. A
+ *   decimal is rejected before anything is signed, which is exactly what
+ *   happened the first time the browser paid for real: it sent `12.500000` and
+ *   `/pay` refused it.
+ *
+ * **The server's price is the authority.** The number here has to match it, and
+ * nothing can share the constant: it lives in `server/src/price.ts`, which the
+ * browser cannot import, and `shared-types` ships no JavaScript so it cannot
+ * hold a value. That is survivable precisely because the server **refuses a
+ * mismatch loudly** rather than preferring one side — a disagreement shows up
+ * as a refusal naming the price, not as the wrong amount moving.
+ */
+export type PayAmount = {
+  /** What the runtime is asked to pay. */
+  readonly amount: Amount;
+  /** The same amount as a person reads it, for the control's label. */
+  readonly label: string;
+};
+
+/** The server's price for the one service: 0.25 EUDemo, in the smallest unit. */
+const REAL_PRICE_ATOMIC = '250000';
+
+/** How a person reads {@link REAL_PRICE_ATOMIC}. EUDemo has six decimals. */
+const REAL_PRICE_LABEL = '0.25 EUDemo';
+
+/** The harness's arbitrary stand-in amount. Not a price. */
+const STAND_IN_AMOUNT = '12.500000';
+
+/**
+ * What to offer for this cast.
+ *
+ * Decided here rather than in the page, because this is the module that knows
+ * which payment port the session was built with — and the amount has to agree
+ * with that choice.
+ */
+export function payAmountFor(cast: Cast): PayAmount {
+  return cast.realPayment
+    ? { amount: toAmount(REAL_PRICE_ATOMIC), label: REAL_PRICE_LABEL }
+    : { amount: toAmount(STAND_IN_AMOUNT), label: STAND_IN_AMOUNT };
 }
 
 /** A built runtime, and the only other thing the page is allowed to hold. */

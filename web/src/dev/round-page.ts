@@ -19,7 +19,6 @@ import {
   ROUND_FINISHED,
   ROUND_STEPS,
   roundStepPosition,
-  toAmount,
   toServiceId,
   type AgentId,
   type OrderRef,
@@ -34,6 +33,7 @@ import {
   castAgentId,
   createRoundSession,
   defaultCast,
+  payAmountFor,
   type Cast,
   type CastMember,
   type CastRole,
@@ -46,8 +46,8 @@ export const DEV_ROUND_PAGE_SENTINEL = 'VG_DEV_ROUND_PAGE_ONLY_3c7d04';
 /** The one service the MVP sells. The harness invents no catalogue. */
 const SERVICE = toServiceId('market-data');
 
-/** What the pay control offers. An amount, not a price: pricing is not decided. */
-const AMOUNT = toAmount('12.500000');
+// What the pay control offers now depends on the cast: the stand-in takes any
+// text, the server takes atomic units. `payAmountFor` owns that choice.
 
 /** The marker in the address that asks for the harness. */
 const MARKER = 'dev-round';
@@ -292,9 +292,12 @@ export function mountDevRoundPage(host: HTMLElement): void {
         ),
         control('pick', 'pick', () => void session.runtime.pickAgent(id), { agent: id }),
         control('verify', 'verify', () => void session.runtime.verifyAgent(id), { agent: id }),
-        control('pay', `pay ${AMOUNT}`, () => void session.runtime.payAgent(id, AMOUNT), {
-          agent: id,
-        }),
+        control(
+          'pay',
+          `pay ${payAmountFor(cast).label}`,
+          () => void session.runtime.payAgent(id, payAmountFor(cast).amount),
+          { agent: id },
+        ),
         control('send-away', 'send away', () => void session.runtime.sendAgentAway(id), {
           agent: id,
         }),

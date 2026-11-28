@@ -13,6 +13,7 @@ import {
   createRoundSession,
   defaultCast,
   ImpossibleCast,
+  payAmountFor,
   type Cast,
   type CastRole,
   type RoundSession,
@@ -364,5 +365,78 @@ describe('paying for real', () => {
     // Verification went out; the payment did not. Nothing was spent.
     expect(sent.some((body) => body.includes('claimedToken'))).toBe(true);
     expect(sent.some((body) => body.includes('amountAtomic'))).toBe(false);
+  });
+});
+
+describe('what the pay control offers', () => {
+  it('offers atomic units for a real payment, never a decimal', () => {
+    const offered = payAmountFor({ ...defaultCast(), realVerification: true, realPayment: true });
+
+    // Digits only. This is the bug the first browser payment hit: the page
+    // sent 12.500000 and /pay refused it before anything was signed.
+    expect(offered.amount).toMatch(/^\d+$/);
+    expect(offered.amount).not.toContain('.');
+  });
+
+  it('offers the server’s price, 0.25 EUDemo in the smallest unit', () => {
+    const offered = payAmountFor({ ...defaultCast(), realVerification: true, realPayment: true });
+
+    // Must match server/src/price.ts. Nothing can share the constant, so the
+    // server refuses a mismatch loudly rather than preferring a side.
+    expect(offered.amount).toBe('250000');
+  });
+
+  it('labels it the way a person reads it', () => {
+    const offered = payAmountFor({ ...defaultCast(), realVerification: true, realPayment: true });
+
+    expect(offered.label).toBe('0.25 EUDemo');
+  });
+
+  it('keeps the harness’s arbitrary amount for the stand-in', () => {
+    const offered = payAmountFor(defaultCast());
+
+    // An amount, not a price: pricing is not a decided thing in the game.
+    expect(offered.amount).toBe('12.500000');
+    expect(offered.label).toBe('12.500000');
+  });
+
+  it('never sends a decimal amount down the real payment path', async () => {
+    const sent: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_url: string, init?: RequestInit) => {
+        const asked = typeof init?.body === 'string' ? init.body : '';
+        sent.push(asked);
+        const body = asked.includes('amountAtomic')
+          ? { outcome: 'paid', transaction: 'a'.repeat(64) }
+          : { outcome: 'passed', role: 'legit', checks: [], issues: [] };
+        return Promise.resolve(
+          new Response(JSON.stringify(body), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          }),
+        );
+      }),
+    );
+
+    const cast: Cast = { ...defaultCast(), realVerification: true, realPayment: true };
+    const session = createRoundSession(cast);
+    session.runtime.requestRound();
+    session.runtime.chooseService(SERVICE);
+    session.arrivals.forEach((agent) => session.runtime.agentArrives(agent));
+    session.runtime.pickAgent(castAgentId('legit'));
+    session.runtime.verifyAgent(castAgentId('legit'));
+    await settle();
+    // Exactly what the page does, through the same helper.
+    session.runtime.payAgent(castAgentId('legit'), payAmountFor(cast).amount);
+    await settle();
+
+    const paying = sent.find((body) => body.includes('amountAtomic'));
+    expect(paying).toBeDefined();
+
+    const body = JSON.parse(paying ?? '{}') as { readonly amountAtomic: string };
+    // The shape /pay accepts: a whole number of the smallest unit.
+    expect(body.amountAtomic).toMatch(/^\d{1,20}$/);
+    expect(body.amountAtomic).toBe('250000');
   });
 });
