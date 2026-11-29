@@ -30,6 +30,11 @@ import {
   encodePaymentSignatureHeader,
 } from '@x402/core/http';
 import type { PaymentPayload, PaymentRequired } from '@x402/core/types';
+import type {
+  PaymentRequiredHeader,
+  PaymentResponseHeader,
+  PaymentSignatureHeader,
+} from '@voxel-guard/shared-types';
 
 import { EUDEMO_ASSET } from './price.js';
 
@@ -38,17 +43,22 @@ import { EUDEMO_ASSET } from './price.js';
  *
  * `@x402/core` ships encoders for their *values* but exports no constant for
  * their *names*, so these are ours — and they are **measured against the
- * library's own resource server** in `round-trip.test.ts`, not guessed.
+ * library's own resource server** in `agent/src/round-trip.test.ts`, not
+ * guessed.
  *
  * That measurement already earned its keep: this file first said `X-PAYMENT`,
  * copied from the library's v1 compatibility path, and the real server reads
  * `payment-signature`. A wrong name here is indistinguishable from sending no
  * payment at all, so the merchant would have answered `402` forever instead of
  * failing — the silent loop a round-trip check exists to catch.
+ *
+ * The annotations are what keep that measurement honest now the merchant lives
+ * in another process: the literal types come from the shared vocabulary, so the
+ * payer here and the merchant there cannot drift apart without a type error.
  */
-export const PAYMENT_SIGNATURE_HEADER = 'PAYMENT-SIGNATURE';
-export const PAYMENT_REQUIRED_HEADER = 'PAYMENT-REQUIRED';
-export const PAYMENT_RESPONSE_HEADER = 'PAYMENT-RESPONSE';
+export const PAYMENT_SIGNATURE_HEADER: PaymentSignatureHeader = 'PAYMENT-SIGNATURE';
+export const PAYMENT_REQUIRED_HEADER: PaymentRequiredHeader = 'PAYMENT-REQUIRED';
+export const PAYMENT_RESPONSE_HEADER: PaymentResponseHeader = 'PAYMENT-RESPONSE';
 
 /** What the payer needs in order to sign. */
 export type PayerIdentity = {
@@ -78,7 +88,11 @@ const REASONS = {
   noDemand: 'the merchant did not demand a payment',
   refusedDemand: 'the payment demand was refused before anything was signed',
   notSettled: 'the merchant did not report a settled payment',
-  unreachable: 'the merchant could not be reached',
+  // Names the agent, because since the merchant moved out of this process this
+  // is overwhelmingly "the agent is not running" — and that is something a
+  // person can act on, where "the merchant could not be reached" left them
+  // guessing which of three services to look at.
+  unreachable: 'the merchant agent could not be reached — check that it is running',
 } as const;
 
 /**

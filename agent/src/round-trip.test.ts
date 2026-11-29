@@ -16,55 +16,25 @@
  * this fail, or it is not testing the transport.
  */
 
-import type { AccountInfo } from '@concordium/web-sdk';
-import type { FacilitatorConcordiumSigner, TransactionInfo } from '@x402/concordium';
 import { CONCORDIUM_TESTNET_CAIP2 } from '@x402/concordium';
 import { decodePaymentRequiredHeader, encodePaymentSignatureHeader } from '@x402/core/http';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { createFacilitatorServer, listenFacilitator } from './facilitator.js';
+import {
+  facilitatorFromLibrary,
+  FIXTURE_PAYEE as PAYEE,
+  FIXTURE_SPONSOR as SPONSOR,
+  standInSigner,
+} from './facilitator.fixture.js';
+import { listen } from './http.js';
 import { createMerchantServer, RESOURCE_PATH } from './merchant.js';
+import { MARKET_DATA_REPORT_PRICE } from './price.js';
 import {
   PAYMENT_REQUIRED_HEADER,
   PAYMENT_RESPONSE_HEADER,
   PAYMENT_SIGNATURE_HEADER,
-} from './payer.js';
-import { eudemo, type Price } from './price.js';
-
-const PAYEE = '3X1KoThneXvcquLG34ywC6jXDx9KNcVmyUSNiD4sQTYXauC5Y1';
-const SPONSOR = '39N2jBEw45qkKLwJ836R43t4nsSwkjUWyruF1jsSbE3b2thNdL';
-
-/** The transaction the stand-in facilitator claims to have submitted. */
-const SUBMITTED = 'a'.repeat(64);
-
-function priceOf(whole: string): Price {
-  const result = eudemo(whole);
-  if (result.outcome !== 'ok') {
-    throw new Error('the fixture price is not a price');
-  }
-  return result.price;
-}
-
-/**
- * A facilitator signer that submits nothing.
- *
- * Only the sponsor's identity and the transaction it reports are real to these
- * cases; everything that would touch a node answers plausibly and locally.
- */
-function standInSigner(): FacilitatorConcordiumSigner {
-  return {
-    getAddress: () => SPONSOR,
-    getNetwork: () => CONCORDIUM_TESTNET_CAIP2,
-    getAccountInfo: () => Promise.resolve({} as AccountInfo),
-    addSponsorSignature: (tx) => Promise.resolve(tx as never),
-    submitTransaction: () => Promise.resolve(SUBMITTED),
-    waitForFinalization: (txHash: string) =>
-      Promise.resolve({ txHash, status: 'finalized', sender: PAYEE } as TransactionInfo),
-    getTokenBalance: () => Promise.resolve(100_000_000n),
-    getTokenDecimals: () => Promise.resolve(6),
-  };
-}
+} from './protocol.js';
 
 const started: Array<() => Promise<void>> = [];
 
@@ -76,15 +46,15 @@ afterEach(async () => {
 
 /** Start the facilitator and the merchant on ephemeral ports. */
 async function twoParties(): Promise<{ readonly resourceUrl: string }> {
-  const facilitator = await listenFacilitator(createFacilitatorServer(standInSigner()), 0);
+  const facilitator = await listen(facilitatorFromLibrary(standInSigner()), 0);
   started.push(facilitator.close);
 
   const merchant = await createMerchantServer({
     payTo: PAYEE,
-    price: priceOf('0.25'),
+    price: MARKET_DATA_REPORT_PRICE,
     facilitatorUrl: facilitator.url,
   });
-  const listening = await listenFacilitator(merchant, 0);
+  const listening = await listen(merchant, 0);
   started.push(listening.close);
 
   return { resourceUrl: `${listening.url}${RESOURCE_PATH}` };
@@ -225,7 +195,7 @@ describe('the header names the protocol uses', () => {
 
 describe('the three parties are separately addressable', () => {
   it('reaches the facilitator over HTTP, independently of the merchant', async () => {
-    const facilitator = await listenFacilitator(createFacilitatorServer(standInSigner()), 0);
+    const facilitator = await listen(facilitatorFromLibrary(standInSigner()), 0);
     started.push(facilitator.close);
 
     // The merchant is not running. The facilitator answers anyway, which is
@@ -242,7 +212,7 @@ describe('the three parties are separately addressable', () => {
     await expect(
       createMerchantServer({
         payTo: PAYEE,
-        price: priceOf('0.25'),
+        price: MARKET_DATA_REPORT_PRICE,
         facilitatorUrl: 'http://127.0.0.1:1/nothing-here',
       }),
     ).rejects.toBeDefined();

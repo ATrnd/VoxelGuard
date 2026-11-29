@@ -5,6 +5,9 @@
   //
   // `tsconfig.json` still includes the tests, so they are typechecked and
   // linted exactly as before — only the build output narrows.
+  // `*.fixture.ts` is excluded alongside the tests: a stand-in facilitator is
+  // exactly the kind of thing the project's rules say must never run in
+  // production, and the surest way to keep that true is for it not to be there.
   "extends": "./tsconfig.json",
-  "exclude": ["src/**/*.test.ts"]
+  "exclude": ["src/**/*.test.ts", "src/**/*.fixture.ts"]
 }

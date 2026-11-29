@@ -172,6 +172,46 @@ them invalidated the reason the previous draft gave:
   direction: a test configures keys and accounts, produces a summary, and
   checks none of those values appears in what was sent.
 
+### The merchant is a handler; the agent owns the port
+
+Fell out of the readiness decision. A merchant that brought its own `Server`
+could not exist before the facilitator did, so there would be nothing listening
+to say "not ready" — the symptom of a forgotten process would be a connection
+refused with no explanation attached, which is the problem readiness exists to
+solve. So `createMerchantHandler` returns a request handler and the agent's own
+listener routes to it, serving `/health` on the same port either way.
+`createMerchantServer` remains as a thin wrapper for the tests.
+
+### Moving the merchant split one test into two, deliberately
+
+`round-trip.test.ts` stood up the merchant *and* the server's facilitator, and
+was the facilitator's only coverage. Moving it wholesale was impossible — the
+agent may not import the server — and moving it naively would have left the
+party that holds the fee-paying key with no test at all, which task 2.2 names as
+the worst available outcome.
+
+So it became two files, along the ownership seam:
+
+- `agent/src/round-trip.test.ts` keeps all eleven cases, against a facilitator
+  built from the x402 library (`facilitator.fixture.ts`, excluded from the build
+  like the tests, because a stand-in must never ship). This is arguably the
+  stronger test: it proves the merchant speaks the protocol to *any* conforming
+  facilitator rather than only to ours.
+- `server/src/facilitator.test.ts` is new, and holds ours to the same endpoints
+  over HTTP — including that a thrown settle comes back as a readable verdict
+  carrying none of the library's message.
+
+What no automated test now covers is the real pairing of our facilitator with
+our merchant. That is deliberate and is covered by the live by-hand check, and
+it is written down in both files because "a stand-in and the real thing can
+disagree about what decides an answer" is a mistake this project has made once.
+
+The three header names moved into `shared-types` as literal *types* for the
+same reason: the payer declares them in the server, the merchant declares them
+in the agent, and the compiler now rejects a pair that disagrees. A wrong header
+name is indistinguishable from sending no payment, so there is nothing
+downstream to catch it.
+
 ### The server keeps the payer and the facilitator
 
 `paying.ts` stops starting a merchant per payment and points the payer at

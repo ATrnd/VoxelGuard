@@ -9,24 +9,30 @@
  * never as a money string. A bare money string would resolve to USDR without
  * complaint; see `x402-gate.test.ts` for the measurement.
  *
- * **`payTo` is the agent's own payment wallet**, established from the registry
- * by `payee.ts` and passed in per payment. It is never read from a request and
+ * **`payTo` is the agent's own payment wallet**, established by asking the
+ * registry about the agent's own token id. It is never read from a request and
  * never inferred from an owner account.
  *
- * See openspec/changes/eudemo-payment/specs/x402-payment/spec.md.
+ * This module used to live in the server, which started one of these per
+ * payment because `payTo` was whichever agent was being paid. Now there is one
+ * agent, it is this process, and `payTo` is its own wallet — so the merchant is
+ * built once, at startup, and the per-payment lifecycle is gone.
+ *
+ * See openspec/changes/eudemo-payment/specs/x402-payment/spec.md and
+ * openspec/changes/merchant-agent/specs/merchant-agent/spec.md.
  */
 
 import { CONCORDIUM_TESTNET_CAIP2 } from '@x402/concordium';
 import { ExactConcordiumScheme } from '@x402/concordium/exact/server';
 import { x402HTTPResourceServer } from '@x402/core/http';
 import { HTTPFacilitatorClient, x402ResourceServer } from '@x402/core/server';
-import { createServer, type Server } from 'node:http';
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 
-import { LISTEN_ADDRESS } from './http.js';
-import type { Price } from './price.js';
+import type { Price } from '@voxel-guard/shared-types';
 
-/** The path the paid resource lives at. */
-export const RESOURCE_PATH = '/report';
+import { LISTEN_ADDRESS, RESOURCE_PATH } from './http.js';
+
+export { RESOURCE_PATH };
 
 /** What the merchant needs in order to charge for one delivery. */
 export type MerchantTerms = {
@@ -42,14 +48,25 @@ export type MerchantTerms = {
 export type Delivered = { readonly order: string; readonly settled: true };
 
 /**
- * A merchant serving one paid resource.
- *
- * Built per payment rather than once, because `payTo` is the agent being paid
- * and differs between payments. The library supports a dynamic `payTo`, but a
- * fresh resource server per payment is simpler to reason about and this is not
- * a hot path — a round has one payment.
+ * What handles one request. `node:http`'s own shape, so nothing wraps it.
  */
-export async function createMerchantServer(terms: MerchantTerms): Promise<Server> {
+export type RequestHandler = (request: IncomingMessage, response: ServerResponse) => void;
+
+/**
+ * A merchant handling one paid resource.
+ *
+ * **A handler rather than a server**, because the agent owns the listener: it
+ * has to answer `/health` on the same port whether or not a merchant exists,
+ * and a merchant that brought its own `Server` would need a second port nobody
+ * asked for. {@link createMerchantServer} wraps this for the tests and for
+ * anything that genuinely wants a server of its own.
+ *
+ * Built once, at startup. `initialize()` below asks the facilitator what it
+ * supports, so this call is also the agent's readiness check — it is the thing
+ * that rejects when no facilitator is listening, and `ready.ts` is what keeps
+ * that from being fatal.
+ */
+export async function createMerchantHandler(terms: MerchantTerms): Promise<RequestHandler> {
   const resourceServer = new x402ResourceServer(
     new HTTPFacilitatorClient({ url: terms.facilitatorUrl }),
   ).register(CONCORDIUM_TESTNET_CAIP2, new ExactConcordiumScheme());
@@ -74,7 +91,7 @@ export async function createMerchantServer(terms: MerchantTerms): Promise<Server
   });
   await http.initialize();
 
-  return createServer((request, response) => {
+  return (request, response) => {
     void (async () => {
       const send = (status: number, headers: Record<string, string>, body: unknown): void => {
         // The library's headers win: it sets content-type itself, and setting
@@ -141,5 +158,15 @@ export async function createMerchantServer(terms: MerchantTerms): Promise<Server
         transaction: settled.transaction,
       });
     })();
-  });
+  };
+}
+
+/**
+ * The same merchant, wrapped in a server of its own.
+ *
+ * For the round trip, which needs something to `listen` on, and for anyone who
+ * wants the merchant alone on a port. The agent itself uses the handler.
+ */
+export async function createMerchantServer(terms: MerchantTerms): Promise<Server> {
+  return createServer(await createMerchantHandler(terms));
 }

@@ -32,6 +32,7 @@ const GOOD = {
   CCD_FACILITATOR_ACCOUNT: '39N2jBEw45qkKLwJ836R43t4nsSwkjUWyruF1jsSbE3b2thNdL',
   CCD_FACILITATOR_SIGNING_KEY: '2'.repeat(64),
   CCD_PAYMENT_CAP_ATOMIC: '5000000',
+  AGENT_URL: 'http://127.0.0.1:8788',
 };
 
 let child: ChildProcess | undefined;

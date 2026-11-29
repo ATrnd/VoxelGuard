@@ -21,12 +21,25 @@ import type { ChainClient } from './chain.js';
 import type { Settings } from './config.js';
 import { createFacilitatorServer, listenFacilitator } from './facilitator.js';
 import { createLedger } from './ledger.js';
-import { createMerchantServer, RESOURCE_PATH } from './merchant.js';
 import { createPayeeLookup } from './payee.js';
 import { buy, createPayerClient } from './payer.js';
 import { createPaymentService, type PaymentService } from './payment.js';
-import { MARKET_DATA_REPORT_ATOMIC, type Price } from './price.js';
+import { MARKET_DATA_REPORT_ATOMIC } from './price.js';
 import type { RegistryClient } from './registry.js';
+
+/**
+ * The path the agent sells its report at.
+ *
+ * The one piece of vocabulary the server and the agent must agree on that is
+ * not a shared type: the server builds the URL it buys from, and the agent
+ * decides what it serves. It cannot be a shared constant — `shared-types` ships
+ * no JavaScript, and the agent may not import the server.
+ *
+ * A duplicated literal is tolerable because disagreement is loud: the agent
+ * charges nothing for a path it does not sell, so a wrong path here is answered
+ * `404` and refused as "no such resource" rather than paying for nothing.
+ */
+const AGENT_REPORT_PATH = '/report';
 
 /**
  * Where the payment ledger lives: beside the server, which owns it.
@@ -66,6 +79,12 @@ export async function createPaying(
   } as const;
 
   // The facilitator holds the fee-paying key. It never holds EUDemo.
+  //
+  // On a fixed port now, where it used to take an ephemeral one. The merchant
+  // moved into its own process and asks a facilitator what it supports before
+  // it will serve anything, so this address has to be one the agent can be
+  // configured with. It is still started here, inside the server, because
+  // splitting it out would put a Concordium signing key in a third process.
   const facilitator = await listenFacilitator(
     createFacilitatorServer(
       toConcordiumFacilitatorSigner(
@@ -74,7 +93,7 @@ export async function createPaying(
         grpc,
       ),
     ),
-    0,
+    settings.facilitatorPort,
   );
 
   // The payer holds the player's key. The browser holds none, which is why
@@ -85,23 +104,18 @@ export async function createPaying(
     { grpcUrl: `${settings.nodeAddress}:${String(settings.nodePort)}` },
   );
 
-  const merchants: Array<() => Promise<void>> = [];
-
   const payments = createPaymentService({
     badges,
     payees: createPayeeLookup(registry),
     chain,
     ledger: createLedger(LEDGER_PATH),
-    buy: async (payee: string, price: Price) => {
-      // A merchant per payment, because `payTo` is the agent being paid.
-      const merchant = await listenFacilitator(
-        await createMerchantServer({ payTo: payee, price, facilitatorUrl: facilitator.url }),
-        0,
-      );
-      merchants.push(merchant.close);
-
-      const bought = await buy(payer, `${merchant.url}${RESOURCE_PATH}`);
-      await merchant.close();
+    buy: async () => {
+      // The agent is a long-lived service this server does not start and does
+      // not own. It states its own price in the `402`, so the payee and price
+      // established here are no longer passed to a merchant — they are checked
+      // against what the agent demands, and a disagreement is refused loudly
+      // rather than reconciled.
+      const bought = await buy(payer, `${settings.agentUrl}${AGENT_REPORT_PATH}`);
 
       return bought.outcome === 'paid'
         ? ({ outcome: 'submitted', transaction: bought.transaction } as const)
@@ -117,9 +131,6 @@ export async function createPaying(
   return {
     payments,
     close: async () => {
-      for (const close of merchants.splice(0)) {
-        await close();
-      }
       await facilitator.close();
     },
   };

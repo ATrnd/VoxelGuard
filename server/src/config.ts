@@ -41,6 +41,23 @@ export type Settings = {
   readonly playerSigningKey: string;
   /** The account that pays the chain fee. It never holds EUDemo. */
   readonly facilitatorAccount: string;
+  /**
+   * The port the facilitator listens on.
+   *
+   * A fixed port, where it used to take an ephemeral one. The merchant now
+   * lives in another process and asks the facilitator what it supports before
+   * it will serve anything, so the facilitator needs an address that can be
+   * written down. Its listening *address* is still not a setting, for the same
+   * reason the server's is not: it holds a key.
+   */
+  readonly facilitatorPort: number;
+  /**
+   * Where the merchant agent listens.
+   *
+   * The server buys from it rather than starting it. Loopback, because the
+   * payment conversation between the two is unauthenticated HTTP.
+   */
+  readonly agentUrl: string;
   /** The key that signs the fee-paying transaction. **Secret.** */
   readonly facilitatorSigningKey: string;
   /**
@@ -71,6 +88,14 @@ export type ConfigResult =
 
 /** The port the server listens on when none is given. */
 const DEFAULT_PORT = 8787;
+
+/**
+ * The port the facilitator listens on when none is given.
+ *
+ * One above the server's own default, so the three local processes sit in a
+ * readable row: server 8787, agent 8788, facilitator 8789.
+ */
+const DEFAULT_FACILITATOR_PORT = 8789;
 
 /** How long to wait for the Concordium node when no limit is given. */
 const DEFAULT_NODE_TIMEOUT_MS = 5000;
@@ -183,6 +208,29 @@ function isAtomicAmount(value: string): boolean {
   return /^[0-9]{1,20}$/.test(value) && /[1-9]/.test(value);
 }
 
+/**
+ * A loopback http URL with no path: where one local process finds another.
+ *
+ * Plain http is right here and https would be wrong — these are loopback
+ * processes with no certificates. The check is that it *is* loopback: a setting
+ * pointing the payer at an agent on another host would put a payment
+ * conversation on a network, unauthenticated. The absence of a path is what
+ * lets the resource path be appended without two slashes meeting.
+ */
+function isLoopbackUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return (
+      url.protocol === 'http:' &&
+      (url.hostname === '127.0.0.1' || url.hostname === 'localhost') &&
+      url.pathname === '/' &&
+      !value.endsWith('/')
+    );
+  } catch {
+    return false;
+  }
+}
+
 /** An origin as a browser sends it: scheme and host, with no trailing slash. */
 function isOrigin(value: string): boolean {
   try {
@@ -280,6 +328,19 @@ export function readSettings(env: Environment): ConfigResult {
     "the most one payment may move, in EUDemo's smallest unit: a whole number above zero",
     isAtomicAmount,
   );
+  const facilitatorPort = readNumber(
+    env,
+    'CCD_FACILITATOR_PORT',
+    `a port number between 1 and 65535 (default ${String(DEFAULT_FACILITATOR_PORT)})`,
+    { min: 1, max: 65535 },
+    DEFAULT_FACILITATOR_PORT,
+  );
+  const agentUrl = readText(
+    env,
+    'AGENT_URL',
+    'a loopback http URL with no trailing slash where the merchant agent listens, such as http://127.0.0.1:8788',
+    isLoopbackUrl,
+  );
 
   for (const read of [
     port,
@@ -295,6 +356,8 @@ export function readSettings(env: Environment): ConfigResult {
     facilitatorAccount,
     facilitatorSigningKey,
     paymentCapAtomic,
+    facilitatorPort,
+    agentUrl,
   ]) {
     if ('problem' in read) {
       problems.push(read.problem);
@@ -314,7 +377,9 @@ export function readSettings(env: Environment): ConfigResult {
     'problem' in playerSigningKey ||
     'problem' in facilitatorAccount ||
     'problem' in facilitatorSigningKey ||
-    'problem' in paymentCapAtomic
+    'problem' in paymentCapAtomic ||
+    'problem' in facilitatorPort ||
+    'problem' in agentUrl
   ) {
     return { outcome: 'invalid', problems };
   }
@@ -337,6 +402,8 @@ export function readSettings(env: Environment): ConfigResult {
       facilitatorAccount: facilitatorAccount.value,
       facilitatorSigningKey: facilitatorSigningKey.value,
       paymentCapAtomic: paymentCapAtomic.value,
+      facilitatorPort: facilitatorPort.value,
+      agentUrl: agentUrl.value,
     },
   };
 }

@@ -39,6 +39,8 @@ const SETTINGS: Settings = {
   facilitatorAccount: 'the-fee-paying-account',
   facilitatorSigningKey: 'not-a-key',
   paymentCapAtomic: '5000000',
+  facilitatorPort: 8789,
+  agentUrl: 'http://127.0.0.1:8788',
 };
 
 const REACHABLE: ChainClient = {

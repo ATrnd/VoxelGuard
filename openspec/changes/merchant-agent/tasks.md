@@ -20,39 +20,39 @@
 
 ## 2. Moving the merchant
 
-- [ ] 2.1 Move `server/src/merchant.ts` and its tests into `agent/` — verify the
+- [x] 2.1 Move `server/src/merchant.ts` and its tests into `agent/` — verify the
       tests pass unchanged in their new home before anything else is touched
-- [ ] 2.2 Move the real-socket round-trip check with it — verify **all eleven**
+- [x] 2.2 Move the real-socket round-trip check with it — verify **all eleven**
       of its cases still pass (four on the unpaid 402 answer, two on a withheld
       and a nonsense payment header, three on the header name the protocol
       actually reads, two on the three parties being separately addressable).
       **That check caught three real bugs; losing its coverage in the move would
       be the worst outcome of this change**
-- [ ] 2.3 Stop `paying.ts` starting a merchant per payment and point the payer
+- [x] 2.3 Stop `paying.ts` starting a merchant per payment and point the payer
       at `AGENT_URL` — verify the server's own tests pass and the per-payment
       merchant lifecycle is gone
-- [ ] 2.4 Verify a payment attempted while the agent is not running is refused
+- [x] 2.4 Verify a payment attempted while the agent is not running is refused
       with a reason a person can act on — in the failing direction, not a
       timeout
-- [ ] 2.5 Verify the server holds no merchant code and the agent holds no payer
+- [x] 2.5 Verify the server holds no merchant code and the agent holds no payer
       or facilitator code — grep both, and assert the agent has no Concordium
       signing key in its settings
-- [ ] 2.6 Make the facilitator long-lived in the server on its own fixed loopback
+- [x] 2.6 Make the facilitator long-lived in the server on its own fixed loopback
       port, as its own module with its own HTTP listener — add the server-side
       port setting, verify it is reachable over HTTP independently of any
       payment, and that the per-payment facilitator lifecycle is gone. **Nothing
       may reach it except over HTTP**: grep for a direct import of it from the
       payer, since that seam is what keeps the third-process split a deployment
       change later
-- [ ] 2.7 Let the agent start with no facilitator reachable: retry within a
+- [x] 2.7 Let the agent start with no facilitator reachable: retry within a
       deadline, never crash, never require a startup order — verify it starts,
       stays up past the deadline, and becomes ready when a facilitator appears,
       with no restart
-- [ ] 2.8 Answer the agent's health check with ready / not-ready, and refuse to
+- [x] 2.8 Answer the agent's health check with ready / not-ready, and refuse to
       sell while not-ready with a reason naming readiness — verify "not ready"
       is distinguishable from "your payment failed", and that the answer names
       no secret
-- [ ] 2.9 Verify the startup order genuinely does not matter — bring the agent and
+- [x] 2.9 Verify the startup order genuinely does not matter — bring the agent and
       the facilitator up in both orders and assert the agent ends up ready and
       selling either way. (A whole round is change 2's to prove; what is
       provable here is that neither process needs the other to exist first)

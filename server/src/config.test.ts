@@ -29,6 +29,8 @@ const COMPLETE: Environment = {
   CCD_FACILITATOR_ACCOUNT: '39N2jBEw45qkKLwJ836R43t4nsSwkjUWyruF1jsSbE3b2thNdL',
   CCD_FACILITATOR_SIGNING_KEY: 'b'.repeat(64),
   CCD_PAYMENT_CAP_ATOMIC: '5000000',
+  CCD_FACILITATOR_PORT: '8789',
+  AGENT_URL: 'http://127.0.0.1:8788',
 };
 
 function withEnv(overrides: Environment): Environment {
@@ -70,6 +72,8 @@ describe('a complete environment', () => {
       facilitatorAccount: '39N2jBEw45qkKLwJ836R43t4nsSwkjUWyruF1jsSbE3b2thNdL',
       facilitatorSigningKey: 'b'.repeat(64),
       paymentCapAtomic: '5000000',
+      facilitatorPort: 8789,
+      agentUrl: 'http://127.0.0.1:8788',
     });
   });
 
@@ -84,12 +88,17 @@ describe('a complete environment', () => {
       CCD_FACILITATOR_ACCOUNT: COMPLETE.CCD_FACILITATOR_ACCOUNT,
       CCD_FACILITATOR_SIGNING_KEY: COMPLETE.CCD_FACILITATOR_SIGNING_KEY,
       CCD_PAYMENT_CAP_ATOMIC: COMPLETE.CCD_PAYMENT_CAP_ATOMIC,
+      AGENT_URL: COMPLETE.AGENT_URL,
     });
 
     expect(settings.port).toBe(8787);
     expect(settings.nodeTimeoutMs).toBe(5000);
     expect(settings.registryUrl).toBe('https://agent-registry-mcp.concordium.com/mcp');
     expect(settings.registryTimeoutMs).toBe(15000);
+    // The facilitator's port has a default; the agent's URL deliberately does
+    // not. Where to find a service the server does not start is not something
+    // to guess at.
+    expect(settings.facilitatorPort).toBe(8789);
   });
 });
 
@@ -159,6 +168,7 @@ describe('an environment that is wrong', () => {
     });
 
     expect(problems.map((problem) => problem.name).sort()).toEqual([
+      'AGENT_URL',
       'CCD_FACILITATOR_ACCOUNT',
       'CCD_FACILITATOR_SIGNING_KEY',
       'CCD_NETWORK',
