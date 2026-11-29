@@ -159,57 +159,90 @@ the module's own URL — **not** cwd-relative, which put the ledger in
 ### The Claude summary: on by configuration, off by default, never load-bearing
 
 Checked against the live API docs on 2026-11-29 rather than written from memory.
-**Two of the settings below changed when this moved to Opus 5.5**, and one of
-them invalidated the reason the previous draft gave:
+**The model moved twice**: the plan was written against Opus 5, re-pointed at
+Opus 5.5, and is now **Haiku 5.5**, for lower cost and faster delivery. Each
+move changed the settings, and the current ones are not a carry-over of either
+earlier set — Haiku 5.5's rules are in places the *opposite* of Opus 5.5's.
 
-- **Model `claude-opus-5-5`** (Claude Opus 5.5). Confirmed against the models
-  overview, not recalled. Not downgraded for cost — that is the user's call, and
-  the call here is one or two hundred output tokens.
-- **Thinking cannot be disabled on this model, so there is nothing to decide.**
-  Adaptive thinking is *always on*, and `thinking: {type: 'disabled'}` returns a
-  **400 at every effort level** — not only above `high`, which was the Opus 5
-  rule this plan was originally written against. So **the `thinking` field is
-  omitted entirely** (an explicit `{type: 'adaptive'}` would be equivalent).
-  The earlier rationale — that disabling thinking can leak `<thinking>` tags
-  into player-facing text — is an Opus 5 hazard and no longer the reason; the
-  setting simply is not available. The outcome is the same and the test in 6.3
-  still earns its place, but it is now asserting "we never send a request this
-  model would reject" rather than "we avoid a leak".
-- **`effort: 'low'`, set explicitly.** All five levels exist on this model, but
-  its default is **`medium`**, not the `high` that Opus 5 and earlier Opus
-  models default to. So `low` is one step down from this default rather than
-  two, and omitting `effort` would no longer give the `high` behaviour an older
-  reading of this plan would expect. A two-sentence summary of eight numbers is
-  the archetypal `low` task.
-- **`max_tokens` small and deliberate**, around 512. The general guidance is
-  ~16000 for a non-streaming call, with "deliberately short outputs" an
-  explicit reason to go lower — this is that. On this model `max_tokens` caps
-  thinking *and* text together, so it needs enough headroom that a short
-  summary is not truncated at `low` effort.
+- **Model `claude-haiku-5-5`** (Claude Haiku 5.5, released 2026-10-07).
+  Confirmed against its model page, not recalled. The right tier for this job:
+  the task is two sentences about eight numbers a reader can already see, which
+  is the archetypal "high-volume, latency-sensitive" case the model is built
+  for — and the agent produces this while a player waits.
+- **Adaptive thinking, by omitting the `thinking` field.** This is the one
+  setting where Haiku 5.5 and Opus 5.5 genuinely differ and where copying the
+  Opus answer would have been wrong in a new way:
+  - On Opus 5.5, `thinking: {type: 'disabled'}` is a **400 at every effort
+    level** — there was nothing to decide.
+  - On Haiku 5.5 it is **accepted** at `low`, `medium` and `high` (400 only at
+    `xhigh`/`max`). So disabling it is available, cheaper and faster.
+  - **It is still not taken.** The docs name the hazard directly: Haiku 5.5
+    "sometimes writes reasoning-like text in the reply that users see", and
+    this "occurs more often **with thinking off or at `low` effort**". The
+    remedy they give is adaptive thinking at `medium` effort. Reasoning
+    narration in a player-facing report is a defect, so the cheap setting is
+    refused on purpose — which also means the original Opus 5 concern about
+    leaked reasoning was not obsolete after all; it just moved.
+- **`effort: 'medium'`, set explicitly — and this is a change from the plan's
+  `low`.** `medium` is also this model's default, but it is set rather than
+  omitted so that a reader sees which level the summary runs at, and so a
+  future default change cannot move it silently. `low` is the cheapest level
+  and was the plan's choice, but it is named by the docs as one of the two
+  conditions that make reasoning leak into visible text. The saving is not
+  worth it: the model switch already buys roughly **forty times** the cost
+  reduction that dropping an effort level could.
+- **`max_tokens` around 2048, not the 512 the plan said.** Thinking counts
+  toward `max_tokens` on this model, and the docs warn specifically that a
+  budget sized for a no-thinking Haiku 4.5 request "can cut the reply off, so
+  leave room for thinking". 512 was chosen when the summary was the only thing
+  competing for that budget. A truncated summary is a worse outcome than a
+  slightly larger ceiling, and the ceiling is not what is billed.
+- **Never `budget_tokens`, `temperature`, `top_p` or `top_k`.** `budget_tokens`
+  is a 400 on this model, and the other three are to be omitted.
 - **Our own deadline**, same as everywhere else in this project: the SDK's
   client timeout is in **milliseconds** in TypeScript and defaults to 10
   minutes, which is far too long to hold a delivery. The per-request override
   (`{timeout: ms}`) is set *and* wrapped, because "the library has an option" is
-  a weaker promise than "this function returns within the time".
-- **A refusal is just another failure.** This model can answer `200` with
-  `stop_reason: 'refusal'`, so the code must check that *before* reading
-  `content[0]`. The usual advice is to opt into the server-side `fallbacks`
-  parameter — **not taken here**, deliberately: this change already has a
-  better fallback than another model, namely the plain report. Summarising
-  public chain numbers is also about as unlikely to trip a classifier as a
-  prompt gets. Mapping a refusal onto the existing no-summary path is less
-  machinery and the same outcome.
-- **No prompt caching.** Re-confirmed for Opus 5.5: the minimum cacheable
+  a weaker promise than "this function returns within the time". Unchanged by
+  the model move.
+- **A refusal is just another failure, and must not be retried.** This model can
+  answer `200` with `stop_reason: 'refusal'`, so the code checks that *before*
+  reading `content[0]`. Two things the docs settle that the earlier draft only
+  reasoned about:
+  - **Haiku 5.5 has no server-side fallback at all.** The plan declined the
+    `fallbacks` parameter on the grounds that the plain report is a better
+    fallback than another model. That reasoning still holds, and the option no
+    longer exists, so there is nothing to decline.
+  - **Re-sending a declined request "usually returns another refusal."** So a
+    refusal maps straight onto the no-summary path with no retry. A retry would
+    spend a second request and a second slice of the deadline to arrive at the
+    same place.
+- **The prompt must not ask for reasoning.** New, and specific to this model:
+  a request that asks it to reproduce its internal reasoning in the response
+  can be declined outright with `stop_details.category: 'reasoning_extraction'`.
+  So the summary prompt asks for a plain reading of the figures and must never
+  ask the model to explain, justify or show its working. The fix for such a
+  refusal is to change the prompt, not to retry.
+- **No prompt caching.** Re-confirmed for Haiku 5.5: the minimum cacheable
   prefix is 512 tokens and this prompt is smaller, so `cache_control` would do
   nothing — and nothing is returned to say so, both cache counters simply stay
   at zero. Worth recording so nobody adds it expecting a hit.
-- **Cost shape:** $4 per million input, $20 per million output on this model
-  (Opus 5 was $5/$25). A few hundred tokens each way is a fraction of a cent per
-  report — immaterial next to the 0.25 EUDemo being paid, and not worth a budget
-  mechanism.
+- **Cost shape:** **$0.10 per million input, $0.50 per million output** for
+  prompts up to 100,000 tokens — which this is, by three orders of magnitude.
+  (Opus 5.5 was $4/$20; Opus 5 was $5/$25.) A few hundred tokens each way is
+  now a small fraction of a *hundredth* of a cent per report. Immaterial next
+  to the 0.25 EUDemo being paid, and still not worth a budget mechanism.
 - **Only figures go in the prompt**, and that is asserted in the failing
   direction: a test configures keys and accounts, produces a summary, and
-  checks none of those values appears in what was sent.
+  checks none of those values appears in what was sent. Unchanged by the model
+  move.
+
+_Alternative considered:_ keeping Opus 5.5 and accepting the cost. Rejected on
+the user's instruction, and the task does not justify the tier — the figures are
+already in the report, and the summary's job is to read them in plain language,
+not to reason about them. Haiku 5.5 at `medium` effort is the cheaper setting
+that keeps the one quality property that matters here: no reasoning in the
+player's text.
 
 ### The merchant is a handler; the agent owns the port
 

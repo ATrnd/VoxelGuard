@@ -156,6 +156,13 @@ delivered.
 - **THEN** the report is delivered without a summary, and the delivery does not
   fail
 
+#### Scenario: A declined summary is not asked for again
+
+- **GIVEN** a request for a summary that was declined
+- **WHEN** the report is produced
+- **THEN** the same request is not sent again, and the report is delivered
+  without a summary
+
 #### Scenario: A reader can tell what is which
 
 - **GIVEN** a report carrying a summary
@@ -184,3 +191,22 @@ reference, a transaction, a setting's value, or anything else private.
 
 - **WHEN** what was sent to produce a summary is examined
 - **THEN** the order reference and the payment's transaction do not appear in it
+
+### Requirement: A summary is asked for a reading, never for reasoning
+
+What is sent to produce a summary SHALL ask for a plain-language reading of the
+figures. It SHALL NOT ask the writer to explain, justify, or show its reasoning.
+
+#### Scenario: What the request asks for
+
+- **WHEN** what was sent to produce a summary is examined
+- **THEN** it asks for a reading of the figures, and asks for no reasoning,
+  explanation or working
+
+#### Scenario: Declined for asking
+
+- **GIVEN** a request that was declined for asking the writer to reproduce its
+  own reasoning
+- **WHEN** that happens
+- **THEN** the report is delivered without a summary, and what is sent is
+  changed rather than sent again

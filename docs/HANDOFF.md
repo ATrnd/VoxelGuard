@@ -33,8 +33,11 @@ delivery, no log, no player-facing UI.
 `npm run check`) and **2 that spend real EUDemo**, gated again behind
 `VG_ALLOW_LIVE_PAYMENT=yes`. **15 changes archived.**
 
-**One active change, planned not built: `merchant-agent`**, 0/48 tasks, split in
-two. **Part one** (planned) is the agent as its own service — a new `agent/`
+**One active change, part-built: `merchant-agent`**, **32/54 tasks** — §1–§5
+done, committed and pushed; §6 (the optional summary) next, starting at the
+`ANTHROPIC_API_KEY` stop. The rest of this section describes the change as
+_planned_; `openspec/changes/merchant-agent/` is authoritative for what is
+actually built. Split in two. **Part one** is the agent as its own service — a new `agent/`
 workspace on its own loopback port, the x402 merchant endpoint moved out of the
 server, its own on-chain payment check, a Concordium-native report in markdown
 and JSON, one report per order, and an optional AI summary. **Part two**
@@ -122,25 +125,42 @@ price lives in two places (`server/src/price.ts` and the harness's
 - **Every guard is probed in the failing direction**, and specs are written as
   given/when/then so they become tests.
 
-## Review notes for merchant-agent, to apply next session
+## Review notes for merchant-agent
 
-- **Use Opus 5.5 for the report summary** — and **re-check the exact model ID
-  and the thinking/effort settings against the current Anthropic API docs
-  first.** The plan as written specifies `claude-opus-5` at `effort: 'low'` with
-  thinking left **on**, because disabling it on the Opus 5 family can leak
-  `<thinking>` tags into player-facing text. Whether that still holds for 5.5 —
-  and what its ID actually is — is a live-docs question, not a recalled one.
-- **Keep the real HTTP round-trip test when the merchant endpoint moves into the
-  agent.** It caught three real bugs (a wildcard network that never matched,
-  requirements arriving in a header rather than the body, and `X-PAYMENT` vs
-  `PAYMENT-SIGNATURE`). Losing its coverage in the move is the worst available
-  outcome.
-- **Propose the report contents with a short live sample, and stop for an OK
-  before building the report.** The figures are sourced and verifiable, but
-  "what a market data report should contain" is a product decision, not a chain
-  question — and the recent-blocks window width is arbitrary.
+**Settled, and already applied** (§1–§5 are built, committed and pushed):
+
+- **The round-trip test survived the move**, but as two files rather than one.
+  It was the facilitator's only coverage and the agent may not import the
+  server, so the agent's eleven cases now run against a facilitator built from
+  the x402 library, and `server/src/facilitator.test.ts` is new and covers
+  ours. The real pairing of the two is the live check's job, and that gap is
+  written into both files.
+- **The report contents were proposed with a live sample and approved** on
+  2026-11-29. A live probe found six of the originally planned figures read
+  **zero** on testnet, so the figure list changed — see `design.md`. The window
+  is 20 blocks, read in parallel and bounded, which measurement showed is
+  nearly free.
+
+**Still to apply:**
+
+- **Use Haiku 5.5 for the report summary, not Opus.** `claude-haiku-5-5`,
+  confirmed against its model page on 2026-11-29. **Its thinking rules are in
+  places the opposite of Opus 5.5's, so do not carry settings across:** Opus 5.5
+  rejects `thinking: {type: 'disabled'}` at every effort level, while Haiku 5.5
+  _accepts_ it at `medium` and below. It is still not used — the docs name
+  thinking-off **and** `low` effort as the two conditions under which this model
+  leaks reasoning-like text into the visible reply, which in a player-facing
+  report is a defect. So: adaptive thinking (omit the field), `effort: 'medium'`
+  set explicitly, `max_tokens` ~2048 because thinking counts toward it. There is
+  **no server-side fallback** on this model and a re-sent refusal usually
+  refuses again, so a refusal maps straight onto the plain report with no retry.
+  The prompt must never ask for reasoning: that can be declined outright as
+  `reasoning_extraction`.
 - **Stop at the `ANTHROPIC_API_KEY` step** (task 6.1) so the key is pasted by
   hand. The agent serves fine without it: no key simply means no summary.
+- **Stop after each section of `tasks.md`**, report, check, commit, push, and
+  wait for the go-ahead. Proposals stay at about 20 tasks; a bigger plan gets
+  split before any of it is applied.
 
 ## Standing rules
 
