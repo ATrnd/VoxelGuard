@@ -53,7 +53,18 @@ export type TokenTransfer = {
  * transaction that moved no tokens is a fact, not a failure to read one.
  */
 export type TransactionTransfers =
-  | { readonly outcome: 'final'; readonly transfers: readonly TokenTransfer[] }
+  | {
+      readonly outcome: 'final';
+      readonly transfers: readonly TokenTransfer[];
+      /**
+       * The block the transaction was finalized in.
+       *
+       * Carried because the report states it, and a reader checking the report
+       * needs the block to re-read — a figure without the block it was read at
+       * is an assertion rather than a fact.
+       */
+      readonly blockHash: string;
+    }
   | { readonly outcome: 'not-final'; readonly reason: string }
   | { readonly outcome: 'could-not-read'; readonly reason: string };
 
@@ -85,7 +96,12 @@ export const CHAIN_REASONS = {
  * different problem from a transaction still being on its way.
  */
 export type NodeTransaction =
-  | { readonly state: 'final'; readonly transfers: readonly TokenTransfer[] }
+  | {
+      readonly state: 'final';
+      readonly transfers: readonly TokenTransfer[];
+      /** The block it was finalized in, as the node reported it. */
+      readonly blockHash: string;
+    }
   | { readonly state: 'rejected' }
   | { readonly state: 'pending' }
   | { readonly state: 'absent' }
@@ -146,7 +162,11 @@ export function chainReaderOver(reader: NodeReader, timeoutMs: number): ChainRea
           const transaction = await reader.transaction(transactionHash);
           switch (transaction.state) {
             case 'final':
-              return { outcome: 'final', transfers: transaction.transfers };
+              return {
+                outcome: 'final',
+                transfers: transaction.transfers,
+                blockHash: transaction.blockHash,
+              };
             case 'rejected':
               // The chain's final word, and it is no. This is the one failure
               // that genuinely means no value moved.
@@ -177,7 +197,7 @@ export function chainReaderOver(reader: NodeReader, timeoutMs: number): ChainRea
  * means "this transaction paid nobody", which would be reported as a payee
  * mismatch; not being able to read the answer must not look like that.
  */
-function transfersFromSummary(summary: unknown): NodeTransaction {
+function transfersFromSummary(summary: unknown, blockHash: string): NodeTransaction {
   const asSummary = summary as {
     readonly transactionType?: unknown;
     readonly events?: readonly unknown[];
@@ -186,7 +206,7 @@ function transfersFromSummary(summary: unknown): NodeTransaction {
   // Not a token transaction at all. Finalized, and it moved no tokens — a
   // fact, and the payment check will report it as unpaid rather than unreadable.
   if (asSummary.transactionType !== TransactionKindString.TokenUpdate) {
-    return { state: 'final', transfers: [] };
+    return { state: 'final', transfers: [], blockHash };
   }
 
   const events = asSummary.events ?? [];
@@ -227,7 +247,7 @@ function transfersFromSummary(summary: unknown): NodeTransaction {
     });
   }
 
-  return { state: 'final', transfers };
+  return { state: 'final', transfers, blockHash };
 }
 
 /** The real thing, over a gRPC connection to the configured node. */
@@ -257,7 +277,7 @@ export function createChainReader(settings: Settings): ChainReader {
           return { state: 'unreadable' };
         }
 
-        return transfersFromSummary(summary);
+        return transfersFromSummary(summary, status.outcome.blockHash.toString());
       },
     },
     settings.nodeTimeoutMs,

@@ -36,8 +36,31 @@ import { covers, isAtomicAmount } from './price.js';
  * nothing at all. Collapsing them would mean a node outage reading as a
  * refusal to deliver something already paid for.
  */
+export type Purchase = {
+  /** The transaction that paid, as the caller named it and the chain confirmed. */
+  readonly transaction: string;
+  /** What actually arrived, in EUDemo's smallest unit, as text. */
+  readonly amountAtomic: string;
+  /** The block the chain finalized that transaction in. */
+  readonly blockHash: string;
+  /** The wallet it arrived at — the registry's answer, not a setting. */
+  readonly wallet: string;
+};
+
 export type PaymentCheck =
-  | { readonly outcome: 'paid' }
+  | {
+      readonly outcome: 'paid';
+      /**
+       * What the agent established, for the report to state.
+       *
+       * Every field is a fact this module *read* — the amount from the chain's
+       * transfer events, the block from the chain, the wallet from the
+       * registry. None of it can be supplied by whoever asked, which is what
+       * makes the report's "Your purchase" section trustworthy rather than a
+       * restatement of the request.
+       */
+      readonly purchase: Purchase;
+    }
   | { readonly outcome: 'unpaid'; readonly reason: string }
   | { readonly outcome: 'could-not-check'; readonly reason: string };
 
@@ -128,7 +151,17 @@ export async function checkPayment(
     0n,
   );
 
-  return covers(total.toString(), deps.price.amount)
-    ? { outcome: 'paid' }
-    : { outcome: 'unpaid', reason: CHECK_REASONS.wrongAmount };
+  if (!covers(total.toString(), deps.price.amount)) {
+    return { outcome: 'unpaid', reason: CHECK_REASONS.wrongAmount };
+  }
+
+  return {
+    outcome: 'paid',
+    purchase: {
+      transaction: transactionHash,
+      amountAtomic: total.toString(),
+      blockHash: transfers.blockHash,
+      wallet: wallet.account,
+    },
+  };
 }

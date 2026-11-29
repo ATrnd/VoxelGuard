@@ -78,29 +78,40 @@
 
 ## 4. The report
 
-- [ ] 4.0 **STOP HERE AND WAIT FOR AN OK.** Propose the report's contents as a
-      concrete list — every figure, what it means in one plain line, and the
-      block it is read at — and build **one short sample from live testnet** to
-      show alongside it, readable by a non-expert judge. Probe with a throwaway
-      script; do not build report code before the OK. The figure list is a
-      product decision and the window width is arbitrary, so neither is ours to
-      guess — see `design.md`, Risks
-- [ ] 4.1 Read the chain figures behind one seam: heights, the blocks they were
-      read at, block time, per-block transactions/size/energy, the per-block
-      average, finalization count — verify each as a value, and that one
-      unavailable figure does not fail the report
-- [ ] 4.2 Read EUDemo's supply, decimals and feature flags — verify against a
+- [x] 4.0 **STOP HERE AND WAIT FOR AN OK.** Propose the report's contents as a
+      concrete list and build one short sample from live testnet. **Approved
+      2026-11-29**, with changes: EUDemo leads; the zero-transactions row stays,
+      worded "Testnet was quiet: no transactions in this window"; the window is
+      20 blocks; the validators row reads "Produced by N different validators";
+      and a **"Your purchase"** section goes at the top. The probe found six of
+      the originally planned figures read zero on testnet — see `design.md`
+- [x] 4.1 Yield the facts the purchase section needs from the payment check
+      itself: the transaction, the amount, the block it was finalized in, and
+      the wallet it went to. **All established, none received** — verify the
+      facts come from the chain and the registry, and that a caller still
+      cannot supply any of them
+- [x] 4.2 Read the chain figures behind one seam: best and finalized height,
+      the blocks they were read at, how many blocks await finalization,
+      finalization rounds, genesis time and protocol version — verify each as a
+      value, and that one unavailable figure does not fail the whole report
+- [x] 4.3 Read EUDemo's supply, decimals and module flags (paused, mintable,
+      burnable, allow list, deny list, governance account) — verify against a
       stand-in, and carry `bigint` figures as text so `JSON.stringify` cannot
       throw on them
-- [ ] 4.3 Walk a configurable recent window of blocks — verify the window's
-      width appears in the report, and that a narrow window is fast
-- [ ] 4.4 Attach to every figure the block it was read at — verify no figure can
+- [x] 4.4 Walk the 20-block window **in parallel and bounded**, and derive the
+      two figures that are not zero on testnet: seconds per block, and how many
+      distinct validators produced the window. Measured: parallel is flat at
+      ~190ms for widths 1–20 where serial costs ~100ms a block, and width 40
+      was refused by the node with `UNAVAILABLE` — so the bound is the
+      requirement, not the width
+- [x] 4.5 Attach to every figure the block it was read at — verify no figure can
       be present without one, and that a figure with nothing to attribute it to
       is left out rather than included bare
-- [ ] 4.5 Produce the readable form and the data form — verify both name the
-      order, both describe the same figures, and the data form survives being
-      written and read back identically
-- [ ] 4.6 Verify a reader can reproduce a figure — take one from a produced
+- [x] 4.6 Produce the readable form and the data form, EUDemo first and the
+      purchase at the top — verify both name the order, both describe the same
+      figures, and the data form survives being written and read back
+      identically
+- [x] 4.7 Verify a reader can reproduce a figure — take one from a produced
       report with its block, ask the stand-in chain the same question, and
       assert the same answer
 

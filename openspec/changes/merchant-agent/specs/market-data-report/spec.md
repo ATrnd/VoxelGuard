@@ -33,6 +33,37 @@ into the code as a constant.
 - **WHEN** a report would contain a figure with no block to attribute it to
 - **THEN** the figure is left out rather than included unattributed
 
+### Requirement: A report states the purchase that paid for it
+
+A report SHALL state the order it belongs to, what was paid, which transaction
+paid it, the block that transaction was finalized in, and the wallet it arrived
+at. Every one of those SHALL be a fact the agent established for itself from the
+chain and the registry; **none of them SHALL be taken from the request that
+asked for the report.**
+
+#### Scenario: Reading what was bought
+
+- **WHEN** a report is read
+- **THEN** it states the order, the amount paid, the payment transaction, the
+  block it was finalized in, and the wallet it was paid to
+
+#### Scenario: The amount actually paid
+
+- **GIVEN** a payment for more than the price
+- **WHEN** a report is read
+- **THEN** the amount it states is what arrived, not what was asked for
+
+#### Scenario: A request that states its own purchase
+
+- **GIVEN** a request carrying an amount, a payee or an outcome
+- **WHEN** a report is produced
+- **THEN** none of what the request carried appears in it
+
+#### Scenario: Nothing to state
+
+- **WHEN** no payment has been established for an order
+- **THEN** no report is produced, so no purchase can be stated about it
+
 ### Requirement: A report covers the chain and the asset it was paid in
 
 A report SHALL describe the state of the chain and of the asset the agent is
@@ -49,8 +80,16 @@ precision.
 #### Scenario: Recent activity
 
 - **WHEN** a report is read
-- **THEN** it describes transaction activity over a recent window of blocks,
-  and says how wide that window was
+- **THEN** it describes a recent window of blocks — how wide that window was,
+  how quickly blocks were produced, and how many distinct validators produced
+  them
+
+#### Scenario: A window with no transactions in it
+
+- **GIVEN** a recent window in which nothing was transacted
+- **WHEN** a report is read
+- **THEN** it says so in words, and does not omit the figure or present it as a
+  bare zero
 
 #### Scenario: The asset
 

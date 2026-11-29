@@ -32,6 +32,9 @@ const THEIRS = '4JPYw1tFceEy9WbkstsKgKFLJhThnhUvfAK8azupgCBkXTrCsG';
 
 const TRANSACTION = 'a'.repeat(64);
 
+/** The block the chain finalized the payment in. */
+const BLOCK = 'b'.repeat(64);
+
 function walletThatSays(answer: Awaited<ReturnType<OwnWalletLookup['find']>>): OwnWalletLookup {
   return { find: () => Promise.resolve(answer) };
 }
@@ -57,19 +60,19 @@ async function check(
 describe('a payment that holds up', () => {
   it('is paid when it is final, to us, for the price', async () => {
     const answer = await check(
-      chainThatSays({ state: 'final', transfers: [transfer(OURS, '250000')] }),
+      chainThatSays({ state: 'final', transfers: [transfer(OURS, '250000')], blockHash: BLOCK }),
     );
 
-    expect(answer).toEqual({ outcome: 'paid' });
+    expect(answer.outcome).toBe('paid');
   });
 
   it('accepts more than the price', async () => {
     // Refusing somebody's excess money would be a strange way to fail.
     const answer = await check(
-      chainThatSays({ state: 'final', transfers: [transfer(OURS, '999999')] }),
+      chainThatSays({ state: 'final', transfers: [transfer(OURS, '999999')], blockHash: BLOCK }),
     );
 
-    expect(answer).toEqual({ outcome: 'paid' });
+    expect(answer.outcome).toBe('paid');
   });
 
   it('adds up two transfers to us in the same transaction', async () => {
@@ -77,10 +80,11 @@ describe('a payment that holds up', () => {
       chainThatSays({
         state: 'final',
         transfers: [transfer(OURS, '100000'), transfer(OURS, '150000')],
+        blockHash: BLOCK,
       }),
     );
 
-    expect(answer).toEqual({ outcome: 'paid' });
+    expect(answer.outcome).toBe('paid');
   });
 
   it('ignores a transfer to somebody else alongside ours', async () => {
@@ -88,23 +92,98 @@ describe('a payment that holds up', () => {
       chainThatSays({
         state: 'final',
         transfers: [transfer(THEIRS, '5000000'), transfer(OURS, '250000')],
+        blockHash: BLOCK,
       }),
     );
 
-    expect(answer).toEqual({ outcome: 'paid' });
+    expect(answer.outcome).toBe('paid');
+  });
+});
+
+describe('what a paid check establishes, for the report to state', () => {
+  it('carries the transaction, the amount, the block and the wallet', async () => {
+    const answer = await check(
+      chainThatSays({ state: 'final', transfers: [transfer(OURS, '250000')], blockHash: BLOCK }),
+    );
+    if (answer.outcome !== 'paid') {
+      throw new Error('expected paid');
+    }
+
+    expect(answer.purchase).toEqual({
+      transaction: TRANSACTION,
+      amountAtomic: '250000',
+      blockHash: BLOCK,
+      wallet: OURS,
+    });
+  });
+
+  it('reports what actually arrived, not what the price was', async () => {
+    // Overpaid. The report must say what the player really paid, or it is
+    // describing the price list rather than the purchase.
+    const answer = await check(
+      chainThatSays({ state: 'final', transfers: [transfer(OURS, '400000')], blockHash: BLOCK }),
+    );
+    if (answer.outcome !== 'paid') {
+      throw new Error('expected paid');
+    }
+
+    expect(answer.purchase.amountAtomic).toBe('400000');
+    expect(answer.purchase.amountAtomic).not.toBe(MARKET_DATA_REPORT_PRICE.amount);
+  });
+
+  it('sums split transfers into the one amount that arrived', async () => {
+    const answer = await check(
+      chainThatSays({
+        state: 'final',
+        transfers: [transfer(OURS, '100000'), transfer(OURS, '150000')],
+        blockHash: BLOCK,
+      }),
+    );
+    if (answer.outcome !== 'paid') {
+      throw new Error('expected paid');
+    }
+
+    expect(answer.purchase.amountAtomic).toBe('250000');
+  });
+
+  it('takes the wallet from the registry, not from the transfer', async () => {
+    // The failing direction for the purchase section: if the wallet were read
+    // off the transfer rather than established, a payment to any account would
+    // report that account as the agent's own.
+    const elsewhere = walletThatSays({ outcome: 'wallet', account: THEIRS });
+
+    const answer = await check(
+      chainThatSays({ state: 'final', transfers: [transfer(THEIRS, '250000')], blockHash: BLOCK }),
+      elsewhere,
+    );
+    if (answer.outcome !== 'paid') {
+      throw new Error('expected paid when the registry names that wallet as ours');
+    }
+
+    // Paid, because the registry says THEIRS is where this agent is paid. The
+    // wallet in the purchase is the registry's answer either way.
+    expect(answer.purchase.wallet).toBe(THEIRS);
+  });
+
+  it('carries no purchase at all when it was not paid', async () => {
+    const answer = await check(chainThatSays({ state: 'pending' }));
+
+    // The shape carries it: there is no `purchase` on an unpaid outcome, so a
+    // report cannot state purchase facts about a payment that did not happen.
+    expect('purchase' in answer).toBe(false);
   });
 });
 
 describe('a payment that does not', () => {
   it('is unpaid when the transaction paid nobody', async () => {
-    const answer = await check(chainThatSays({ state: 'final', transfers: [] }));
+    const answer = await check(chainThatSays({ state: 'final', transfers: [], blockHash: BLOCK }));
 
     expect(answer).toEqual({ outcome: 'unpaid', reason: CHECK_REASONS.notFound });
   });
 
   it('is unpaid when it went to another account', async () => {
     const answer = await check(
-      chainThatSays({ state: 'final', transfers: [transfer(THEIRS, '250000')] }),
+      chainThatSays({ state: 'final', transfers: [transfer(THEIRS, '250000')], blockHash: BLOCK }),
     );
 
     expect(answer).toEqual({ outcome: 'unpaid', reason: CHECK_REASONS.wrongPayee });
@@ -112,7 +191,7 @@ describe('a payment that does not', () => {
 
   it('is unpaid when it was for less than the price', async () => {
     const answer = await check(
-      chainThatSays({ state: 'final', transfers: [transfer(OURS, '249999')] }),
+      chainThatSays({ state: 'final', transfers: [transfer(OURS, '249999')], blockHash: BLOCK }),
     );
 
     expect(answer).toEqual({ outcome: 'unpaid', reason: CHECK_REASONS.wrongAmount });
@@ -122,7 +201,11 @@ describe('a payment that does not', () => {
     // The case a balance check would miss: right account, right number, wrong
     // token. USDR is what a money string would silently have resolved to.
     const answer = await check(
-      chainThatSays({ state: 'final', transfers: [transfer(OURS, '250000', 'USDR')] }),
+      chainThatSays({
+        state: 'final',
+        transfers: [transfer(OURS, '250000', 'USDR')],
+        blockHash: BLOCK,
+      }),
     );
 
     expect(answer).toEqual({ outcome: 'unpaid', reason: CHECK_REASONS.wrongAsset });
@@ -188,7 +271,7 @@ describe('a payment that cannot be judged', () => {
 describe('the agent’s own wallet is required first', () => {
   it('blocks delivery when the registry cannot be asked', async () => {
     const answer = await check(
-      chainThatSays({ state: 'final', transfers: [transfer(OURS, '250000')] }),
+      chainThatSays({ state: 'final', transfers: [transfer(OURS, '250000')], blockHash: BLOCK }),
       walletThatSays({ outcome: 'unavailable', reason: 'the agent registry could not be reached' }),
     );
 
@@ -203,7 +286,7 @@ describe('the agent’s own wallet is required first', () => {
 
   it('blocks delivery when the agent has no wallet at all', async () => {
     const answer = await check(
-      chainThatSays({ state: 'final', transfers: [transfer(OURS, '250000')] }),
+      chainThatSays({ state: 'final', transfers: [transfer(OURS, '250000')], blockHash: BLOCK }),
       walletThatSays({ outcome: 'no-wallet' }),
     );
 
@@ -216,7 +299,11 @@ describe('the agent’s own wallet is required first', () => {
       {
         transaction: () => {
           consulted = true;
-          return Promise.resolve<NodeTransaction>({ state: 'final', transfers: [] });
+          return Promise.resolve<NodeTransaction>({
+            state: 'final',
+            transfers: [],
+            blockHash: BLOCK,
+          });
         },
       },
       1000,
@@ -237,7 +324,11 @@ describe('what a caller cannot say', () => {
   });
 
   it('ignores an outcome bolted onto the dependencies', async () => {
-    const chain = chainThatSays({ state: 'final', transfers: [transfer(THEIRS, '250000')] });
+    const chain = chainThatSays({
+      state: 'final',
+      transfers: [transfer(THEIRS, '250000')],
+      blockHash: BLOCK,
+    });
 
     const answer = await checkPayment(
       {
@@ -256,7 +347,11 @@ describe('what a caller cannot say', () => {
   });
 
   it('cannot be told a lower price', async () => {
-    const chain = chainThatSays({ state: 'final', transfers: [transfer(OURS, '1')] });
+    const chain = chainThatSays({
+      state: 'final',
+      transfers: [transfer(OURS, '1')],
+      blockHash: BLOCK,
+    });
 
     const answer = await checkPayment(
       { wallet: OUR_WALLET, chain, price: MARKET_DATA_REPORT_PRICE },
@@ -272,9 +367,21 @@ describe('what a caller cannot say', () => {
 describe('no reason names a secret', () => {
   it('never carries an account, an amount or a token', async () => {
     const answers = await Promise.all([
-      check(chainThatSays({ state: 'final', transfers: [transfer(THEIRS, '250000')] })),
-      check(chainThatSays({ state: 'final', transfers: [transfer(OURS, '1')] })),
-      check(chainThatSays({ state: 'final', transfers: [transfer(OURS, '250000', 'USDR')] })),
+      check(
+        chainThatSays({
+          state: 'final',
+          transfers: [transfer(THEIRS, '250000')],
+          blockHash: BLOCK,
+        }),
+      ),
+      check(chainThatSays({ state: 'final', transfers: [transfer(OURS, '1')], blockHash: BLOCK })),
+      check(
+        chainThatSays({
+          state: 'final',
+          transfers: [transfer(OURS, '250000', 'USDR')],
+          blockHash: BLOCK,
+        }),
+      ),
       check(chainThatSays({ state: 'unreadable' })),
     ]);
 
@@ -292,14 +399,14 @@ describe('reading a summary the node sent', () => {
     // The SDK returns `null` where it cannot decode what the node sent. That
     // must not look like "this transaction paid nobody", which would be
     // reported as a payee mismatch.
-    const answer = transfersFromSummary({ transactionType: 'tokenUpdate', events: [null] });
+    const answer = transfersFromSummary({ transactionType: 'tokenUpdate', events: [null] }, BLOCK);
 
     expect(answer.state).toBe('unreadable');
   });
 
   it('is an empty list when the transaction was not a token transfer at all', () => {
-    const answer = transfersFromSummary({ transactionType: 'transfer' });
+    const answer = transfersFromSummary({ transactionType: 'transfer' }, BLOCK);
 
-    expect(answer).toEqual({ state: 'final', transfers: [] });
+    expect(answer).toEqual({ state: 'final', transfers: [], blockHash: BLOCK });
   });
 });

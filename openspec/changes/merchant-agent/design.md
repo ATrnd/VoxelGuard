@@ -67,6 +67,45 @@ blocks, not thousands — because every block is a round trip and the report is
 produced while a player waits. Its width goes *in* the report, so a reader
 knows what "recent" meant.
 
+### What the probe disproved, and the contents as approved
+
+The table above was checked for *availability* against the SDK but not for
+*value*. A live probe against testnet (task 4.0, 2026-11-29) found **six of
+those figures read zero**, every time:
+
+- `transactionCount`, `transactionsSize` and `transactionEnergyCost` are `0` on
+  every block in a twenty-block window, and so are their window totals.
+- `transactionsPerBlockEMA` reads `2.339593971980751e-28` — worse than zero,
+  because it renders as scientific-notation noise in a document a person is
+  meant to read.
+
+Testnet is simply idle. A report built from that list is a page of zeros, which
+to a non-expert reader is indistinguishable from broken software. This is
+exactly the risk recorded below as "a product decision wearing a technical hat",
+and it was only visible by reading the real chain.
+
+**Approved contents**, in order: **Your purchase** (the order, the amount, the
+transaction, the block it was finalized in, and the wallet it went to — every
+one of them a fact the agent *established* for itself, not one it was told);
+then **EUDemo**, which is the richest section and the token the player just paid
+with — supply, decimals, and the five module flags; then **the chain** as scale
+and credibility — heights, the finalization gap, finalization rounds, genesis,
+protocol version; then **recent activity**, where the two figures that are *not*
+zero replace the ones that are: seconds per block, and how many distinct
+validators produced the window.
+
+The zero row stays, worded "Testnet was quiet: no transactions in this window".
+Omitting it would hide that the chain is idle, and the point of every figure
+carrying its block is that a reader can check it — including this one.
+
+**The window width question is answered by measurement, not by taste.** Read in
+*parallel* the width is nearly free: flat at about 190 ms for widths one to
+twenty, where serial reads cost about 100 ms per block. Width forty was refused
+by the node with `UNAVAILABLE`. So twenty is comfortable, and the real
+requirement is that the reads are **parallel and bounded** — an unbounded fan-out
+over a wide window is how this starts failing against a node that is within its
+rights to say no. A whole report measured 478 ms.
+
 **`bigint` everywhere.** Heights, counts and supply are all `bigint` from the
 SDK, and the project's own rule already applies: money and chain figures are
 compared as `bigint` and carried as text, never as `number`. `JSON.stringify`
