@@ -117,18 +117,18 @@
 
 ## 5. One report per order
 
-- [ ] 5.1 Store a produced report, both forms, keyed by order, at an **absolute
+- [x] 5.1 Store a produced report, both forms, keyed by order, at an **absolute
       path derived from the module's own URL** — verify it resolves identically
       from several working directories, including one outside the repository.
       The ledger landed in `server/server/` by being cwd-relative; do not repeat
       it
-- [ ] 5.2 Return the stored bytes on a second ask, without touching the chain —
+- [x] 5.2 Return the stored bytes on a second ask, without touching the chain —
       verify with a chain stand-in that fails the test if it is consulted
-- [ ] 5.3 Verify the figures are pinned, not re-read — produce a report, advance
+- [x] 5.3 Verify the figures are pinned, not re-read — produce a report, advance
       the stand-in chain, ask again, and assert the original figures
-- [ ] 5.4 Verify it survives a restart — a fresh store over the same path
+- [x] 5.4 Verify it survives a restart — a fresh store over the same path
       returns the same report
-- [ ] 5.5 Git-ignore the store and verify it is neither tracked nor committed
+- [x] 5.5 Git-ignore the store and verify it is neither tracked nor committed
 
 ## 6. The optional summary
 

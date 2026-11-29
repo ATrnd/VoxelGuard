@@ -14,6 +14,11 @@ build/
 # the server's payment ledger — local runtime state, never the repo's
 .payments.jsonl
 
+# the agent's produced reports — one per order, local runtime state. A report
+# is produced for a paid order and kept so a retry returns the same bytes; it
+# is not the repository's, and committing one would commit a purchase.
+.reports/
+
 # tooling caches
 .vite/
 coverage/
