@@ -20,7 +20,7 @@
  * See openspec/changes/eudemo-payment/specs/agent-badge-check/spec.md.
  */
 
-import type { RegistryClient } from './registry.js';
+import type { RegistryClient } from '@voxel-guard/concordium-registry';
 
 /** Where an agent wants to be paid, or why that is not known. */
 export type Payee =

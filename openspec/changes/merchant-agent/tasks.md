@@ -59,20 +59,20 @@
 
 ## 3. The agent's own payment check
 
-- [ ] 3.1 Ask the registry for the agent's own payment wallet by its token id,
+- [x] 3.1 Ask the registry for the agent's own payment wallet by its token id,
       reusing the existing lookup — verify wallet / no wallet / outage each
       answer as a value, without a network
-- [ ] 3.2 Verify the wallet is never a setting — grep the settings for an
+- [x] 3.2 Verify the wallet is never a setting — grep the settings for an
       address, and assert an outage asking the registry blocks delivery with a
       distinguishable reason rather than guessing
-- [ ] 3.3 Read a transaction's EUDemo transfer from the chain behind a seam a
+- [x] 3.3 Read a transaction's EUDemo transfer from the chain behind a seam a
       test can fill — verify finalized / not finalized / unreadable as values
-- [ ] 3.4 Establish a payment: final, to the agent's own wallet, for at least
+- [x] 3.4 Establish a payment: final, to the agent's own wallet, for at least
       the price — verify the passing case
-- [ ] 3.5 Verify each failing direction separately: no such payment, below the
+- [x] 3.5 Verify each failing direction separately: no such payment, below the
       price, to another account, not yet final, chain unreadable — and that
       "could not check" is distinguishable from "was not paid"
-- [ ] 3.6 Reject a request carrying an outcome, a price, an amount, an asset, an
+- [x] 3.6 Reject a request carrying an outcome, a price, an amount, an asset, an
       account or a key — verify each is rejected rather than ignored, and that
       a request asserting the payment succeeded changes nothing
 

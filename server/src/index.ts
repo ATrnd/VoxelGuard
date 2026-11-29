@@ -11,7 +11,7 @@ import { createChainClient } from './chain.js';
 import { describeProblems, readSettings } from './config.js';
 import { createHttpServer, LISTEN_ADDRESS } from './http.js';
 import { createPaying } from './paying.js';
-import { createRegistryClient } from './registry.js';
+import { createRegistryClient } from '@voxel-guard/concordium-registry';
 import { startupLine } from './startup.js';
 
 const result = readSettings(process.env);

@@ -25,7 +25,7 @@ import { createPayeeLookup } from './payee.js';
 import { buy, createPayerClient } from './payer.js';
 import { createPaymentService, type PaymentService } from './payment.js';
 import { MARKET_DATA_REPORT_ATOMIC } from './price.js';
-import type { RegistryClient } from './registry.js';
+import type { RegistryClient } from '@voxel-guard/concordium-registry';
 
 /**
  * The path the agent sells its report at.

@@ -35,7 +35,7 @@ import { createChainClient } from './chain.js';
 import { readSettings, type Settings } from './config.js';
 import { createPaying } from './paying.js';
 import { EUDEMO_ASSET, MARKET_DATA_REPORT_ATOMIC } from './price.js';
-import { createRegistryClient } from './registry.js';
+import { createRegistryClient } from '@voxel-guard/concordium-registry';
 
 /** The opt-in. Any value but exactly `yes` means no. */
 const ALLOWED = process.env['VG_ALLOW_LIVE_PAYMENT'] === 'yes';

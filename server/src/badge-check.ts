@@ -19,7 +19,7 @@ import type {
   VerificationResult,
 } from '@voxel-guard/shared-types';
 
-import type { RegistryClient } from './registry.js';
+import type { RegistryClient } from '@voxel-guard/concordium-registry';
 
 /** What the registry said about one badge, or why it did not say. */
 export type BadgeReport =

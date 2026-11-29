@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest';
 
 import { createBadgeCheck, tokenIdFor } from './badge-check.js';
 import { createPayeeLookup, payeeFor, type Payee } from './payee.js';
-import type { RegistryAnswer, RegistryClient } from './registry.js';
+import type { RegistryAnswer, RegistryClient } from '@voxel-guard/concordium-registry';
 
 /** Agent 1309's wallet, which is also its owner account. */
 const WALLET_AND_OWNER = '3X1KoThneXvcquLG34ywC6jXDx9KNcVmyUSNiD4sQTYXauC5Y1';

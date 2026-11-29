@@ -13,7 +13,7 @@ import {
   looksLikeTokenAddress,
   verdictFor,
 } from './badge-check.js';
-import type { RegistryAnswer, RegistryClient } from './registry.js';
+import type { RegistryAnswer, RegistryClient } from '@voxel-guard/concordium-registry';
 
 const LEGIT_ADDRESS = 'JyP9USAPxy4jtXQMrtKT9';
 

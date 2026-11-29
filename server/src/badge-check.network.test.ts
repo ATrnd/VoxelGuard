@@ -14,7 +14,7 @@ import { describe, expect, it } from 'vitest';
 
 import { createBadgeCheck } from './badge-check.js';
 import { createPayeeLookup } from './payee.js';
-import { createRegistryClient, type RegistrySettings } from './registry.js';
+import { createRegistryClient, type RegistrySettings } from '@voxel-guard/concordium-registry';
 
 const TESTNET: RegistrySettings = {
   registryUrl: 'https://agent-registry-mcp.concordium.com/mcp',
