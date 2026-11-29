@@ -1,4 +1,17 @@
 {
+  // The shared package, checked on its own terms.
+  //
+  // It was previously typechecked only second-hand, through whichever of `web`
+  // and `server` imported it. That was tolerable while both did; it stopped
+  // being tolerable when a third process started sharing the vocabulary, and a
+  // type nobody had imported yet could be wrong without anything saying so.
+  //
+  // `noEmit` is inherited and load-bearing rather than incidental: this package
+  // ships no JavaScript, which is why it holds no constructors.
   "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023"],
+    "types": []
+  },
   "include": ["src"]
 }

@@ -32,6 +32,45 @@ address it listens on SHALL NOT be a setting.
   address
 - **THEN** there is none
 
+### Requirement: The agent starts in any order, and says when it is not ready
+
+The agent SHALL start and keep running whether or not the facilitator is
+reachable, and SHALL NOT require being started after it. While it cannot reach
+the facilitator it SHALL keep trying, within a deadline, and SHALL report itself
+not ready. It SHALL NOT exit, and SHALL NOT need restarting once the facilitator
+appears.
+
+#### Scenario: Started before the facilitator
+
+- **GIVEN** no facilitator reachable
+- **WHEN** the agent is started
+- **THEN** it starts, stays running, and reports itself not ready
+
+#### Scenario: The facilitator appears later
+
+- **GIVEN** the agent running and not ready
+- **WHEN** the facilitator becomes reachable
+- **THEN** the agent becomes ready without being restarted
+
+#### Scenario: The facilitator never appears
+
+- **GIVEN** no facilitator reachable
+- **WHEN** the agent's deadline for reaching one passes
+- **THEN** the agent is still running and still reports itself not ready
+
+#### Scenario: Asked to sell while not ready
+
+- **GIVEN** the agent running and not ready
+- **WHEN** the resource is asked for
+- **THEN** it is refused with a reason naming readiness, which is distinct from
+  a payment having failed
+
+#### Scenario: Asked whether it is ready
+
+- **WHEN** the agent is asked about its own readiness
+- **THEN** the answer says whether it can reach the facilitator, and names no
+  secret
+
 ### Requirement: The agent shares no code with the game
 
 The agent SHALL depend on nothing belonging to the browser or the game server.

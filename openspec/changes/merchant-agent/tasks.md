@@ -2,30 +2,32 @@
 
 ## 1. The workspace, and the boundary around it
 
-- [ ] 1.1 Add `agent/` to the root `workspaces` with its own `package.json`,
+- [x] 1.1 Add `agent/` to the root `workspaces` with its own `package.json`,
       `tsconfig.json`, and vitest configs mirroring `server`'s — verify
       `npm run check` picks it up and passes with one placeholder test
-- [ ] 1.2 Add an `eslint.config.mjs` block for `agent/src/**` forbidding imports
+- [x] 1.2 Add an `eslint.config.mjs` block for `agent/src/**` forbidding imports
       from `web` and `server` — verify with a deliberately failing import, then
       revert it. **The lint rule is the requirement**; a README asking nicely is
       not
-- [ ] 1.3 Verify the agent can import `@voxel-guard/shared-types` and that
+- [x] 1.3 Verify the agent can import `@voxel-guard/shared-types` and that
       nothing it needs is missing from there — add what is missing to the shared
       package rather than duplicating it
-- [ ] 1.4 Add the agent's settings to `config` and `.env.example` with
+- [x] 1.4 Add the agent's settings to `config` and `.env.example` with
       placeholders: `AGENT_PORT`, `AGENT_TOKEN_ID`, `AGENT_URL`,
-      `AGENT_SUMMARY_TIMEOUT_MS` — verify each absent and each malformed, and
-      that a refusal names them without values. **`ANTHROPIC_API_KEY` is
-      deliberately not added here** — see 6.1
+      `AGENT_FACILITATOR_URL`, `AGENT_SUMMARY_TIMEOUT_MS` — verify each absent
+      and each malformed, and that a refusal names them without values.
+      **`ANTHROPIC_API_KEY` is deliberately not added here** — see 6.1
 
 ## 2. Moving the merchant
 
 - [ ] 2.1 Move `server/src/merchant.ts` and its tests into `agent/` — verify the
       tests pass unchanged in their new home before anything else is touched
-- [ ] 2.2 Move the real-socket round-trip check with it — verify all its cases
-      still pass, including the two that assert a withheld and a wrongly-named
-      payment header. **That check caught three real bugs; losing its coverage
-      in the move would be the worst outcome of this change**
+- [ ] 2.2 Move the real-socket round-trip check with it — verify **all eleven**
+      of its cases still pass (four on the unpaid 402 answer, two on a withheld
+      and a nonsense payment header, three on the header name the protocol
+      actually reads, two on the three parties being separately addressable).
+      **That check caught three real bugs; losing its coverage in the move would
+      be the worst outcome of this change**
 - [ ] 2.3 Stop `paying.ts` starting a merchant per payment and point the payer
       at `AGENT_URL` — verify the server's own tests pass and the per-payment
       merchant lifecycle is gone
@@ -35,6 +37,25 @@
 - [ ] 2.5 Verify the server holds no merchant code and the agent holds no payer
       or facilitator code — grep both, and assert the agent has no Concordium
       signing key in its settings
+- [ ] 2.6 Make the facilitator long-lived in the server on its own fixed loopback
+      port, as its own module with its own HTTP listener — add the server-side
+      port setting, verify it is reachable over HTTP independently of any
+      payment, and that the per-payment facilitator lifecycle is gone. **Nothing
+      may reach it except over HTTP**: grep for a direct import of it from the
+      payer, since that seam is what keeps the third-process split a deployment
+      change later
+- [ ] 2.7 Let the agent start with no facilitator reachable: retry within a
+      deadline, never crash, never require a startup order — verify it starts,
+      stays up past the deadline, and becomes ready when a facilitator appears,
+      with no restart
+- [ ] 2.8 Answer the agent's health check with ready / not-ready, and refuse to
+      sell while not-ready with a reason naming readiness — verify "not ready"
+      is distinguishable from "your payment failed", and that the answer names
+      no secret
+- [ ] 2.9 Verify the startup order genuinely does not matter — bring the agent and
+      the facilitator up in both orders and assert the agent ends up ready and
+      selling either way. (A whole round is change 2's to prove; what is
+      provable here is that neither process needs the other to exist first)
 
 ## 3. The agent's own payment check
 
@@ -57,6 +78,13 @@
 
 ## 4. The report
 
+- [ ] 4.0 **STOP HERE AND WAIT FOR AN OK.** Propose the report's contents as a
+      concrete list — every figure, what it means in one plain line, and the
+      block it is read at — and build **one short sample from live testnet** to
+      show alongside it, readable by a non-expert judge. Probe with a throwaway
+      script; do not build report code before the OK. The figure list is a
+      product decision and the window width is arbitrary, so neither is ours to
+      guess — see `design.md`, Risks
 - [ ] 4.1 Read the chain figures behind one seam: heights, the blocks they were
       read at, block time, per-block transactions/size/energy, the per-block
       average, finalization count — verify each as a value, and that one
@@ -99,10 +127,12 @@
       key-shaped, and confirm `.env` is still ignored. **Do not read the key**
 - [ ] 6.2 Add `@anthropic-ai/sdk` to `agent/` — verify `npm run check` passes
       and `npm ls` shows no duplicate of anything already pinned
-- [ ] 6.3 Ask for a summary with `claude-opus-5`, thinking **on** at
-      `effort: 'low'`, and a small deliberate `max_tokens` — verify against a
-      stand-in that the request carries no `thinking: {type: 'disabled'}`, since
-      disabling it can leak thinking tags into player-facing text
+- [ ] 6.3 Ask for a summary with `claude-opus-5-5`, **no `thinking` field at
+      all**, `effort: 'low'` set explicitly, and a small deliberate `max_tokens`
+      — verify against a stand-in that the request carries no
+      `thinking: {type: 'disabled'}` (a **400 at every effort level** on this
+      model, so the request would simply be rejected) and that `effort` is
+      present, since this model's default is `medium` rather than `high`
 - [ ] 6.4 Check `stop_reason` before reading any content, and map a refusal onto
       the no-summary path — verify with a stand-in returning a refusal that the
       report is still delivered

@@ -1,0 +1,10 @@
+{
+  // What ships, mirroring the server's split: the same compiler settings as
+  // `tsconfig.json`, minus the tests. `tsc` would otherwise emit every
+  // `*.test.ts` into `dist`, including the live check that spends real EUDemo.
+  //
+  // `tsconfig.json` still includes the tests, so they are typechecked and
+  // linted exactly as before — only the build output narrows.
+  "extends": "./tsconfig.json",
+  "exclude": ["src/**/*.test.ts"]
+}

@@ -119,17 +119,29 @@ the module's own URL — **not** cwd-relative, which put the ledger in
 
 ### The Claude summary: on by configuration, off by default, never load-bearing
 
-Checked against the current API reference rather than written from memory:
+Checked against the live API docs on 2026-11-29 rather than written from memory.
+**Two of the settings below changed when this moved to Opus 5.5**, and one of
+them invalidated the reason the previous draft gave:
 
-- **Model `claude-opus-5`.** Not downgraded for cost — that is the user's call,
-  and the call here is one or two hundred output tokens.
-- **Thinking stays on, at `effort: 'low'`.** Thinking is *on by default* on this
-  model, and disabling it has a documented failure mode that matters here:
-  `<thinking>` tags can leak into the visible text. A leaked tag in a
-  player-facing report is a defect, and `low` effort already gets the cost and
-  latency saving that disabling thinking was reaching for. **Do not pass
-  `thinking: {type: 'disabled'}`** — and note it would be a 400 anyway above
-  `high` effort.
+- **Model `claude-opus-5-5`** (Claude Opus 5.5). Confirmed against the models
+  overview, not recalled. Not downgraded for cost — that is the user's call, and
+  the call here is one or two hundred output tokens.
+- **Thinking cannot be disabled on this model, so there is nothing to decide.**
+  Adaptive thinking is *always on*, and `thinking: {type: 'disabled'}` returns a
+  **400 at every effort level** — not only above `high`, which was the Opus 5
+  rule this plan was originally written against. So **the `thinking` field is
+  omitted entirely** (an explicit `{type: 'adaptive'}` would be equivalent).
+  The earlier rationale — that disabling thinking can leak `<thinking>` tags
+  into player-facing text — is an Opus 5 hazard and no longer the reason; the
+  setting simply is not available. The outcome is the same and the test in 6.3
+  still earns its place, but it is now asserting "we never send a request this
+  model would reject" rather than "we avoid a leak".
+- **`effort: 'low'`, set explicitly.** All five levels exist on this model, but
+  its default is **`medium`**, not the `high` that Opus 5 and earlier Opus
+  models default to. So `low` is one step down from this default rather than
+  two, and omitting `effort` would no longer give the `high` behaviour an older
+  reading of this plan would expect. A two-sentence summary of eight numbers is
+  the archetypal `low` task.
 - **`max_tokens` small and deliberate**, around 512. The general guidance is
   ~16000 for a non-streaming call, with "deliberately short outputs" an
   explicit reason to go lower — this is that. On this model `max_tokens` caps
@@ -148,12 +160,14 @@ Checked against the current API reference rather than written from memory:
   public chain numbers is also about as unlikely to trip a classifier as a
   prompt gets. Mapping a refusal onto the existing no-summary path is less
   machinery and the same outcome.
-- **No prompt caching.** The minimum cacheable prefix on this model is 512
-  tokens and this prompt is smaller, so `cache_control` would do nothing. Worth
-  recording so nobody adds it expecting a hit.
-- **Cost shape:** $5 per million input, $25 per million output. A few hundred
-  tokens each way is a fraction of a cent per report — immaterial next to the
-  0.25 EUDemo being paid, and not worth a budget mechanism.
+- **No prompt caching.** Re-confirmed for Opus 5.5: the minimum cacheable
+  prefix is 512 tokens and this prompt is smaller, so `cache_control` would do
+  nothing — and nothing is returned to say so, both cache counters simply stay
+  at zero. Worth recording so nobody adds it expecting a hit.
+- **Cost shape:** $4 per million input, $20 per million output on this model
+  (Opus 5 was $5/$25). A few hundred tokens each way is a fraction of a cent per
+  report — immaterial next to the 0.25 EUDemo being paid, and not worth a budget
+  mechanism.
 - **Only figures go in the prompt**, and that is asserted in the failing
   direction: a test configures keys and accounts, produces a summary, and
   checks none of those values appears in what was sent.
@@ -207,6 +221,106 @@ and will not get retroactive ones — a report is produced when it is asked for.
 Rolling back means restoring `merchant.ts` to the server, pointing `paying.ts`
 back at a per-payment merchant, and removing the workspace. Produced reports are
 then orphaned rather than wrong; nothing on chain is ours to undo.
+
+### The price type is shared; the price itself is the agent's
+
+Decided while building the workspace, because moving the merchant forced it.
+`merchant.ts` needs `Price`, and the lint boundary forbids it importing the
+server's `price.ts`. Duplicating the type would make the EUDemo price live in a
+*third* place, and the type is the entire defence against a money string.
+
+So `Price` — with `EudemoAsset` and `EudemoDecimals` — moved into
+`@voxel-guard/shared-types`, which is what task 1.3 anticipated ("add what is
+missing to the shared package rather than duplicating it"). The constructors and
+the arithmetic (`eudemo`, `eudemoAtomic`, `covers`, `exceeds`) stay in the
+server: that package ships no JavaScript, so it can hold the shape but not the
+checks. The agent gets its own constructor, and it is the one that decides what
+the report costs.
+
+A side effect worth recording: `shared-types` had no `typecheck` script and was
+only ever checked second-hand through whichever of `web` and `server` imported
+it. A shared type nobody had imported yet could have been wrong silently. It had
+a `tsconfig.json` already; what it lacked was a `typecheck` script to run it,
+which it now has. (It also had to: npm 11.20's `--if-present` stopped tolerating
+the missing script once a fourth workspace joined the run — the failure that
+surfaced the gap.)
+
+### The facilitator has to outlive a payment
+
+Discovered while writing the agent's settings, and **not** anticipated by this
+plan. The agent's merchant cannot start without a facilitator that answers:
+`resourceServer.initialize()` asks one what it supports, which is exactly the
+property that makes the three parties real. But the server currently starts the
+facilitator *per payment*, on an **ephemeral** port, and tears it down after —
+so there is no URL the agent could be configured with.
+
+Moving the merchant therefore forces the facilitator to become long-lived on a
+known port too. This is a change to the server's lifecycle that `proposal.md`
+describes only as "`paying.ts` stops starting a merchant" — it stops starting a
+facilitator per payment as well.
+
+**Decided:** the facilitator stays inside the server process, long-lived on its
+own fixed loopback port, as its own module with its own HTTP listener. It is
+still a separate party, because being a separate party is about the protocol and
+not about the process table: the merchant reaches it over HTTP, at a URL, and
+could not tell the difference if it moved. The agent reads
+`AGENT_FACILITATOR_URL`; the server gets a matching fixed port setting.
+
+Keeping it in the server process is also what keeps the fee-paying key where it
+already is. Splitting the facilitator out would mean a third process holding a
+Concordium signing key, which is a wider change to how secrets are handled than
+this change should be making.
+
+_Alternative considered:_ the facilitator as its own process. Rejected for now
+and recorded under Path to production — it is the more faithful arrangement, and
+the reason to do it is deployment rather than correctness.
+
+### Nothing may depend on a startup order
+
+The obvious consequence of the above would be an order — facilitator, then
+agent, then server — and an order is a thing that gets forgotten, documented,
+and then forgotten again. Worse, it would make the agent's startup depend on a
+process it is supposed to be independent of.
+
+So the agent **does not require one**. If the facilitator is not reachable when
+it starts, it starts anyway: it keeps trying within a deadline, answers its
+health check with not-ready until it succeeds, and refuses to sell while
+not-ready with a reason that says so. It never crashes, and it needs no restart
+once the facilitator appears.
+
+This is the same discipline the rest of the project already applies to outages —
+an unreachable dependency is a value to report, never an exception to die on —
+applied to startup instead of to a request. It also means the three processes can
+be started in any order, which is one fewer thing for a README to be wrong
+about.
+
+Note what this does *not* soften: a merchant with no facilitator still sells
+nothing. Readiness is reported, not worked around, and "not ready" is
+deliberately distinguishable from "your payment failed" — they are different
+problems with different people to fix them.
+
+## Path to production
+
+Not this change, and not guesses about scale — just the things this change
+deliberately stopped short of, recorded so the reasoning is not re-derived.
+
+- **The facilitator as its own process.** Decided against above, on the grounds
+  that it would put a Concordium signing key in a third process. The case for
+  doing it eventually is deployment, not correctness: the facilitator is the
+  only component holding the fee-paying key, and a party that sponsors fees for
+  a payer it does not trust is exactly the thing you would want to run and scale
+  on its own. Because the merchant already reaches it over HTTP at a configured
+  URL, the move is a deployment change and not a code change — `paying.ts`
+  stopping its listener and the URL pointing elsewhere. **Keeping that true is
+  the point of the fixed-port module split**: nothing may reach the facilitator
+  except over HTTP, or the seam closes quietly.
+- **Loopback is doing security's job.** Every URL in this change is checked to be
+  loopback, which is right for three processes on a laptop and is not a security
+  model. Off one machine these are unauthenticated HTTP endpoints: the agent
+  would need to authenticate the facilitator and vice versa, and the merchant
+  endpoint would need to not be openly callable. The loopback check is what
+  makes that a deliberate future decision rather than an accident waiting for a
+  bind address.
 
 ## Open Questions
 

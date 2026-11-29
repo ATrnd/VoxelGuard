@@ -15,29 +15,25 @@
  * defence: {@link Price} has no shape a string could occupy, and
  * {@link eudemo} is the only way to make one.
  *
+ * The {@link Price} type itself now lives in `@voxel-guard/shared-types`,
+ * because the agent states the price and the server pays it; this module keeps
+ * the constructors and the arithmetic, which is the half that ships JavaScript.
+ *
  * See openspec/changes/eudemo-payment/design.md and server/src/x402-gate.test.ts.
  */
 
+import type { EudemoAsset, EudemoDecimals, Price } from '@voxel-guard/shared-types';
+
+export type { Price };
+
 /** EUDemo's token id, as the registry, the chain and x402 all spell it. */
-export const EUDEMO_ASSET = 'EUDemo';
+export const EUDEMO_ASSET: EudemoAsset = 'EUDemo';
 
 /** EUDemo is a PLT with six decimals. */
-export const EUDEMO_DECIMALS = 6;
+export const EUDEMO_DECIMALS: EudemoDecimals = 6;
 
 /** One whole EUDemo, in the smallest unit. */
 const ONE_EUDEMO_ATOMIC = 10n ** BigInt(EUDEMO_DECIMALS);
-
-/**
- * A price x402 can be given, and that nothing else can be mistaken for.
- *
- * `amount` is in EUDemo's smallest unit, as text: an atomic amount is compared
- * and handed on, and money should not be a float. The literal `asset` type is
- * what stops another asset being named here by accident.
- */
-export type Price = {
-  readonly amount: string;
-  readonly asset: typeof EUDEMO_ASSET;
-};
 
 /** What was wrong with an amount. Never carries the amount itself. */
 export type AmountProblem = 'not-a-number' | 'negative' | 'too-many-decimals' | 'too-large';

@@ -147,5 +147,45 @@ export default defineConfig([
     languageOptions: { globals: globals.node },
   },
 
+  {
+    files: ['agent/src/**/*.ts'],
+    languageOptions: { globals: globals.node },
+  },
+
+  /**
+   * The agent is an independent party, and this is the rule that makes that
+   * true rather than aspirational.
+   *
+   * It may speak `@voxel-guard/shared-types` — the vocabulary all three
+   * processes share — and npm packages, and nothing else of ours. Reaching into
+   * `web` or `server` would make it a module of the game wearing a port number:
+   * the whole point is that it does not take the counterparty's word for
+   * whether it was paid, and code it imports from the counterparty is the
+   * counterparty's word.
+   *
+   * `no-restricted-imports` rather than the `boundaries` block above, which is
+   * scoped to `web/src` and errors on unknown files; this needs one denial, not
+   * a layer graph. Note `@concordium/web-sdk` is unaffected — these patterns
+   * match a path segment that is exactly `web` or `server`, and `web-sdk` is
+   * not one.
+   */
+  {
+    files: ['agent/src/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['**/web/**', '**/server/**', '@voxel-guard/web', '@voxel-guard/server'],
+              message:
+                'The agent is a separate party: it shares only @voxel-guard/shared-types with the game. It must not import from web or server.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+
   prettierConfig,
 ]);
