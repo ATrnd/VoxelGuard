@@ -10,150 +10,159 @@ delivery, no log, no player-facing UI.
 
 **15 capabilities, 173 requirements** in `openspec/specs/`:
 
-| capability           | reqs | what it owns                                         |
-| -------------------- | ---- | ---------------------------------------------------- |
-| `round-progression`  | 23   | what may happen when; the core rules                 |
-| `server-runtime`     | 21   | where the server listens, configured, and its routes |
-| `dev-round-page`     | 16   | the harness: a round played by hand, and only in dev |
-| `round-runtime`      | 16   | the player's actions, routing, guards, findings      |
-| `agent-badge-check`  | 13   | what the registry is asked, what each answer means   |
-| `agent-verification` | 12   | an outage is never a verdict; a verdict says why     |
-| `x402-payment`       | 12   | how EUDemo is priced, paid, and confirmed on chain   |
-| `game-events`        | 11   | the fifteen events, recordable by construction       |
-| `orders`             | 11   | a payment's promise, outliving its round             |
-| `agent-identity`     | 9    | who an agent is; the one reveal operation            |
-| `fake-services`      | 5    | deterministic stand-ins, never in production         |
-| `shared-types`       | 5    | the vocabulary the browser and the server share      |
-| `payment`            | 4    | only a verified-legit agent can be paid              |
-| `delivery`           | 4    | opaque reference, view and download                  |
-| `round-steps`        | 4    | the six-step journey                                 |
+| capability           | reqs | what it owns                                            |
+| -------------------- | ---- | ------------------------------------------------------- |
+| `round-progression`  | 23   | what may happen when; the core rules                    |
+| `server-runtime`     | 21   | where the server listens, configured, and its routes    |
+| `round-runtime`      | 20   | the player's actions, guards, findings, unresolved      |
+| `dev-round-page`     | 16   | the harness: a round played by hand, and only in dev    |
+| `x402-payment`       | 14   | how EUDemo is priced, paid, and confirmed on chain      |
+| `agent-badge-check`  | 13   | what the registry is asked, what each answer means      |
+| `agent-verification` | 12   | an outage is never a verdict; a verdict says why        |
+| `game-events`        | 11   | the fifteen events, recordable by construction          |
+| `orders`             | 11   | a payment's promise, outliving its round                |
+| `agent-identity`     | 9    | who an agent is; the one reveal operation               |
+| `fake-services`      | 5    | deterministic stand-ins, never in production            |
+| `payment`            | 5    | only a verified-legit agent can be paid; three outcomes |
+| `shared-types`       | 5    | the vocabulary the browser and the server share         |
+| `delivery`           | 4    | opaque reference, view and download                     |
+| `round-steps`        | 4    | the six-step journey                                    |
 
 **Tests:** 726 (356 web, 370 server), plus 11 read-only live checks run by hand
 (`npm run test:network --workspace @voxel-guard/server`, excluded from
-`npm run check` so a commit never needs the internet) and **2 that spend real
-EUDemo**, gated again behind `VG_ALLOW_LIVE_PAYMENT=yes`.
+`npm run check`) and **2 that spend real EUDemo**, gated again behind
+`VG_ALLOW_LIVE_PAYMENT=yes`. **15 changes archived.**
 
-**No active changes**; 15 archived under `openspec/changes/archive/`.
+**One active change, planned not built: `merchant-agent`**, 0/48 tasks, split in
+two. **Part one** (planned) is the agent as its own service — a new `agent/`
+workspace on its own loopback port, the x402 merchant endpoint moved out of the
+server, its own on-chain payment check, a Concordium-native report in markdown
+and JSON, one report per order, and an optional AI summary. **Part two**
+(`agent-delivery`, not yet written) wires the real delivery port through the
+server to the agent and ends a round with a real report; that is the half that
+needs a by-hand browser step.
 
-**How to run it** is in `README.md` (both halves together, real verification in
-the browser, the cast's token addresses) and `web/src/dev/README.md` (the
-harness). Not repeated here.
+**Still open:** `main.ts` is half wired (dev direction only); orders do not
+survive a page reload; delivery's result type is not shared yet; the EUDemo
+price lives in two places (`server/src/price.ts` and the harness's
+`payAmountFor`) because the browser cannot import the server — safe only because
+`/pay` refuses a mismatch loudly. Open decisions never to be guessed are in
+`openspec/config.yaml`.
+
+**How to run it** is in `README.md` and `web/src/dev/README.md`.
+
+## What was proven this session
+
+- **A real EUDemo payment from the dev page.** Both switches ticked,
+  `agent-legit` verified against the registry, the control read
+  `pay 0.25 EUDemo`, `payment-made` arrived with an order, delivery was
+  collected. On chain: tx `3fd36b2f…13605`, finalized, one `TokenTransfer` of
+  250000 EUDemo from the player to **agent 1309's own wallet**; the player is
+  0.25 lower and the facilitator paid the fee in CCD while holding **no**
+  EUDemo. A by-hand live check did the same earlier (`775fcf9f…e946`).
+- **The ledger path fix.** It was cwd-relative and the first live payment put it
+  in `server/server/`, which would have let a restart from another directory pay
+  an order twice. Now absolute from the module's own URL, verified identical
+  from four working directories, entries moved rather than discarded, and
+  git-ignored (it was never committed).
+- **The `realPayment` switch**, off by default, labelled as spending real
+  EUDemo, and paired with `realVerification` — the server re-establishes the
+  verdict before paying, so the two cannot disagree about who the agent is.
+- **`resolve-pending-payment`**, built and archived: a submitted-but-unconfirmed
+  payment is kept with its order and resolved by asking the chain again.
+- **The one gap:** a payment that _genuinely timed out_ has never been resolved
+  against the real chain — a testnet cannot be made to time out on request, so
+  the timeout alone is still stood in. Everything either side of it ran for
+  real. If a real one occurs the ledger holds it as `pending-unknown` and
+  `/payment-status` finishes it.
 
 ## Key design decisions, and why
 
-- **Layers are enforced, not documented.** `eslint.config.mjs` is the
-  authoritative source. Three worth knowing: a **workspace package is not
-  external to `boundaries`** — npm links it inside the project, so a
-  `module.source` carve-out is silently ignored and `shared-types` is named as
-  an _element_ instead; the dev page has a `no-restricted-imports` rule so it
-  speaks only `RoundRuntime`; `three` is confined to `scene` and `assets`.
-- **Anything that matters is a compile or lint error.** Branded ids;
-  `LegitAgent` so an unverified agent cannot reach the payment port;
-  `unavailable` excluded from the reveal helper; a config `Problem` with no
-  field a value could go in; `shared-types` shipping no JavaScript at all, so
-  "types only, no logic" needs nobody to remember it.
-- **Runtime state is the third category.** Neither the round nor the orders, but
-  useful to a screen: what is in flight, and what each verification found. Both
-  are written through one `waiting` helper so the notice follows the write — a
-  watcher told "something changed" reads the new value, not the previous one —
-  read by no decider, and never recorded as an event.
-- **A payment that may have moved value is never reported as a failure.** A
-  submitted-but-unconfirmed payment is `pending` at every layer, kept against
-  its order as runtime state, and resolved by asking the chain again. A failure
-  means no value moved: nothing submitted, or a chain-recorded rejection. The
-  shape carries it — `pending` has a transaction and `failed` has none.
-- **The compiler does not find your exhaustive matches for you.** Widening
-  `PaymentResult` to three cases produced zero errors: a producer may return a
-  subset of a union, and the one consumer was an `if`/`else` that compiled
-  because both branches had a `reason`. "Anything that matters is a compile
-  error" is something to arrange — a `switch` with a `never` default — and worth
-  proving by trying to break it.
-- **A finding is kept only when the rules accepted the result.** A late answer
-  for an agent sent away mid-check stores nothing, so the findings can never
-  claim what the round denies. Every finding belongs to a verification the round
-  accepted.
-- **The claimed token is the CIS-8004 token address**, not a numeric id:
-  `check_badge` takes `JyP9USAPxy4jtXQMrtKT9` (1309, legit) or
-  `JyP9XjhfyVMA6MyyU4S8Y` (1484, permanently broken). The numeric id is only an
-  input to the registry's `agent_of`, used once to make fixtures. Against the
-  real server the **claimed token decides the verdict**, not the cast's role.
-- **An outage is never a verdict, at every layer.** The chain client, the badge
-  check and the browser port each answer with a value rather than throwing; an
-  unreachable card is `unavailable`, never villain. A hand-rolled MCP client is
-  acceptable _only_ because every protocol surprise maps to an outage.
+- **Never a money string for EUDemo — explicit atomic units only.** Measured:
+  `'$1.00'` does **not** throw, it silently resolves to USDR. The explicit
+  `{amount, asset}` form short-circuits before the default asset table is
+  consulted, so EUDemo needs no registration; a money string needs EUDemo to be
+  a known asset and there is no loud failure to catch a typo. The price type has
+  no shape a string can occupy — that type is the whole defence.
+- **`spendControls` must list EUDemo, with a cap.** By default a payer accepts
+  only assets `findDefaultAsset` knows — USDR alone on Concordium — so an
+  unlisted EUDemo demand is filtered out before anything is signed.
+  `spendControls: false` is never used: it disables asset checking _and_ every
+  cap at once.
+- **The payee comes from the registry, never a request or an owner account.**
+  CIS-8004 keeps a payment-routing wallet separate from the NFT's owner, and
+  `check_badge` returns the owner but not the wallet — so it is a second
+  question keyed by the token id that answer carried. For agent 1309 the two
+  addresses are _identical_, so an owner-reading bug passes every test against
+  the cast; the fixture proving the source must have wallet ≠ owner.
+- **A payment that may have moved value is never a failure.** `pending` at every
+  layer, kept against its order as runtime state, resolved by asking the chain.
+  A failure means no value moved: nothing submitted, or a chain-recorded
+  rejection. The shape carries it — `pending` has a transaction, `failed` has
+  none.
+- **An outage is never a verdict, at every layer.** Chain client, badge check
+  and browser ports answer with a value rather than throwing; an unreachable
+  card is `unavailable`, never villain.
+- **Anything that matters is a compile or lint error — but you have to arrange
+  it.** Branded ids, `LegitAgent` so an unverified agent cannot reach the
+  payment port, `shared-types` shipping no JavaScript. Yet widening
+  `PaymentResult` to three cases produced **zero** errors: producers may return
+  a subset of a union, and the one consumer was an `if`/`else` that compiled
+  because both branches had a `reason`. The `switch` with a `never` default had
+  to be added, and proved by trying to break it.
+- **Layers are enforced, not documented** — `eslint.config.mjs` is
+  authoritative. A workspace package is not external to `boundaries`, so
+  `shared-types` is named as an _element_; the dev page speaks only
+  `RoundRuntime`; `three` is confined to `scene` and `assets`.
 - **A stand-in and the real thing can disagree about what decides an answer, and
-  only a browser finds it.** The harness's villain verified as _legit_ because
-  every cast member had the legit agent's token — invisible to a stand-in, which
-  answers from its role. Hence the by-hand browser step on each change.
-- **Make the likely failure loud.** The dev server is pinned with `strictPort`,
-  so a port clash fails at startup instead of silently breaking CORS; a sentinel
-  is logged rather than merely exported, or tree-shaking would make its absence
-  prove nothing.
+  only a browser finds it.** The harness's villain once verified as _legit_
+  because every cast member carried the legit agent's token, and the dev page
+  sent the stand-in's decimal amount to a real endpoint that wanted atomic
+  units. Hence the by-hand browser step on every change.
 - **Every guard is probed in the failing direction**, and specs are written as
-  given/when/then so they become tests — which has now caught a wrong spec, a
-  defect in the runtime, and a lint rule that enforced nothing.
+  given/when/then so they become tests.
 
-## Open obligations and deferred questions
+## Review notes for merchant-agent, to apply next session
 
-**Obligations:**
-
-- `main.ts` is **half wired** — it builds a real runtime only in the dev
-  direction. Wiring it for players waits on real payment and delivery.
-- **Orders do not survive a page reload.** Nothing persists the order book.
-- **Delivery's result type is not shared yet.** It moves into `shared-types`
-  when something outside `web` needs it, as payment's did.
-- **The EUDemo price is written in two places** — `server/src/price.ts` and the
-  harness's `payAmountFor` — because the browser cannot import the server and
-  `shared-types` ships no JavaScript. Safe only because `/pay` refuses a
-  mismatch loudly instead of preferring a side.
-- A round's `receive` step has no meaning yet beyond waiting for an order.
-- **Where the server is hosted is open**, which is safe only because it binds to
-  loopback.
-- **A payment that genuinely timed out has never been resolved against the real
-  chain.** The path is built and exercised either side of the timeout, but a
-  testnet cannot be made to time out on request, so the timeout itself is still
-  stood in. Worth revisiting if a real one ever occurs — the ledger will hold it
-  as `pending-unknown`, and `/payment-status` is how to finish it.
-
-**Deferred, needing no spec change:** **whether the hash-chained log records a
-verification's individual checks — the log change's decision, deliberately not
-settled by the change that put them on screen**; replaying missed events to a
-late subscriber; an order's delivery-attempt history; branding the round number;
-a machine-readable code beside `unavailable`'s reason; recording _why_ a round
-ended; and whether `payment-started` / `delivery-started` events should exist
-(decided against — no rule needs them).
-
-**Never to be guessed in code or specs:** the agents' starting look; whether a
-paid agent leaves by itself (no — it stays until dismissed); how many agents
-arrive and in what order; what a delivery contains; whether the UI confirms
-before dismissing a paid agent.
-
-**Known and not worth fixing:** the agent's card is served through a cache, so a
-card edited moments ago can still hash-match briefly. 1484 is permanently
-broken, so the cast is unaffected.
+- **Use Opus 5.5 for the report summary** — and **re-check the exact model ID
+  and the thinking/effort settings against the current Anthropic API docs
+  first.** The plan as written specifies `claude-opus-5` at `effort: 'low'` with
+  thinking left **on**, because disabling it on the Opus 5 family can leak
+  `<thinking>` tags into player-facing text. Whether that still holds for 5.5 —
+  and what its ID actually is — is a live-docs question, not a recalled one.
+- **Keep the real HTTP round-trip test when the merchant endpoint moves into the
+  agent.** It caught three real bugs (a wildcard network that never matched,
+  requirements arriving in a header rather than the body, and `X-PAYMENT` vs
+  `PAYMENT-SIGNATURE`). Losing its coverage in the move is the worst available
+  outcome.
+- **Propose the report contents with a short live sample, and stop for an OK
+  before building the report.** The figures are sourced and verifiable, but
+  "what a market data report should contain" is a product decision, not a chain
+  question — and the recent-blocks window width is arbitrary.
+- **Stop at the `ANTHROPIC_API_KEY` step** (task 6.1) so the key is pasted by
+  hand. The agent serves fine without it: no key simply means no summary.
 
 ## Standing rules
 
-- **Use the Node in `.nvmrc`** (26.13.1) for every command. An older one trips
-  the engine constraint; the pre-commit hook switches to it regardless.
+- **Use the Node in `.nvmrc`** (26.13.1) for every command.
 - **Before any probe that reverts files, commit or stash first.** Never
   `git checkout` over uncommitted work — it has destroyed work once.
-- **Never print, log or commit secrets.** The server holds keys; the browser
-  never does. A config refusal names settings, never values.
+- **Never print, log or commit secrets.** A config refusal names settings, never
+  values. The server holds the keys; the browser never does.
 - **Keys are pasted by the user only.** Never generate, invent or commit one,
-  and never ask for one in a file that is tracked.
-- **Never invent UI layout or visuals.** They get specified together, one change
-  at a time. Open decisions are never guessed.
-- Small changes, roughly 30 minutes each, each ending in `npm run check`, then
-  commit, push, archive.
+  and never ask for one in a tracked file.
+- **Never invent UI layout or visuals**, and never guess an open decision.
 
 ## The next changes, in order
 
-1. **Agent 1309 as a separate Concordium-native service**, delivering a real
-   on-chain report — the first delivery that is not a stand-in, and the first
-   time the agent the game verifies is a thing that actually does something.
-2. **The hash-chained log, and its anchor.** It subscribes as a listener and
+1. **`merchant-agent` part one** — the agent as its own service: its x402
+   endpoint, its own on-chain payment check, the report, the store, the optional
+   summary. Planned, 0/48 tasks.
+2. **`merchant-agent` part two** (`agent-delivery`) — the real delivery port
+   through the server to the agent, the dev page's view and download, and a
+   round that ends in a real report.
+3. **The hash-chained log, and its anchor.** It subscribes as a listener and
    needs no new vocabulary: the runtime already announces every accepted event,
-   rejection, refusal and state change. This is where the deferred
+   rejection, refusal and state change. Where the deferred
    checks-in-the-log question gets decided.
-3. **Age verification** as a real unlock gating other, locked features.
+4. **Age verification** as a real unlock gating other, locked features.
