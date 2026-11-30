@@ -203,9 +203,14 @@ the user's to paste. Resume at 6.2.**
 
 ## 8. The real thing, by hand
 
-- [ ] 8.1 Add a live check behind the existing `VG_ALLOW_LIVE_PAYMENT` opt-in
+- [x] 8.1 Add a live check behind the existing `VG_ALLOW_LIVE_PAYMENT` opt-in
       that builds a report from live testnet for a real paid order — verify it
-      skips without the setting and is excluded from `npm run check`
+      skips without the setting and is excluded from `npm run check`.
+      **It spends nothing:** the paid order it builds a report for is one that
+      was already made and is final on chain, so the check reads rather than
+      pays and can be re-run for free. The Anthropic API is behind a second
+      opt-in, `VG_ALLOW_LIVE_SUMMARY=yes`, so confirming the chain figures
+      cannot bill a key
 - [ ] 8.2 Run it by hand once and confirm the figures against the chain
       independently — read one figure's block yourself and check it matches
 - [ ] 8.3 Confirm by hand that the agent's own payment check accepts a real paid

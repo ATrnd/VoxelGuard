@@ -23,7 +23,8 @@
 - **A stand-in and the real thing can disagree about what decides an answer, and
   only a browser finds it** — so every change ends with a by-hand browser step.
 - Live checks are run by hand and excluded from `npm run check`. The ones that
-  spend real EUDemo are gated again behind `VG_ALLOW_LIVE_PAYMENT=yes`.
+  spend real EUDemo are gated again behind `VG_ALLOW_LIVE_PAYMENT=yes`, and the
+  ones that call the Anthropic API behind `VG_ALLOW_LIVE_SUMMARY=yes` as well.
 
 ## Standing rules
 
