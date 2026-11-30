@@ -82,9 +82,28 @@ const SOMEBODY_ELSE = '4JPYw1tFceEy9WbkstsKgKFLJhThnhUvfAK8azupgCBkXTrCsG';
 /** Agent 1309's own payment wallet, as the registry answers it. */
 const OUR_WALLET = '3X1KoThneXvcquLG34ywC6jXDx9KNcVmyUSNiD4sQTYXauC5Y1';
 
-function settingsOrNull(): Settings | null {
+/**
+ * The real settings, or a failure that says which ones are missing.
+ *
+ * **It throws rather than returning `null`, and that is the point.** The first
+ * shape of this helper answered `null` and every case did
+ * `if (settings === null) return;` — so with an incomplete `.env` the payment
+ * checks *passed without running*. A live check that reports success while
+ * doing nothing is worse than one that fails, because it is believed.
+ *
+ * The message names the settings and never their values: a {@link Problem} has
+ * a name and an expectation and no field a value could be put in.
+ */
+function liveSettings(): Settings {
   const read = readSettings(process.env);
-  return read.outcome === 'ok' ? read.settings : null;
+  if (read.outcome !== 'ok') {
+    throw new Error(
+      `the agent settings must be in .env — missing or malformed: ${read.problems
+        .map((problem) => problem.name)
+        .join(', ')}`,
+    );
+  }
+  return read.settings;
 }
 
 /** Everything the agent is, over the real chain and the real registry. */
@@ -143,9 +162,7 @@ describe('the gate on the live checks', () => {
 
 describe.runIf(ALLOWED)('a real report for a real paid order', () => {
   it('builds one from live testnet, and writes it out to be checked by hand', async () => {
-    const settings = settingsOrNull();
-    expect(settings, 'the agent settings must be in .env').not.toBeNull();
-    if (settings === null) return;
+    const settings = liveSettings();
 
     const parts = liveParts(settings);
     const order = await freshOrder(settings);
@@ -212,8 +229,7 @@ describe.runIf(ALLOWED)('a real report for a real paid order', () => {
 
 describe.runIf(ALLOWED)("the agent's own payment check, against the real chain", () => {
   it('accepts the transaction that really paid this agent', async () => {
-    const settings = settingsOrNull();
-    if (settings === null) return;
+    const settings = liveSettings();
 
     const parts = liveParts(settings);
     const checked = await checkPayment(
@@ -229,8 +245,7 @@ describe.runIf(ALLOWED)("the agent's own payment check, against the real chain",
   }, 60_000);
 
   it('rejects the same transaction when it paid somebody else', async () => {
-    const settings = settingsOrNull();
-    if (settings === null) return;
+    const settings = liveSettings();
 
     const parts = liveParts(settings);
 
@@ -253,8 +268,7 @@ describe.runIf(ALLOWED)("the agent's own payment check, against the real chain",
   }, 60_000);
 
   it('rejects a transaction the chain has never heard of', async () => {
-    const settings = settingsOrNull();
-    if (settings === null) return;
+    const settings = liveSettings();
 
     const parts = liveParts(settings);
     const checked = await checkPayment(
@@ -271,9 +285,7 @@ describe.runIf(ALLOWED)("the agent's own payment check, against the real chain",
 
 describe.runIf(SUMMARY_ALLOWED)('a real AI summary, written by Claude Haiku 5.5', () => {
   it('is produced, labelled, and leaves the report intact when the key is pulled', async () => {
-    const settings = settingsOrNull();
-    expect(settings, 'the agent settings must be in .env').not.toBeNull();
-    if (settings === null) return;
+    const settings = liveSettings();
     expect(
       settings.anthropicApiKey,
       'ANTHROPIC_API_KEY must be in .env for this case',
