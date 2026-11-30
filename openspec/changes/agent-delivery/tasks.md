@@ -1,0 +1,132 @@
+# Tasks
+
+**Status: 0/22 — not started.**
+
+Each section ends with `npm run check`, a commit and a push, and then waits for
+the go-ahead before the next one. Section 6 is the by-hand browser round and
+spends real EUDemo; it stops twice.
+
+## 1. The server keeps the report it paid for
+
+- [ ] 1.1 Widen the buy seam so a successful purchase carries the agent's
+      answer as well as its transaction — verify a paid purchase still reports
+      the same payment outcome it does today, and that a refusal is unchanged
+- [ ] 1.2 Read the agent's answer into a report value, refusing an unusable one
+      as a value — verify each failing direction separately: not an object, no
+      readable form, no keepable form, a different order than was asked for,
+      and that nothing is raised as an error
+- [ ] 1.3 A report store beside the server, keyed by order, absolute and
+      derived from the module's own location like the ledger is — verify a
+      report written and read back is identical byte for byte, that a second
+      process reads the same one, and that an order nothing was written for
+      reads as absent rather than as an outage
+- [ ] 1.4 Keep the report during a purchase, after settlement and before the
+      browser is answered — verify the payment outcome is unchanged when the
+      store cannot be written, and that the loss is distinguishable later from
+      "nothing was ever bought"
+- [ ] 1.5 Probe a settlement whose handover failed: the agent settles before it
+      delivers, so a `503` from it arrives after the money moved — verify what
+      the server records today and **write the finding into this task** rather
+      than changing the seam; if it records a refusal for money that moved,
+      record it as owed work
+
+## 2. Delivery's answer, shared
+
+- [ ] 2.1 Give a delivery's answer a `shared-types` entry — the request
+      carrying only the order, and the answer carrying either the reference and
+      the two handles or a reason — and have both the game's result and the
+      server's answer held to it, so a drift on either side fails the build.
+      Verify by changing one side in a scratch commit and seeing `typecheck`
+      fail, then reverting. Closes the third item under "Owed work" in
+      `docs/handoff/obligations.md`
+
+## 3. The server answers a delivery
+
+- [ ] 3.1 A route answering an order's delivery, carrying only the order —
+      verify each rejection separately: no order, an order that is not text, an
+      outcome or a reference or a report or an account alongside it, a body
+      larger than one order reference, and the wrong method
+- [ ] 3.2 Answer the delivery for a held report, or a failure with a reason —
+      verify delivered, nothing held for that order, the store unreadable, and
+      that "could not look" is distinguishable from "nothing was bought"
+- [ ] 3.3 Verify answering a delivery buys nothing: the agent is not reached,
+      no ledger row is written, and asking twice answers the same delivery
+- [ ] 3.4 Serve the readable form by the delivery's reference, and the keepable
+      form as a file to save named after its order — verify the content types,
+      the disposition header, and that a reference nothing is held for serves
+      nothing and names nothing else the server holds
+- [ ] 3.5 Extend the method and CORS tables to the two new reads — verify the
+      preflight from the one allowed origin, that neither read is forced to be
+      a POST, and that the handles the answer carries name no host, port or
+      scheme
+
+## 4. The real delivery port in the browser
+
+- [ ] 4.1 A delivery port that asks the server, mirroring the payment port —
+      verify delivered, failed, a rejected request, an unparseable answer, a
+      timeout, and that an expected failure is a value rather than a throw
+- [ ] 4.2 Resolve the handles against the server address the port already has —
+      verify the resolved handles are absolute and that the game core is handed
+      them without interpreting them
+- [ ] 4.3 A real-delivery switch in the session that turns the real payment on
+      with it, and goes off when the real payment does — verify the coupling in
+      both directions, and that with neither switch on a round still plays
+      against the stand-in with no server running
+
+## 5. The dev page views and downloads
+
+- [ ] 5.1 A view and a download control on an order the runtime reports as
+      delivered — verify neither is offered for an order that is unpaid, paid
+      and awaiting delivery, or failed
+- [ ] 5.2 Show the readable form as the text it is, unrendered — verify it
+      reaches the page through the runtime alone, and that what is shown is
+      exactly what was served
+- [ ] 5.3 Make the download the browser's own anchor at the handle — verify the
+      anchor carries the resolved handle, and that the page does not assemble a
+      copy of the bytes it already has
+- [ ] 5.4 A delivery that failed says why on the page and can still be tried
+      again — verify the reason is shown and the retry control is still offered
+
+## 6. The live check, and the round by hand
+
+- [ ] 6.0 **STOP HERE AND WAIT FOR AN OK.** Section 6 spends real EUDemo.
+      Confirm the three processes, the funded player account and agent 1309 are
+      all as `docs/handoff/concordium.md` records them before anything is paid
+- [ ] 6.1 A live check that the agent sells at the URL the server builds —
+      ask its `/report` for an order over a real socket and verify the `402`
+      names the agent's own wallet from the registry and its own price, and
+      that the path and the order parameter are the ones the server sends.
+      Spends nothing. Verify it is excluded from `npm run check` by the
+      `*.network.test.ts` pattern and gated like the others
+- [ ] 6.2 **The by-hand browser round, which spends real EUDemo. STOP HERE AND
+      TELL THE USER before running it.** Three processes up, dev page open with
+      the real delivery on, then: request, choose the service, pick the legit
+      agent, verify, pay 0.25 EUDemo for real, watch the order reach delivered,
+      view the report, download the keepable form, and open the saved file.
+      Verify the figures and the transaction in the report match the chain
+- [ ] 6.3 Record the round in this task: the order reference, the transaction,
+      the block the figures were read at, and the saved file's name. This is
+      the evidence the two owed items are closed
+- [ ] 6.4 Probe the round in the failing direction by hand: ask for a delivery
+      on an order nothing bought, and verify the page says so and offers a
+      retry rather than showing an empty report
+
+## 7. Closing up
+
+- [ ] 7.1 Update `docs/handoff/status.md`, `obligations.md` and `next.md`:
+      strike the two items owed to `agent-delivery` and the shared delivery
+      type, and add the two carried forward — a paid-but-undelivered
+      settlement, and a report for a payment that resolved out of pending.
+      Update `web/src/dev/README.md` for the new switch and controls, and the
+      server README for the report store and `server/.reports/` in
+      `.gitignore`
+- [ ] 7.2 `npm run check`, commit, push, then archive the change and promote
+      its specs
+
+## Workflow follow-up
+
+- Commit and push, then archive the change and promote its specs.
+- The two limitations named in `design.md` — Risks go to
+  `docs/handoff/obligations.md` as owed work, not into this change.
+- Then the hash-chained log and its anchor, `docs/handoff/next.md` item 2,
+  where the deferred checks-in-the-log question gets decided.

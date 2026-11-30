@@ -1,0 +1,219 @@
+# Design
+
+## Context
+
+See `proposal.md` — Why. The one fact the whole design turns on is in
+`server/src/paying.ts:142-146`:
+
+```ts
+const bought = await buy(payer, reportUrlFor(settings.agentUrl, order));
+
+return bought.outcome === 'paid'
+  ? ({ outcome: 'submitted', transaction: bought.transaction } as const)
+  : ({ outcome: 'refused', reason: bought.reason } as const);
+```
+
+`buy` returns `{ outcome: 'paid'; transaction: string; body: unknown }`
+(`server/src/payer.ts:77-84`), and the agent's 200 is
+`{ order, transaction, markdown, json }` (`agent/src/merchant.ts:203-208`).
+The report already crosses the socket. The server already has it. It is thrown
+away one line later.
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- The delivery port the game core has always had, implemented for real, from
+  the browser through the server to the agent.
+- The dev page can view and download the real report.
+- A by-hand browser round that pays 0.25 EUDemo for real and receives the real
+  report, closing both items under "Owed to `agent-delivery`" in
+  `docs/handoff/obligations.md`.
+- Delivery's answer shared in the compiler, closing the third owed item.
+
+**Non-Goals:**
+
+- Any player-facing UI. No layout, no visuals, no stylesheet; the dev harness
+  is a harness and its own README says what it is not.
+- Deciding whether a paid agent leaves by itself after delivery. That is an
+  open decision in `openspec/config.yaml` and stays one.
+- Changing the report. Its contents were decided and approved in
+  `merchant-agent`; this change serves the two forms it already comes in.
+- Making the order survive a page reload. Still owed, still not here.
+- Asking the agent for a report a second time. See the limitation below.
+
+## Decisions
+
+### Delivery is keeping what was bought, not buying again
+
+The alternative was to make delivery its own exchange with the agent: the
+browser asks the server, the server asks the agent, the agent hands the report
+over again. Its appeal is symmetry — delivery would reach the agent at delivery
+time, which is what "the delivery port through the server to the agent" sounds
+like it should mean.
+
+It cannot be done without either spending twice or weakening the agent. The
+agent sells `/report` at a price and answers an unpaid `GET` with a `402`
+(`agent/src/merchant.ts:100-159`); a second fetch is a second purchase. Making
+it free for an already-paid order would mean the agent taking a transaction
+hash from its caller, and `merchant-agent`'s sixth requirement is that "a
+request names the order, and nothing that decides anything". A hash is not
+quite an assertion — the chain would still decide — but it is a new input on
+the one path that parts with the goods, and the existing
+one-report-per-order store (`agent/src/report-store.ts`) exists precisely so
+the bytes are already pinned.
+
+So the agent is reached exactly once, at payment time, which is also the only
+moment a payment can be made at all. Delivery is the server handing on what
+that purchase produced. This is why no part of this change touches the agent.
+
+_Alternative considered:_ keeping the report in the browser, returned straight
+out of `/pay`. Rejected because the game core's `DeliveryPort` is asked
+separately and later, on purpose (`round-runtime` — "verifying, paying and
+delivering are asked for and answered later"), and because a report that lives
+only in a tab is lost by the reload that orders already do not survive.
+
+### The report store is on disk, because losing one costs money
+
+The payment ledger is deliberately not the place for it — `server/src/ledger.ts`
+says so in its own docstring, and it is a ledger of money, not of goods. So
+delivery gets its own store beside it: `server/.reports/`, one file per order,
+mirroring the agent's `agent/.reports` rather than inventing a second shape.
+
+In memory would have been less code, and is wrong. The agent sells nothing for
+free, so a report dropped on a restart is 0.25 EUDemo that has to be spent
+again to get back, and the payment ledger would correctly refuse to spend it —
+`blocksAnotherAttempt` treats `settled` as blocking, so the order would be
+stuck bought and undeliverable. Durable is the only honest option.
+
+The path follows `LEDGER_PATH`'s hard-won rule (`server/src/paying.ts:68-82`):
+absolute, derived from the module's own location, so running from `src/` and
+from `dist/` agree and no working directory can move it.
+
+### Writing the report cannot turn a payment into a failure
+
+The order of events inside one purchase is: settle, receive the report, keep
+the report, confirm on the chain, answer the browser. If keeping it fails, the
+money has already moved. The payment outcome must therefore stay exactly what
+it would have been — saying "failed" because a file would not open is a claim
+about money made on the strength of a disk, which is the same mistake
+`ledger.ts` already refuses to make in the other direction.
+
+The loss surfaces where it belongs: the delivery for that order fails, with a
+reason that distinguishes "the report was not kept" from "nothing was ever
+bought". The player's money is accounted for and the goods are visibly
+outstanding, which is a true description of the situation.
+
+### The handles are relative, and the services layer resolves them
+
+A delivery carries `viewHandle` and `downloadHandle`, both opaque text the game
+core may not interpret (`web/src/game/delivery.ts:17-24`). They have to end up
+as something a browser can open.
+
+Building absolute URLs on the server would mean the server knowing its own
+public address — a new setting, and a new second half of an agreement to keep
+in step with `VITE_SERVER_URL`, which `.env.example:162-165` already describes
+as "two halves of one agreement" for the one pair that exists. One such pair is
+enough.
+
+So the server answers relative handles and the delivery port resolves them
+against the `serverUrl` it already has, before handing the delivery to the core.
+The core still treats the result as opaque; the resolving happens in
+`services`, which is the layer that knows where the server is. Nothing new is
+configured, and a wrong address fails in one place rather than two.
+
+### The delivery's reference is the transaction that paid for it
+
+`deliveryRef` has to be something, and the choice is between minting an
+identifier and using one that exists. The transaction hash is already unique
+per order, already the proof the report was paid for, already in the report
+itself (`market-data-report` — "a report states the purchase that paid for
+it"), and already shown to the player by the payment outcome. It reveals
+nothing new and needs no generator.
+
+It also makes the two `GET` routes addressable by the delivery's own reference
+rather than by the order, which is what keeps them honest: a caller holding a
+delivery can fetch its forms without the server having to trust it about which
+order it is asking after.
+
+### The two forms are the two the report already has
+
+`agent/src/report.ts:43-48` is `{ markdown: string; json: string }`, documented
+as "the readable form, for `viewHandle`" and "the data form, for
+`downloadHandle`. Already serialised." Those comments were written for a seam
+that did not exist yet; this change is where they come true. `view` serves the
+markdown as text, `download` serves the json with a `content-disposition`
+naming it after the order.
+
+The disposition header is load-bearing rather than decorative: the handle is
+cross-origin from the dev page (5173 to 8787), and a cross-origin `href` makes
+the `download` attribute inert, so the server's header is the only thing that
+makes the browser save rather than display. The page uses a real anchor anyway,
+because what needs proving is the handle, not the page's ability to assemble a
+blob from bytes it already has.
+
+### The page shows the markdown unrendered
+
+No markdown renderer, no stylesheet, no layout. The harness has none of those
+and acquiring them would be inventing UI. The readable form goes on the page as
+the text it is, in the same `<pre>` register the rest of the harness uses. What
+is being proven is that the real bytes arrived from the real agent through the
+real server — and unrendered text proves that better than rendered text, which
+can hide a truncation inside a heading.
+
+### Real delivery implies real payment
+
+The harness's existing switches couple in one direction already: real payment
+implies real verification (`web/src/dev/round-session.ts:447,457`). Real
+delivery extends the chain for the same reason — the server can only deliver an
+order it actually bought, so a real delivery over a stood-in payment would ask
+after an order the server has never heard of and get a failure every time. That
+is a confusing way to present a misconfiguration, so the switch does the
+obvious thing instead.
+
+## Risks / Trade-offs
+
+- **A settlement whose handover failed may be recorded as a refusal.** The
+  agent settles before it delivers (`agent/src/merchant.ts:174-191`), so a
+  `503` from its own delivery arrives after the money moved — and
+  `payer.buy` maps any non-200 to `refused`, which the server records as
+  "never submitted". That would be a payment the ledger believes did not
+  happen. The hazard predates this change and belongs to the `merchant-agent`
+  seam, but this is the change that can see it, so one task probes it and
+  records what it does today rather than guessing. A fix, if one is needed, is
+  recorded as owed work rather than smuggled in here.
+- **A pending payment yields no report.** If the chain does not confirm within
+  the deadline, the agent's own check refuses and there is no report to keep;
+  when `/payment-status` later resolves the payment to settled, delivery still
+  has nothing. Retry will fail the same way, because the only way to get the
+  report is to ask the agent, which costs money. This is the known cost of the
+  first decision above, and it is a real limitation rather than a bug: it is
+  named in the tasks, surfaced to the player as a delivery failure with a
+  distinguishable reason, and carried forward as owed work.
+- **The report store grows and nothing prunes it.** One file per paid order, on
+  a testnet, bought by hand. Not worth a policy yet; worth not pretending it is
+  solved.
+- **Two more duplicated literals.** The delivery routes join `/report` and
+  `order` as vocabulary the two halves agree on without a shared constant,
+  because `shared-types` ships no JavaScript. The browser's half is now
+  type-checked against the server's answer, which is the part that was
+  previously unguarded; the path strings stay loud in the same way the existing
+  ones do — a wrong one is a `404`, not a quiet wrong answer.
+
+## Migration Plan
+
+Nothing to migrate. No stored data changes shape, no settings are added or
+renamed, and `server/.reports/` starts empty — an order bought before this
+change has no report kept for it and its delivery fails with "nothing is held
+for that order", which is true.
+
+The stood-in delivery stays exactly as it is. Every round that does not switch
+the real delivery on behaves identically, which is what keeps the 1002 existing
+tests meaningful and keeps a round playable with no server running.
+
+## Open Questions
+
+None blocking. Two things are deliberately left for later and recorded as owed
+work rather than decided here: whether a paid-but-undelivered settlement needs
+the `merchant-agent` seam changed, and how a report is obtained for a payment
+that resolved out of pending.
