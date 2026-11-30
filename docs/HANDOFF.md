@@ -28,14 +28,15 @@ delivery, no log, no player-facing UI.
 | `delivery`           | 4    | opaque reference, view and download                     |
 | `round-steps`        | 4    | the six-step journey                                    |
 
-**Tests:** 726 (356 web, 370 server), plus 11 read-only live checks run by hand
-(`npm run test:network --workspace @voxel-guard/server`, excluded from
-`npm run check`) and **2 that spend real EUDemo**, gated again behind
-`VG_ALLOW_LIVE_PAYMENT=yes`. **15 changes archived.**
+**Tests:** 906 (356 web, 353 server, 177 agent, 20 registry), plus 11 read-only
+live checks run by hand (`npm run test:network --workspace @voxel-guard/server`,
+excluded from `npm run check`) and **2 that spend real EUDemo**, gated again
+behind `VG_ALLOW_LIVE_PAYMENT=yes`. **15 changes archived.**
 
-**One active change, part-built: `merchant-agent`**, **32/54 tasks** — §1–§5
-done, committed and pushed; §6 (the optional summary) next, starting at the
-`ANTHROPIC_API_KEY` stop. The rest of this section describes the change as
+**One active change, part-built: `merchant-agent`**, **33/55 tasks** — §1–§5
+done, committed and pushed; §6 (the optional summary) next, paused at 6.1, which
+is done: the `ANTHROPIC_API_KEY` placeholder is in `.env.example` and the key
+itself is yours to paste. Resume at 6.2. The rest of this section describes the change as
 _planned_; `openspec/changes/merchant-agent/` is authoritative for what is
 actually built. Split in two. **Part one** is the agent as its own service — a new `agent/`
 workspace on its own loopback port, the x402 merchant endpoint moved out of the

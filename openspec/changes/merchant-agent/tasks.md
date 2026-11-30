@@ -1,5 +1,9 @@
 # Tasks
 
+**Status: 33/55 — §1–§5 done, committed and pushed. §6 is next and is paused at
+6.1, which is done: the placeholder is in `.env.example` and the key itself is
+the user's to paste. Resume at 6.2.**
+
 ## 1. The workspace, and the boundary around it
 
 - [x] 1.1 Add `agent/` to the root `workspaces` with its own `package.json`,
