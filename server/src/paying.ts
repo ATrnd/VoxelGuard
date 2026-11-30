@@ -42,6 +42,30 @@ import type { RegistryClient } from '@voxel-guard/concordium-registry';
 const AGENT_REPORT_PATH = '/report';
 
 /**
+ * The query parameter the agent reads the order from.
+ *
+ * Duplicated for the same reason as the path above, and loud in the same way:
+ * the agent refuses a paid request that names no order, **before settling it**,
+ * so getting this name wrong costs a refusal rather than money.
+ */
+const AGENT_ORDER_PARAM = 'order';
+
+/**
+ * Where to buy one report, for one order.
+ *
+ * Exported for its test: the agent refuses a paid request that names no order,
+ * so this URL carrying the order is what keeps the two halves working together
+ * — and it is cheaper to assert here than to discover by spending.
+ */
+export function reportUrlFor(agentUrl: string, order: string): string {
+  const url = new URL(`${agentUrl}${AGENT_REPORT_PATH}`);
+  // Through `URL` rather than string concatenation: an order reference is the
+  // player's, and a stray `?` or `&` in one would otherwise rewrite the query.
+  url.searchParams.set(AGENT_ORDER_PARAM, order);
+  return url.toString();
+}
+
+/**
  * Where the payment ledger lives: beside the server, which owns it.
  *
  * **Absolute, and derived from this module's own location.** It was once
@@ -109,13 +133,13 @@ export async function createPaying(
     payees: createPayeeLookup(registry),
     chain,
     ledger: createLedger(LEDGER_PATH),
-    buy: async () => {
+    buy: async (order) => {
       // The agent is a long-lived service this server does not start and does
       // not own. It states its own price in the `402`, so the payee and price
       // established here are no longer passed to a merchant — they are checked
       // against what the agent demands, and a disagreement is refused loudly
       // rather than reconciled.
-      const bought = await buy(payer, `${settings.agentUrl}${AGENT_REPORT_PATH}`);
+      const bought = await buy(payer, reportUrlFor(settings.agentUrl, order));
 
       return bought.outcome === 'paid'
         ? ({ outcome: 'submitted', transaction: bought.transaction } as const)

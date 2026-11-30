@@ -31,10 +31,12 @@ delivery, no log, no player-facing UI.
 
 ## Tests
 
-999 (356 web, 353 server, 270 agent, 20 registry), plus 11 read-only live
-checks run by hand (`npm run test:network --workspace @voxel-guard/server`,
+1002 (356 web, 356 server, 270 agent, 20 registry), plus 11 read-only live
+checks run by hand per workspace (`npm run test:network --workspace …`,
 excluded from `npm run check`) and **2 that spend real EUDemo**, gated again
-behind `VG_ALLOW_LIVE_PAYMENT=yes`.
+behind `VG_ALLOW_LIVE_PAYMENT=yes`. The agent's live checks sit behind that
+same gate but spend nothing; the one that calls the Anthropic API needs
+`VG_ALLOW_LIVE_SUMMARY=yes` too.
 
 ## Archived changes
 
@@ -51,9 +53,9 @@ twice; the `realPayment` switch, off by default and paired with
 
 ## Active change
 
-**`merchant-agent`, 47/55 tasks.** §1–§7 built, committed and pushed — the
-agent is a running process now: it listens on loopback, sells the report, and
-establishes its own payment on the chain before parting with one. Resume at
-**8.1**, the by-hand live checks.
+**`merchant-agent`, 48/55 tasks.** §1–§7 and 8.1 built, committed and pushed —
+the agent is a running process now: it listens on loopback, sells the report,
+and establishes its own payment on the chain before parting with one. Resume at
+**8.2**, which is by hand and needs the user.
 `openspec/changes/merchant-agent/tasks.md` is authoritative for what is built;
 `handoff/next.md` has what is left and the review notes already applied.

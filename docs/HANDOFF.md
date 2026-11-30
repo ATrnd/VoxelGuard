@@ -9,14 +9,15 @@ round has been played by hand with real money in the middle**: the Concordium
 registry decides the verdict, and real testnet EUDemo moves over x402 to the
 agent's own on-chain wallet. No delivery, no log, no player-facing UI.
 
-15 capabilities and 173 requirements in `openspec/specs/`, 999 tests, 15
+15 capabilities and 173 requirements in `openspec/specs/`, 1002 tests, 15
 changes archived.
 
 ## The next change
 
-**`merchant-agent` part one, 47/55 tasks — resume at task 8.1**, the by-hand
-live checks. §8 spends real EUDemo and needs the Anthropic key, so it cannot be
-done unattended. What is left is in `handoff/next.md`.
+**`merchant-agent` part one, 48/55 tasks — resume at task 8.2**, which is by
+hand: confirming the live figures, the payment check, and a real AI summary.
+8.2 and 8.3 spend nothing; 8.4 calls the Anthropic API. What is left is in
+`handoff/next.md`.
 
 ## Topic files
 

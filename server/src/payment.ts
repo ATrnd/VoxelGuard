@@ -44,8 +44,17 @@ export type PaymentParts = {
   readonly payees: PayeeLookup;
   readonly chain: ChainClient;
   readonly ledger: Ledger;
-  /** Hand the money over; answers with the transaction or a reason. */
+  /**
+   * Hand the money over; answers with the transaction or a reason.
+   *
+   * **The order travels with it.** The agent sells a report *for an order* and
+   * refuses a paid request that names none — so the order is not bookkeeping
+   * here, it is part of what is being bought. It is passed rather than being
+   * derived on the far side because this server is the only party that knows
+   * what the player's order is called.
+   */
   readonly buy: (
+    order: string,
     payee: string,
     price: Price,
   ) => Promise<
@@ -295,7 +304,7 @@ export function createPaymentService(parts: PaymentParts): PaymentService {
       }
 
       // 6. Pay.
-      const bought = await parts.buy(payee.account, asked.price);
+      const bought = await parts.buy(request.order, payee.account, asked.price);
       if (bought.outcome === 'refused') {
         await ledger.write(
           recordFor(request.order, asked.price.amount, payee.account, refuse(bought.reason)),

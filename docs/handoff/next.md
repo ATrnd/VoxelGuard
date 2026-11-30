@@ -1,6 +1,6 @@
 # The next changes, in order
 
-## 1. `merchant-agent` part one — in progress, 47/55
+## 1. `merchant-agent` part one — in progress, 48/55
 
 The agent as its own service: a new `agent/` workspace on its own loopback
 port, the x402 merchant endpoint moved out of the server, its own on-chain
@@ -11,10 +11,10 @@ figures and for every summary setting and why it was chosen.
 
 ### What is left
 
-§8 the by-hand live checks, §9 integration. **Resume at 8.1.** §8 is the first
-section that spends real EUDemo and the first that needs the key, so it cannot
-be done unattended: 8.2 and 8.3 confirm figures and the payment check against
-the chain by hand, and 8.4 produces a real summary and then pulls the key.
+§8 from 8.2, and §9 integration. **Resume at 8.2**, which is by hand. 8.1's
+live check spends nothing — the paid order it builds a report for is already
+final on chain — so **8.2 and 8.3 are free**; only 8.4 calls the Anthropic API,
+behind its own `VG_ALLOW_LIVE_SUMMARY=yes` gate.
 
 **One thing §7 could not cover in-process, by design.** The x402 client scheme
 needs a node to read the payer's nonce before it can sign, so a paid request
