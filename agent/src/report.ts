@@ -7,10 +7,12 @@
  *
  * **The order of sections is a product decision, and it was taken.** "Your
  * purchase" leads because it is what the player just did and the only part
- * about them. EUDemo comes next because it is the richest section and the token
- * they paid with. The chain is scale and credibility. Recent activity comes
- * last, because on an idle testnet it is the least interesting — and it says so
- * rather than hiding it.
+ * about them. The AI summary follows it, above the figures: a reader gets what
+ * they bought, then a plain-language take on it, then the figures that take was
+ * drawn from. Then the approved figure order — EUDemo next, because it is the
+ * richest section and the token they paid with; the chain as scale and
+ * credibility; recent activity last, because on an idle testnet it is the least
+ * interesting, and it says so rather than hiding it.
  *
  * **Every figure names the block it was read at.** That is the report's whole
  * claim: not "trust this", but "ask the same node the same question". A section
@@ -46,22 +48,23 @@ export type Report = {
 };
 
 /**
- * How the AI summary is labelled, in both forms.
+ * The summary's heading, which is also how it is labelled.
  *
- * One constant, used by the heading and by the data form's field name's
- * neighbour, so the two forms cannot end up describing it differently. The
- * label is load-bearing: every figure in this report names the block it was
- * read at, and the summary names nothing — a reader has to be able to tell
- * which is which without being told how the report was made.
+ * **The label is in the heading rather than beside it** because of where the
+ * summary sits: second, above every figure table. A reader meets the AI prose
+ * before the figures it was drawn from, so the first thing they read about it
+ * has to say who wrote it. Every figure in this report names the block it was
+ * read at and the summary names nothing — telling the two apart cannot depend
+ * on the reader knowing how the report was made.
  */
-export const SUMMARY_HEADING = '## In plain language — written by AI';
+export const SUMMARY_HEADING = '## In short (AI-written)';
 
 /** What the summary section says about itself, under the heading. */
 const SUMMARY_CAVEAT = [
   '_The paragraph below was written by an AI from the figures in this report._',
-  '_The figures themselves are read from the chain, not from the AI, and every_',
-  '_one of them names the block it came from. If the two ever disagree, the_',
-  '_figures are the report._',
+  '_The figures themselves follow, read from the chain rather than from the AI,_',
+  '_each naming the block it came from._',
+  '_If the two ever disagree, the figures are the report._',
 ].join('\n');
 
 /** The data form's shape, written down so a reader knows what to expect. */
@@ -241,6 +244,11 @@ export function buildReport(
     'same question at that block and you will get the same answer.',
     '',
     ...purchaseSection(subject),
+    // Right after the purchase, and before every figure. The reader sees what
+    // they bought, then a plain-language take on it, then the figures that take
+    // was drawn from — which leaves the approved figure order (token, chain,
+    // activity) untouched below.
+    ...(aiSummary === undefined ? [] : [SUMMARY_HEADING, '', SUMMARY_CAVEAT, '', aiSummary, '']),
     ...(figures.token === undefined ? [] : tokenSection(figures.token)),
     ...(figures.chain === undefined ? [] : chainSection(figures.chain)),
     ...(figures.window === undefined ? [] : windowSection(figures.window)),
@@ -254,12 +262,6 @@ export function buildReport(
           'empty: a figure without a block behind it is not a figure.',
           '',
         ]),
-    // Last, and after every figure. The approved section order — purchase,
-    // token, chain, activity — is a product decision that was taken, and the
-    // summary is not a reason to reopen it. It also reads better here: a
-    // plain-language paragraph lands harder once the reader has seen what it
-    // is talking about.
-    ...(aiSummary === undefined ? [] : [SUMMARY_HEADING, '', SUMMARY_CAVEAT, '', aiSummary, '']),
     '---',
     '',
     `_Read-only from a ${NETWORK} node. The agent established the purchase above`,

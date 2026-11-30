@@ -31,7 +31,7 @@ delivery, no log, no player-facing UI.
 
 ## Tests
 
-970 (356 web, 353 server, 241 agent, 20 registry), plus 11 read-only live
+999 (356 web, 353 server, 270 agent, 20 registry), plus 11 read-only live
 checks run by hand (`npm run test:network --workspace @voxel-guard/server`,
 excluded from `npm run check`) and **2 that spend real EUDemo**, gated again
 behind `VG_ALLOW_LIVE_PAYMENT=yes`.
@@ -51,8 +51,9 @@ twice; the `realPayment` switch, off by default and paired with
 
 ## Active change
 
-**`merchant-agent`, 42/55 tasks.** §1–§6 built, committed and pushed — the
-optional AI summary is written and tested against stand-ins, and is wired into
-the live process in §7.3. Resume at **7.1**, serving it.
+**`merchant-agent`, 47/55 tasks.** §1–§7 built, committed and pushed — the
+agent is a running process now: it listens on loopback, sells the report, and
+establishes its own payment on the chain before parting with one. Resume at
+**8.1**, the by-hand live checks.
 `openspec/changes/merchant-agent/tasks.md` is authoritative for what is built;
 `handoff/next.md` has what is left and the review notes already applied.

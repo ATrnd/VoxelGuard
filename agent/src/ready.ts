@@ -44,7 +44,43 @@ export const NOT_READY_REASONS = {
   starting: 'the agent is starting and has not reached the facilitator yet',
   unreachable: 'the agent cannot reach the facilitator — check that the server is running',
   tooSlow: 'the facilitator did not answer in time',
+  noWallet: 'the agent could not establish its own payment wallet from the registry',
 } as const;
+
+/** The closed set of reasons. Nothing outside it can become one. */
+const KNOWN_REASONS: readonly string[] = Object.values(NOT_READY_REASONS);
+
+/**
+ * Reject an attempt with one of our own reasons.
+ *
+ * Needed because becoming ready is now two questions, not one: where the agent
+ * is paid (the registry) and what the facilitator supports. Both are outages
+ * and neither is fatal, but "cannot reach the facilitator" is the wrong thing
+ * to tell an operator whose registry is down — the project's rule is that a
+ * verdict says why.
+ */
+export class NotReady extends Error {
+  constructor(public readonly reason: string) {
+    // The message is the reason, which is one of ours and carries no value.
+    super(reason);
+    this.name = 'NotReady';
+  }
+}
+
+/**
+ * The reason behind a failed attempt.
+ *
+ * **Membership-checked, not merely read.** A rejection is usually somebody
+ * else's error object, and one of those with a `reason` property would
+ * otherwise put arbitrary text — a URL, a host, a stack — into an answer this
+ * project promises is a short reason of our own.
+ */
+function reasonOf(error: unknown): string {
+  const named: unknown = error instanceof NotReady ? error.reason : undefined;
+  return typeof named === 'string' && KNOWN_REASONS.includes(named)
+    ? named
+    : NOT_READY_REASONS.unreachable;
+}
 
 /** What a readiness needs in order to keep trying. */
 export type ReadinessOptions = {
@@ -112,9 +148,9 @@ async function attemptWithin(
     return await Promise.race([
       connect().then(
         (handler) => ({ handler }),
-        // A rejection is the expected shape of "no facilitator there", so it
-        // becomes a reason rather than travelling any further as an error.
-        () => ({ reason: NOT_READY_REASONS.unreachable }),
+        // A rejection is the expected shape of "not ready yet", so it becomes
+        // a reason rather than travelling any further as an error.
+        (error: unknown) => ({ reason: reasonOf(error) }),
       ),
       deadline,
     ]);

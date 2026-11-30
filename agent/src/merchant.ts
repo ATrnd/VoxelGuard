@@ -13,6 +13,11 @@
  * registry about the agent's own token id. It is never read from a request and
  * never inferred from an owner account.
  *
+ * **Settling is not delivering.** A settled payment gets a request as far as
+ * `deliver`, which asks the chain whether that transaction really paid this
+ * agent before any report leaves. This module does not know what a report is;
+ * see `deliver.ts` for the second gate and the statuses it answers with.
+ *
  * This module used to live in the server, which started one of these per
  * payment because `payTo` was whichever agent was being paid. Now there is one
  * agent, it is this process, and `payTo` is its own wallet — so the merchant is
@@ -30,6 +35,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 
 import type { Price } from '@voxel-guard/shared-types';
 
+import type { Deliver } from './deliver.js';
 import { LISTEN_ADDRESS, RESOURCE_PATH } from './http.js';
 
 export { RESOURCE_PATH };
@@ -42,7 +48,22 @@ export type MerchantTerms = {
   readonly price: Price;
   /** Where the facilitator listens. */
   readonly facilitatorUrl: string;
+  /**
+   * What to hand over once the money has moved — and the second gate.
+   *
+   * A settled x402 payment is not enough to get a report out of this agent:
+   * `deliver` asks the chain whether that transaction really paid this agent.
+   * It is injected rather than called directly so this module stays about
+   * x402 and knows nothing about reports, the chain or the store.
+   */
+  readonly deliver: Deliver;
 };
+
+/** The query parameter the order arrives in. */
+export const ORDER_PARAM = 'order';
+
+/** What the merchant answers when a request names no order. */
+export const NO_ORDER_REASON = 'this request names no order';
 
 /** What the merchant hands over once a payment is settled. */
 export type Delivered = { readonly order: string; readonly settled: true };
@@ -106,6 +127,8 @@ export async function createMerchantHandler(terms: MerchantTerms): Promise<Reque
         return Array.isArray(value) ? value[0] : value;
       };
 
+      const order = (url.searchParams.get(ORDER_PARAM) ?? '').trim();
+
       const result = await http.processHTTPRequest({
         // `node:http` is the adapter. Nothing here is framework-specific, which
         // is the reason the project needs no framework.
@@ -135,6 +158,17 @@ export async function createMerchantHandler(terms: MerchantTerms): Promise<Reque
         return;
       }
 
+      // **Verified but not yet settled, which is the only safe moment to
+      // refuse for a missing order.** Earlier would break price discovery: a
+      // bare `GET` with no order must still be answered with the `402` and the
+      // requirements, because that is how a payer learns what to pay. Later
+      // would be worse — the money would already have moved for a report this
+      // agent was never going to hand over.
+      if (order === '') {
+        send(400, {}, { error: NO_ORDER_REASON });
+        return;
+      }
+
       // Verified. Settling is a separate step, and it is what actually moves
       // the money — through the facilitator, over HTTP.
       const settled = await http.processSettlement(
@@ -150,12 +184,27 @@ export async function createMerchantHandler(terms: MerchantTerms): Promise<Reque
         return;
       }
 
-      // Paid and settled. The resource is a stand-in until the delivery change
-      // makes it a real report; what matters here is that it is unreachable
-      // until the money moved.
+      // Paid and settled — and still not enough. The agent now asks the chain
+      // whether that transaction really paid *it*, at least its price, finally.
+      // The transaction comes from the settlement rather than the request, so
+      // nobody can have one checked on their behalf.
+      const delivered = await terms.deliver({ order, transaction: settled.transaction });
+
+      if (delivered.outcome === 'refused') {
+        send(delivered.status, settled.headers, { error: delivered.reason });
+        return;
+      }
+
+      // Both forms, as the delivery port will want them: markdown for
+      // `viewHandle`, the data form for `downloadHandle`. `json` travels as the
+      // string it was stored as rather than re-parsed and re-serialised — the
+      // bytes are the thing one-report-per-order pins, and a round trip through
+      // an object is how they would quietly change.
       send(200, settled.headers, {
-        report: 'a market data report',
+        order,
         transaction: settled.transaction,
+        markdown: delivered.report.markdown,
+        json: delivered.report.json,
       });
     })();
   };

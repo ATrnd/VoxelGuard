@@ -2,10 +2,26 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { facilitatorFromLibrary, FIXTURE_PAYEE } from './facilitator.fixture.js';
 import { HEALTH_PATH, listen, RESOURCE_PATH } from './http.js';
+import type { Deliver } from './deliver.js';
 import { createMerchantHandler } from './merchant.js';
 import { MARKET_DATA_REPORT_PRICE } from './price.js';
 import { createReadiness, NOT_READY_REASONS } from './ready.js';
 import { createAgentServer, NOT_READY_STATUS } from './serve.js';
+
+/**
+ * A delivery that is never reached in this file.
+ *
+ * These cases stop at the `402` or at a payment that does not verify, so
+ * nothing here ever settles. It refuses rather than handing back a stand-in
+ * report, so a case that *did* get through would fail loudly instead of
+ * quietly passing on something no chain ever confirmed.
+ */
+const neverDelivers: Deliver = () =>
+  Promise.resolve({
+    outcome: 'refused' as const,
+    status: 503 as const,
+    reason: 'no delivery is wired up in this test',
+  });
 
 /**
  * Starting the agent and the facilitator in either order.
@@ -48,6 +64,7 @@ async function agentPointedAt(facilitatorUrl: string): Promise<{
         payTo: FIXTURE_PAYEE,
         price: MARKET_DATA_REPORT_PRICE,
         facilitatorUrl,
+        deliver: neverDelivers,
       }),
     attemptDeadlineMs: 5000,
     retryDelayMs: 20,

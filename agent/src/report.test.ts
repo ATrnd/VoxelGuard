@@ -403,12 +403,14 @@ describe('a reader can reproduce a figure', () => {
 describe('the AI summary, when there is one', () => {
   const SUMMARY = 'The chain is healthy and the token you paid with is not paused.';
 
-  it('appears in the readable form, labelled as written by an AI', () => {
+  it('appears in the readable form, labelled as AI-written in its heading', () => {
     const { markdown } = buildReport(SUBJECT, EVERYTHING, SUMMARY);
 
     expect(markdown).toContain(SUMMARY_HEADING);
-    expect(markdown).toContain('written by AI');
     expect(markdown).toContain(SUMMARY);
+    // The label is in the heading, not merely somewhere nearby: a reader meets
+    // this section before the figures it was drawn from.
+    expect(SUMMARY_HEADING).toContain('AI-written');
   });
 
   it('appears in the data form under its own name, not among the figures', () => {
@@ -425,17 +427,41 @@ describe('the AI summary, when there is one', () => {
 
     // The caveat is the thing a reader needs: the figures come from the chain,
     // the paragraph does not, and if they disagree the figures win.
-    expect(markdown).toContain('read from the chain, not from the AI');
+    expect(markdown).toContain('read from the chain rather than from the AI');
     expect(markdown).toContain('figures are the report');
   });
 
-  it('keeps the figures and the AI text apart, in that order', () => {
+  it('sits after the purchase and above every figure section', () => {
     const { markdown } = buildReport(SUBJECT, EVERYTHING, SUMMARY);
+    const at = (heading: string): number => markdown.indexOf(heading);
 
-    // Every figure table comes before the AI heading, so no table can be read
-    // as sitting under it.
-    expect(markdown.indexOf('## Your purchase')).toBeLessThan(markdown.indexOf(SUMMARY_HEADING));
-    expect(markdown.indexOf('## Recent activity')).toBeLessThan(markdown.indexOf(SUMMARY_HEADING));
+    // The purchase first, the summary second, then the figures it was drawn
+    // from. Each index is asserted against its neighbour rather than sorting a
+    // list, so a failure names the pair that is out of order.
+    expect(at('## Your purchase')).toBeLessThan(at(SUMMARY_HEADING));
+    expect(at(SUMMARY_HEADING)).toBeLessThan(at('## The token you paid with'));
+    expect(at(SUMMARY_HEADING)).toBeLessThan(at('## The chain it settled on'));
+    expect(at(SUMMARY_HEADING)).toBeLessThan(at('## Recent activity'));
+  });
+
+  it('does not reorder the figures to make room for itself', () => {
+    const headings = [
+      '## The token you paid with',
+      '## The chain it settled on',
+      '## Recent activity',
+    ];
+    const orderIn = (markdown: string): readonly number[] =>
+      headings.map((heading) => markdown.indexOf(heading));
+
+    const withSummary = orderIn(buildReport(SUBJECT, EVERYTHING, SUMMARY).markdown);
+    const without = orderIn(buildReport(SUBJECT, EVERYTHING).markdown);
+
+    // The approved figure order is a product decision the summary does not get
+    // to touch. Compared as sorted-ness rather than as offsets, which the
+    // summary's own length moves.
+    expect(withSummary).toEqual([...withSummary].sort((a, b) => a - b));
+    expect(without).toEqual([...without].sort((a, b) => a - b));
+    expect(withSummary.every((index) => index > 0)).toBe(true);
   });
 
   it('still reads back identically with a summary in it', () => {
@@ -452,7 +478,8 @@ describe('a report with no AI summary', () => {
     // Not an empty heading: a heading with nothing under it would announce a
     // summary that is not there.
     expect(markdown).not.toContain(SUMMARY_HEADING);
-    expect(markdown).not.toContain('written by AI');
+    expect(markdown).not.toContain('AI-written');
+    expect(markdown).not.toContain('written by an AI');
     expect(json).not.toContain('aiSummary');
   });
 

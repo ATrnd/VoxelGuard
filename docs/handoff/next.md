@@ -1,6 +1,6 @@
 # The next changes, in order
 
-## 1. `merchant-agent` part one — in progress, 42/55
+## 1. `merchant-agent` part one — in progress, 47/55
 
 The agent as its own service: a new `agent/` workspace on its own loopback
 port, the x402 merchant endpoint moved out of the server, its own on-chain
@@ -8,17 +8,22 @@ payment check, a Concordium-native report in markdown and JSON, one report per
 order, and an optional AI summary. `openspec/changes/merchant-agent/` is
 authoritative — `tasks.md` for what is left, `design.md` for the report's
 figures and for every summary setting and why it was chosen.
-**Resume at task 7.1.**
 
 ### What is left
 
-§7 serving it, §8 the by-hand live checks, §9 integration. **§7.3 is where the
-summary gets wired into the live process** — `index.ts` is still §7's
-placeholder, so `createClaudeSummaryWriter(settings.anthropicApiKey,
-settings.summaryTimeoutMs)` is built and tested but not yet passed to
-`reportOnce`. The seam it goes through is `ReportOnceDeps.summary`.
+§8 the by-hand live checks, §9 integration. **Resume at 8.1.** §8 is the first
+section that spends real EUDemo and the first that needs the key, so it cannot
+be done unattended: 8.2 and 8.3 confirm figures and the payment check against
+the chain by hand, and 8.4 produces a real summary and then pulls the key.
 
-### Review notes already applied (§1–§6)
+**One thing §7 could not cover in-process, by design.** The x402 client scheme
+needs a node to read the payer's nonce before it can sign, so a paid request
+cannot be completed in a unit test. The paid path is covered at the delivery
+seam (`deliver.test.ts`, stand-ins for the chain and Claude); the socket-level
+handover — and the `400` for a paid request naming no order — is 8.3's job, for
+real.
+
+### Review notes already applied (§1–§7)
 
 - **Haiku 5.5 for the report summary, not Opus** (§6). `claude-haiku-5-5`,
   re-confirmed on 2026-11-30 against the model page, the migration and
@@ -30,12 +35,10 @@ settings.summaryTimeoutMs)` is built and tested but not yet passed to
   corrected fact is that acceptance goes up to `high`, not to `medium`.
 - **The `ANTHROPIC_API_KEY` is pasted by the user** (task 6.1). It is optional
   in `config.ts`: no key means no summary, which is not a failure.
-- **The round-trip test survived the move**, but as two files rather than one.
-  It was the facilitator's only coverage and the agent may not import the
-  server, so the agent's eleven cases now run against a facilitator built from
-  the x402 library, and `server/src/facilitator.test.ts` is new and covers ours.
-  The real pairing of the two is the live check's job, and that gap is written
-  into both files.
+- **The round-trip test survived the move**, as two files: the agent's cases run
+  against a facilitator built from the x402 library, and
+  `server/src/facilitator.test.ts` covers ours. The real pairing of the two is
+  the live check's job, and that gap is written into both files.
 - **The report contents were proposed with a live sample and approved** on
   2026-11-29. A live probe found six of the originally planned figures read
   **zero** on testnet, so the figure list changed — see `design.md`. The window

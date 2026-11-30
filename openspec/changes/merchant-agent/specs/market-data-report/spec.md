@@ -170,6 +170,32 @@ delivered.
 - **THEN** the figures and the AI-written text are distinguishable, and the
   figures are not presented as the AI's own findings
 
+### Requirement: The summary sits after the purchase and above the figures
+
+In the readable form, a summary SHALL appear immediately after the section about
+the reader's own purchase and before every section of figures. Its label SHALL
+be part of the heading it appears under, because a reader meets it before the
+figures it was drawn from. The order of the figure sections SHALL NOT change
+according to whether a summary is present.
+
+#### Scenario: Where the summary appears
+
+- **GIVEN** a report carrying a summary
+- **WHEN** the readable form is read in order
+- **THEN** the purchase comes first, the summary second, and every section of
+  figures after it
+
+#### Scenario: The label is in the heading
+
+- **GIVEN** a report carrying a summary
+- **WHEN** the heading above the summary is read
+- **THEN** it says the summary was written by an AI
+
+#### Scenario: The figures keep their order either way
+
+- **WHEN** a report with a summary and a report without one are compared
+- **THEN** the sections of figures appear in the same order in both
+
 ### Requirement: Only the figures are sent to produce a summary
 
 What is sent in order to produce a summary SHALL consist only of the report's

@@ -183,17 +183,22 @@ the user's to paste. Resume at 6.2.**
 
 ## 7. Serving it
 
-- [ ] 7.1 Listen on loopback only, on `AGENT_PORT`, with the address a constant
+- [x] 7.1 Listen on loopback only, on `AGENT_PORT`, with the address a constant
       rather than a setting — verify by grepping the settings and by asserting
       the bound address
-- [ ] 7.2 Answer the unpaid request with the price, the asset and the payee, all
+- [x] 7.2 Answer the unpaid request with the price, the asset and the payee, all
       the agent's own — verify over a real socket
-- [ ] 7.3 Hand over the report only once the agent's own check passes — verify
-      the paid path end to end against stand-ins for the chain and Claude
-- [ ] 7.4 Verify the six failure cases the tests must cover: a full report,
+- [x] 7.3 Hand over the report only once the agent's own check passes — verify
+      the paid path end to end against stand-ins for the chain and Claude.
+      **Covered at the delivery seam, not over a socket:** the x402 client
+      scheme needs a node to read the payer's nonce before it can sign, so a
+      paid request cannot be completed in-process. `deliver.test.ts` exercises
+      the whole paid path with stand-ins; the socket-level handover is 8.3's,
+      for real
+- [x] 7.4 Verify the six failure cases the tests must cover: a full report,
       Claude off, Claude timing out, payment not found, wrong amount, wrong
       payee
-- [ ] 7.5 Verify the Agent Card and its gist are untouched — assert the card
+- [x] 7.5 Verify the Agent Card and its gist are untouched — assert the card
       still fetches and still hashes to its on-chain metadata hash
 
 ## 8. The real thing, by hand

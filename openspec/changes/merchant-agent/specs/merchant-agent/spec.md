@@ -119,6 +119,32 @@ rejected rather than ignored.
 - **WHEN** a request carries an amount, a price or an asset
 - **THEN** it is rejected, and nothing it named is used
 
+### Requirement: A request names the order, and nothing that decides anything
+
+A request for a report SHALL name the order it is for. The order SHALL be the
+only thing a caller contributes: the transaction the agent checks SHALL be the
+one its own settlement produced, never one the request named. A request naming
+no order SHALL be refused before any payment is taken for it, and SHALL still
+be able to learn the price.
+
+#### Scenario: Learning the price without an order
+
+- **WHEN** the resource is asked for without payment and without an order
+- **THEN** the answer states the price, the asset and the account to pay
+
+#### Scenario: Paying for a request that names no order
+
+- **GIVEN** a request that names no order
+- **WHEN** its payment has been verified
+- **THEN** it is refused before the payment is settled, and the refusal says no
+  order was named
+
+#### Scenario: A request naming somebody else's transaction
+
+- **WHEN** a request carries a transaction
+- **THEN** nothing it named is checked, and the transaction the agent checks is
+  the one its own settlement produced
+
 ### Requirement: The agent establishes its own payment on the chain
 
 Before parting with a report, the agent SHALL establish from the chain that the
