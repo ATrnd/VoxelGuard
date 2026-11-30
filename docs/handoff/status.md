@@ -53,9 +53,11 @@ twice; the `realPayment` switch, off by default and paired with
 
 ## Active change
 
-**`merchant-agent`, 48/55 tasks.** §1–§7 and 8.1 built, committed and pushed —
-the agent is a running process now: it listens on loopback, sells the report,
-and establishes its own payment on the chain before parting with one. Resume at
-**8.2**, which is by hand and needs the user.
-`openspec/changes/merchant-agent/tasks.md` is authoritative for what is built;
-`handoff/next.md` has what is left and the review notes already applied.
+**`merchant-agent`, 55/55 tasks — built, confirmed by hand, and not yet
+archived.** The agent is a running process: it listens on loopback, sells the
+report, and establishes its own payment on the chain before parting with one.
+§8 confirmed it against the real chain by hand on 2026-11-30 — figures matched
+an independent SDK read, the payment check accepted a real paid order and
+rejected one that paid somebody else, and one real Haiku 5.5 summary was
+produced and then shown to be optional. **Next: archive it and promote its
+specs**, then `agent-delivery`.

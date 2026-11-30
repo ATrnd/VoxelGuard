@@ -1,6 +1,6 @@
 # The next changes, in order
 
-## 1. `merchant-agent` part one — in progress, 48/55
+## 1. `merchant-agent` part one — 55/55, built and confirmed, not archived
 
 The agent as its own service: a new `agent/` workspace on its own loopback
 port, the x402 merchant endpoint moved out of the server, its own on-chain
@@ -11,17 +11,13 @@ figures and for every summary setting and why it was chosen.
 
 ### What is left
 
-§8 from 8.2, and §9 integration. **Resume at 8.2**, which is by hand. 8.1's
-live check spends nothing — the paid order it builds a report for is already
-final on chain — so **8.2 and 8.3 are free**; only 8.4 calls the Anthropic API,
-behind its own `VG_ALLOW_LIVE_SUMMARY=yes` gate.
+**Archive it and promote its specs.** Everything else is done: §8 confirmed the
+live figures, the payment check and a real AI summary by hand on 2026-11-30,
+and §9 verified the check with no network, the lint boundary in the failing
+direction, both READMEs, and a fresh clone starting the agent with no key.
 
-**One thing §7 could not cover in-process, by design.** The x402 client scheme
-needs a node to read the payer's nonce before it can sign, so a paid request
-cannot be completed in a unit test. The paid path is covered at the delivery
-seam (`deliver.test.ts`, stand-ins for the chain and Claude); the socket-level
-handover — and the `400` for a paid request naming no order — is 8.3's job, for
-real.
+What this change does **not** prove, and hands to `agent-delivery`: a payment
+made _through_ the agent over a real socket. See `handoff/obligations.md`.
 
 ### Review notes already applied (§1–§7)
 

@@ -193,8 +193,10 @@ the user's to paste. Resume at 6.2.**
       **Covered at the delivery seam, not over a socket:** the x402 client
       scheme needs a node to read the payer's nonce before it can sign, so a
       paid request cannot be completed in-process. `deliver.test.ts` exercises
-      the whole paid path with stand-ins; the socket-level handover is 8.3's,
-      for real
+      the whole paid path with stand-ins. **The socket-level handover moves to
+      `agent-delivery`**, whose by-hand browser round pays and delivers over
+      real sockets — that is the one place it can be exercised end to end, and
+      §8 confirmed the check itself against the real chain without spending
 - [x] 7.4 Verify the six failure cases the tests must cover: a full report,
       Claude off, Claude timing out, payment not found, wrong amount, wrong
       payee
@@ -211,24 +213,32 @@ the user's to paste. Resume at 6.2.**
       pays and can be re-run for free. The Anthropic API is behind a second
       opt-in, `VG_ALLOW_LIVE_SUMMARY=yes`, so confirming the chain figures
       cannot bill a key
-- [ ] 8.2 Run it by hand once and confirm the figures against the chain
-      independently — read one figure's block yourself and check it matches
-- [ ] 8.3 Confirm by hand that the agent's own payment check accepts a real paid
+- [x] 8.2 Run it by hand once and confirm the figures against the chain
+      independently — read one figure's block yourself and check it matches.
+      **Done 2026-11-30:** EUDemo supply 18700000000 at block `f8514796…ff32`,
+      matched by an independent SDK read (supply 18700000000, decimals 6)
+- [x] 8.3 Confirm by hand that the agent's own payment check accepts a real paid
       order and rejects a transaction that paid somebody else
-- [ ] 8.4 With a key configured, confirm by hand that a real summary is produced,
-      labelled, and that pulling the key leaves the report intact
+- [x] 8.4 With a key configured, confirm by hand that a real summary is produced,
+      labelled, and that pulling the key leaves the report intact.
+      **Done 2026-11-30:** one real Haiku 5.5 summary, accurate and plain, no
+      tables and no addresses; the report stayed intact with the key pulled
 
 ## 9. Integration
 
-- [ ] 9.1 Run `npm run check` and verify everything passes with no network and
+- [x] 9.1 Run `npm run check` and verify everything passes with no network and
       no opt-in set
-- [ ] 9.2 Verify the boundary holds — `npm run lint` passes and no `web` or
+- [x] 9.2 Verify the boundary holds — `npm run lint` passes and no `web` or
       `server` import appears in `agent/`
-- [ ] 9.3 Update `README.md` with how to run all three processes and which
+- [x] 9.3 Update `README.md` with how to run all three processes and which
       settings the agent needs, and `agent/README.md` with what it is — verify
       the documented commands run as written
-- [ ] 9.4 Verify a fresh clone with `.env.example` copied starts the agent, and
-      that it starts and serves without `ANTHROPIC_API_KEY` set
+- [x] 9.4 Verify a fresh clone with `.env.example` copied starts the agent, and
+      that it starts and serves without `ANTHROPIC_API_KEY` set. **Needed a
+      fix:** the key's placeholder in `.env.example` read as a real key, so a
+      fresh clone would have made a doomed API call with a bogus credential for
+      every report. It is empty now, with a note saying why it differs from the
+      two required signing keys
 
 ## Workflow follow-up
 

@@ -11,6 +11,21 @@
   only because `/pay` refuses a mismatch loudly. Removing the duplicate means
   moving the price into `shared-types` or behind a route.
 
+## Owed to `agent-delivery`
+
+- **The socket-level paid handover has never run.** §7's merchant and §8's live
+  checks cover the paid path at the delivery seam and the payment check against
+  the real chain, but a payment has never been made _through_ the agent over a
+  real socket: the x402 client scheme needs a node to read the payer's nonce
+  before it can sign, so it cannot be done in a test. It moves to
+  `agent-delivery`, whose by-hand browser round pays and delivers over real
+  sockets — the one place it can be exercised end to end. Recorded in
+  `openspec/changes/merchant-agent/tasks.md` 7.3.
+- **The server's order parameter is asserted only in a unit test.** §8 found
+  that the server bought from the agent without naming an order, which the
+  agent now refuses; the fix is pinned by `server/src/paying.test.ts` and will
+  first be exercised for real in that same browser round.
+
 ## Known gap in what has been proven
 
 - **A payment that _genuinely timed out_ has never been resolved against the

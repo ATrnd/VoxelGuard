@@ -14,10 +14,10 @@ changes archived.
 
 ## The next change
 
-**`merchant-agent` part one, 48/55 tasks — resume at task 8.2**, which is by
-hand: confirming the live figures, the payment check, and a real AI summary.
-8.2 and 8.3 spend nothing; 8.4 calls the Anthropic API. What is left is in
-`handoff/next.md`.
+**`merchant-agent` part one is complete at 55/55 and confirmed by hand, but
+not archived.** Next: archive it and promote its specs, then `agent-delivery` —
+the real delivery port through the server to the agent, and the browser round
+that pays and delivers over real sockets.
 
 ## Topic files
 

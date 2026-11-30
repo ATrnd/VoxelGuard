@@ -24,9 +24,35 @@ values only. Node loads the file itself via `--env-file` — there is no `dotenv
 and nothing in the code reads it.
 
 ```sh
-npm run dev:web      # Vite dev server
-npm run dev:server   # Node server, watched
+npm run dev:web      # Vite dev server       — 127.0.0.1:5173
+npm run dev:server   # Node server, watched  — 127.0.0.1:8787 (+ facilitator on 8789)
+npm run dev:agent    # the merchant agent    — 127.0.0.1:8788
 ```
+
+**Three processes, started in any order.** The agent sells the market data
+report, states its own price, and establishes its own payment on the chain
+before delivering; the server buys from it and owns the facilitator that
+sponsors the chain fee. Nothing depends on a startup order: the agent comes up
+whether or not the facilitator is there, answers `/health` with a reason while
+it cannot sell, and becomes ready on its own once it can.
+
+```sh
+curl http://127.0.0.1:8788/health
+# {"ready":true}
+# or, before the facilitator is up:
+# {"ready":false,"reason":"the agent cannot reach the facilitator — check that the server is running"}
+```
+
+**What the agent needs**, all in `.env.example`: `AGENT_PORT`,
+`AGENT_TOKEN_ID`, `AGENT_URL`, `AGENT_FACILITATOR_URL` (must match
+`CCD_FACILITATOR_PORT`), `AGENT_SUMMARY_TIMEOUT_MS`, and the `CCD_NETWORK`,
+`CCD_NODE_*` and `CCD_REGISTRY_*` settings it shares with the server.
+
+**It holds no Concordium key and no account** — the merchant role signs
+nothing, so its settings have no field one could go in, and its payment wallet
+is asked of the registry rather than configured. The one secret it can hold is
+`ANTHROPIC_API_KEY`, which is **optional**: without it the agent runs normally
+and reports simply carry no AI summary. See `agent/README.md`.
 
 The server **listens on `127.0.0.1` only** — never on the network. That is a
 constant in the code rather than a setting, because it will hold the facilitator
@@ -59,6 +85,7 @@ Both halves have to be running, and their settings have to agree.
 cp .env.example .env     # placeholders are enough to verify; paying needs real keys
 npm run dev:server       # terminal 1 — 127.0.0.1:8787
 npm run dev:web          # terminal 2 — 127.0.0.1:5173
+npm run dev:agent        # terminal 3 — 127.0.0.1:8788, needed to buy a report
 ```
 
 Then open <http://localhost:5173/?dev-round>, tick **verify against the real
