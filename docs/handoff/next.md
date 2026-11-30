@@ -1,34 +1,35 @@
 # The next changes, in order
 
-## 1. `merchant-agent` part one — in progress, 33/55
+## 1. `merchant-agent` part one — in progress, 42/55
 
 The agent as its own service: a new `agent/` workspace on its own loopback
 port, the x402 merchant endpoint moved out of the server, its own on-chain
 payment check, a Concordium-native report in markdown and JSON, one report per
 order, and an optional AI summary. `openspec/changes/merchant-agent/` is
 authoritative — `tasks.md` for what is left, `design.md` for the report's
-figures. **Resume at task 6.2.**
+figures and for every summary setting and why it was chosen.
+**Resume at task 7.1.**
 
-### Review notes still to apply
+### What is left
 
-- **Use Haiku 5.5 for the report summary, not Opus.** `claude-haiku-5-5`,
-  confirmed against its model page on 2026-11-29. **Its thinking rules are in
-  places the opposite of Opus 5.5's, so do not carry settings across:** Opus 5.5
-  rejects `thinking: {type: 'disabled'}` at every effort level, while Haiku 5.5
-  _accepts_ it at `medium` and below. It is still not used — the docs name
-  thinking-off **and** `low` effort as the two conditions under which this model
-  leaks reasoning-like text into the visible reply, which in a player-facing
-  report is a defect. So: adaptive thinking (omit the field), `effort: 'medium'`
-  set explicitly, `max_tokens` ~2048 because thinking counts toward it. There is
-  **no server-side fallback** on this model and a re-sent refusal usually
-  refuses again, so a refusal maps straight onto the plain report with no retry.
-  The prompt must never ask for reasoning: that can be declined outright as
-  `reasoning_extraction`.
-- **The `ANTHROPIC_API_KEY` is pasted by the user** (task 6.1, done). The agent
-  serves fine without it: no key simply means no summary.
+§7 serving it, §8 the by-hand live checks, §9 integration. **§7.3 is where the
+summary gets wired into the live process** — `index.ts` is still §7's
+placeholder, so `createClaudeSummaryWriter(settings.anthropicApiKey,
+settings.summaryTimeoutMs)` is built and tested but not yet passed to
+`reportOnce`. The seam it goes through is `ReportOnceDeps.summary`.
 
-### Review notes already applied (§1–§5)
+### Review notes already applied (§1–§6)
 
+- **Haiku 5.5 for the report summary, not Opus** (§6). `claude-haiku-5-5`,
+  re-confirmed on 2026-11-30 against the model page, the migration and
+  prompting guides, and the Models API. Nothing was carried over from Opus 5.5:
+  Haiku 5.5 **accepts** disabled thinking at `low`, `medium` and `high`, and it
+  is refused anyway, because thinking-off and `low` effort are the two
+  documented conditions under which this model writes reasoning-like text into
+  a reply a player reads. `design.md` has every setting and its reason; the
+  corrected fact is that acceptance goes up to `high`, not to `medium`.
+- **The `ANTHROPIC_API_KEY` is pasted by the user** (task 6.1). It is optional
+  in `config.ts`: no key means no summary, which is not a failure.
 - **The round-trip test survived the move**, but as two files rather than one.
   It was the facilitator's only coverage and the agent may not import the
   server, so the agent's eleven cases now run against a facilitator built from

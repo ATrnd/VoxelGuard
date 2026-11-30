@@ -45,6 +45,25 @@ export type Report = {
   readonly json: string;
 };
 
+/**
+ * How the AI summary is labelled, in both forms.
+ *
+ * One constant, used by the heading and by the data form's field name's
+ * neighbour, so the two forms cannot end up describing it differently. The
+ * label is load-bearing: every figure in this report names the block it was
+ * read at, and the summary names nothing — a reader has to be able to tell
+ * which is which without being told how the report was made.
+ */
+export const SUMMARY_HEADING = '## In plain language — written by AI';
+
+/** What the summary section says about itself, under the heading. */
+const SUMMARY_CAVEAT = [
+  '_The paragraph below was written by an AI from the figures in this report._',
+  '_The figures themselves are read from the chain, not from the AI, and every_',
+  '_one of them names the block it came from. If the two ever disagree, the_',
+  '_figures are the report._',
+].join('\n');
+
 /** The data form's shape, written down so a reader knows what to expect. */
 export type ReportData = {
   readonly order: string;
@@ -54,6 +73,14 @@ export type ReportData = {
   readonly figures: ReportFigures;
   /** Which sections the node could not answer about, by name. */
   readonly missing: readonly string[];
+  /**
+   * The AI summary, when there is one.
+   *
+   * **Absent rather than empty when there is none**, and a sibling of
+   * `figures` rather than part of it, so a machine reading this file cannot
+   * mistake AI prose for something read from the chain.
+   */
+  readonly aiSummary?: string;
 };
 
 /** The network every figure here is read from. */
@@ -195,8 +222,15 @@ function missingFrom(figures: ReportFigures): readonly string[] {
  * and be identical, and what lets a stored report be re-rendered without
  * touching the chain.
  */
-export function buildReport(subject: ReportSubject, figures: ReportFigures): Report {
+export function buildReport(
+  subject: ReportSubject,
+  figures: ReportFigures,
+  summary?: string,
+): Report {
   const missing = missingFrom(figures);
+  // Blank counts as absent. A heading with nothing under it would announce a
+  // summary that is not there.
+  const aiSummary = summary?.trim() === '' ? undefined : summary?.trim();
 
   const lines = [
     '# Market data report',
@@ -220,6 +254,12 @@ export function buildReport(subject: ReportSubject, figures: ReportFigures): Rep
           'empty: a figure without a block behind it is not a figure.',
           '',
         ]),
+    // Last, and after every figure. The approved section order — purchase,
+    // token, chain, activity — is a product decision that was taken, and the
+    // summary is not a reason to reopen it. It also reads better here: a
+    // plain-language paragraph lands harder once the reader has seen what it
+    // is talking about.
+    ...(aiSummary === undefined ? [] : [SUMMARY_HEADING, '', SUMMARY_CAVEAT, '', aiSummary, '']),
     '---',
     '',
     `_Read-only from a ${NETWORK} node. The agent established the purchase above`,
@@ -239,6 +279,7 @@ export function buildReport(subject: ReportSubject, figures: ReportFigures): Rep
     },
     figures,
     missing,
+    ...(aiSummary === undefined ? {} : { aiSummary }),
   };
 
   return {

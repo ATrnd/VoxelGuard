@@ -34,6 +34,7 @@ import { fileURLToPath } from 'node:url';
 
 import { gatherFigures, type FigureSource, WINDOW_WIDTH } from './figures.js';
 import { buildReport, type Report, type ReportSubject } from './report.js';
+import type { SummaryWriter } from './summary.js';
 
 /**
  * Where produced reports are kept.
@@ -173,6 +174,15 @@ export type ReportOnceDeps = {
   readonly figures: FigureSource;
   /** How many blocks the recent window covers. */
   readonly width?: number;
+  /**
+   * Who writes the optional AI summary. Omitted means no summary.
+   *
+   * Only ever asked when a report is being produced. A report that already
+   * exists is handed back exactly as it was kept — summary and all — because
+   * one order has one report, byte for byte. Asking again would risk two
+   * readers of the same order seeing different prose.
+   */
+  readonly summary?: SummaryWriter;
 };
 
 export type ReportResult =
@@ -203,7 +213,23 @@ export async function reportOnce(
   }
 
   const figures = await gatherFigures(deps.figures, deps.width ?? WINDOW_WIDTH);
-  const report = buildReport(subject, figures);
+  // After the figures, because the summary is a reading of them — and `null`
+  // for every kind of absence, which `buildReport` treats as no summary.
+  //
+  // **Caught here as well as inside the writer.** `createSummaryWriter` already
+  // answers with a value rather than throwing, so this `catch` is for the
+  // writer that does not: the guarantee being kept is "a summary cannot cost a
+  // delivery", and that has to hold at the place the delivery is produced
+  // rather than depend on every writer being well behaved. A test that threw
+  // from a writer is what proved this was needed.
+  const summary = await (async () => {
+    try {
+      return (await deps.summary?.write(figures)) ?? undefined;
+    } catch {
+      return undefined;
+    }
+  })();
+  const report = buildReport(subject, figures, summary);
 
   const kept = await deps.store.keep(subject.order, report);
   if (kept.outcome === 'unavailable') {

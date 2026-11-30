@@ -12,7 +12,12 @@
  * **Deliberately absent: any Concordium key.** The agent reads the chain and
  * signs nothing; the merchant role never needs to. There is no account and no
  * signing key below, and task 2.5 asserts that by grepping rather than trusting
- * this comment. `ANTHROPIC_API_KEY` is also absent, and arrives in task 6.1.
+ * this comment.
+ *
+ * The one secret this module does read is `ANTHROPIC_API_KEY`, and it is
+ * **optional**: absent means no summary, which is not a failure. It is read
+ * here, handed to the summary writer, and goes nowhere else — in particular it
+ * is never part of a {@link Problem}, which has no field to put it in.
  *
  * It deliberately re-reads the node and registry settings the server also
  * reads, under the same names, rather than importing the server's reader — the
@@ -74,6 +79,19 @@ export type Settings = {
    * one part of a report that is allowed to be missing.
    */
   readonly summaryTimeoutMs: number;
+  /**
+   * The key for the AI summary, if one is configured.
+   *
+   * **Optional on purpose, and the only optional setting here.** No key means
+   * no summary, and a report without a summary is complete — so an absent key
+   * is a configuration choice, not a problem to refuse startup over. Every
+   * other setting the agent needs, it needs.
+   *
+   * Unvalidated beyond being non-empty: the only authority on whether a key is
+   * good is the API, and a shape check here would either reject a valid future
+   * format or tempt someone into logging the thing it rejected.
+   */
+  readonly anthropicApiKey?: string;
 };
 
 /**
@@ -292,6 +310,10 @@ export function readSettings(env: Environment): ConfigResult {
     { min: 1, max: 60000 },
     DEFAULT_SUMMARY_TIMEOUT_MS,
   );
+  // Read with `given` and nothing else: there is no `readText` call here, so
+  // there is no `expected` describing it and no way for it to join `problems`.
+  // An absent or blank key is `undefined`, which means no summary.
+  const anthropicApiKey = given(env.ANTHROPIC_API_KEY);
 
   const reads = [
     port,
@@ -350,6 +372,7 @@ export function readSettings(env: Environment): ConfigResult {
       registryUrl: registryUrl.value,
       registryTimeoutMs: registryTimeoutMs.value,
       summaryTimeoutMs: summaryTimeoutMs.value,
+      ...(anthropicApiKey === undefined ? {} : { anthropicApiKey }),
     },
   };
 }

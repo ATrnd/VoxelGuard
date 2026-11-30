@@ -140,41 +140,42 @@ the user's to paste. Resume at 6.2.**
       `.env.example` with a placeholder and a note that it is optional and
       pasted by the user — verify by grepping the tracked file for anything
       key-shaped, and confirm `.env` is still ignored. **Do not read the key**
-- [ ] 6.2 Add `@anthropic-ai/sdk` to `agent/` — verify `npm run check` passes
+- [x] 6.2 Add `@anthropic-ai/sdk` to `agent/` — verify `npm run check` passes
       and `npm ls` shows no duplicate of anything already pinned
-- [ ] 6.3 Ask for a summary with `claude-haiku-5-5`, **no `thinking` field at
+- [x] 6.3 Ask for a summary with `claude-haiku-5-5`, **no `thinking` field at
       all** (adaptive), `effort: 'medium'` set explicitly, and `max_tokens`
       around 2048 — verify against a stand-in that the request carries no
       `thinking: {type: 'disabled'}` and no `budget_tokens`, `temperature`,
       `top_p` or `top_k`. **Note this model accepts disabled thinking at
-      `medium` and below**, unlike Opus 5.5 where it is always a 400 — so the
-      test is asserting a deliberate choice, not an unavailable one. The docs
+      `low`, `medium` and `high`** (a 400 only at `xhigh`/`max`), unlike Opus
+      5.5 where it is always a 400 — so the test is asserting a deliberate
+      choice, not an unavailable one. The docs
       name thinking-off *and* `low` effort as the two conditions that make
       reasoning-like text leak into the visible reply, which in a player-facing
       report is a defect
-- [ ] 6.4 Check `stop_reason` before reading any content, and map a refusal onto
+- [x] 6.4 Check `stop_reason` before reading any content, and map a refusal onto
       the no-summary path **without retrying** — verify with a stand-in
       returning a refusal that the report is still delivered, and that the
       stand-in was called exactly once. This model has no server-side fallback
       and re-sending a declined request usually refuses again, so a retry
       spends a second slice of the deadline to reach the same place
-- [ ] 6.5 Wrap the call in our own deadline as well as the SDK's per-request one
+- [x] 6.5 Wrap the call in our own deadline as well as the SDK's per-request one
       (milliseconds in TypeScript) — verify a summary that never arrives leaves
       the report delivered, within the deadline, with the timer cleared
-- [ ] 6.6 Label the summary as AI-written in both forms — verify a reader can
+- [x] 6.6 Label the summary as AI-written in both forms — verify a reader can
       tell the figures from the AI text, and that the figures are not presented
       as the AI's findings
-- [ ] 6.7 Verify no secret reaches the prompt, in the failing direction:
+- [x] 6.7 Verify no secret reaches the prompt, in the failing direction:
       configure keys, accounts, an order and a transaction, produce a summary,
       and assert none of those values appears in what was sent
-- [ ] 6.8 Verify every absence is benign — no key configured, a timeout, a
+- [x] 6.8 Verify every absence is benign — no key configured, a timeout, a
       thrown error, a refusal, an unreadable answer: each delivers the plain
       report and none reports a failed delivery
-- [ ] 6.9 Note in the module why prompt caching is not used (the prompt is below
+- [x] 6.9 Note in the module why prompt caching is not used (the prompt is below
       this model's 512-token cacheable minimum, and nothing is returned to say
       so — both cache counters simply stay at zero) — verify a reader can tell
       without measuring
-- [ ] 6.10 Verify the prompt never asks the model to explain, justify or show
+- [x] 6.10 Verify the prompt never asks the model to explain, justify or show
       its reasoning — grep the built prompt for such wording. This model can
       decline that outright with `stop_details.category:
       'reasoning_extraction'`, and the documented fix is to change the prompt

@@ -10,7 +10,13 @@ import {
   type WindowFigures,
 } from './figures.js';
 import type { Purchase } from './payment-check.js';
-import { buildReport, type ReportData, type ReportSubject, wholeTokens } from './report.js';
+import {
+  buildReport,
+  SUMMARY_HEADING,
+  type ReportData,
+  type ReportSubject,
+  wholeTokens,
+} from './report.js';
 
 /**
  * What a report says, and what it refuses to say.
@@ -391,5 +397,80 @@ describe('a reader can reproduce a figure', () => {
     expect(chainAtBlock.get(data.figures.token?.readAt ?? '')).not.toBe(
       data.figures.token?.totalSupplyAtomic,
     );
+  });
+});
+
+describe('the AI summary, when there is one', () => {
+  const SUMMARY = 'The chain is healthy and the token you paid with is not paused.';
+
+  it('appears in the readable form, labelled as written by an AI', () => {
+    const { markdown } = buildReport(SUBJECT, EVERYTHING, SUMMARY);
+
+    expect(markdown).toContain(SUMMARY_HEADING);
+    expect(markdown).toContain('written by AI');
+    expect(markdown).toContain(SUMMARY);
+  });
+
+  it('appears in the data form under its own name, not among the figures', () => {
+    // A machine reading the file must not be able to mistake AI prose for
+    // something read from the chain, so it is a sibling of `figures`.
+    const data = dataOf(buildReport(SUBJECT, EVERYTHING, SUMMARY));
+
+    expect(data.aiSummary).toBe(SUMMARY);
+    expect(JSON.stringify(data.figures)).not.toContain(SUMMARY);
+  });
+
+  it('does not present the figures as the AI findings', () => {
+    const { markdown } = buildReport(SUBJECT, EVERYTHING, SUMMARY);
+
+    // The caveat is the thing a reader needs: the figures come from the chain,
+    // the paragraph does not, and if they disagree the figures win.
+    expect(markdown).toContain('read from the chain, not from the AI');
+    expect(markdown).toContain('figures are the report');
+  });
+
+  it('keeps the figures and the AI text apart, in that order', () => {
+    const { markdown } = buildReport(SUBJECT, EVERYTHING, SUMMARY);
+
+    // Every figure table comes before the AI heading, so no table can be read
+    // as sitting under it.
+    expect(markdown.indexOf('## Your purchase')).toBeLessThan(markdown.indexOf(SUMMARY_HEADING));
+    expect(markdown.indexOf('## Recent activity')).toBeLessThan(markdown.indexOf(SUMMARY_HEADING));
+  });
+
+  it('still reads back identically with a summary in it', () => {
+    const report = buildReport(SUBJECT, EVERYTHING, SUMMARY);
+
+    expect(JSON.stringify(JSON.parse(report.json), null, 2)).toBe(report.json.trimEnd());
+  });
+});
+
+describe('a report with no AI summary', () => {
+  it('says nothing about an AI when none wrote anything', () => {
+    const { markdown, json } = buildReport(SUBJECT, EVERYTHING);
+
+    // Not an empty heading: a heading with nothing under it would announce a
+    // summary that is not there.
+    expect(markdown).not.toContain(SUMMARY_HEADING);
+    expect(markdown).not.toContain('written by AI');
+    expect(json).not.toContain('aiSummary');
+  });
+
+  it.each([undefined, '', '   ', '\n'])('treats %o as no summary at all', (empty) => {
+    const { markdown } = buildReport(SUBJECT, EVERYTHING, empty);
+
+    expect(markdown).not.toContain(SUMMARY_HEADING);
+  });
+
+  it('is complete without one — every figure is still there', () => {
+    // The requirement in words: the summary's absence does not make a report
+    // incomplete. Asserted against the report that has no summary.
+    const data = dataOf(buildReport(SUBJECT, EVERYTHING));
+
+    expect(data.aiSummary).toBeUndefined();
+    expect(data.missing).toEqual([]);
+    expect(data.figures.token).toBeDefined();
+    expect(data.figures.chain).toBeDefined();
+    expect(data.figures.window).toBeDefined();
   });
 });

@@ -243,3 +243,57 @@ describe('a refusal', () => {
     expect(JSON.stringify(result.problems)).not.toContain(secret);
   });
 });
+
+describe('the Anthropic API key', () => {
+  /** A real-shaped key. A placeholder: nothing here is a working key. */
+  const KEY = 'sk-ant-notarealkey-000000000000000000000000';
+
+  it('is optional — the agent starts without one', () => {
+    // No key means no summary, and a report without a summary is complete. An
+    // absent key is a configuration choice, not a reason to refuse to start.
+    expect(readSettings(COMPLETE).outcome).toBe('ok');
+    expect(rejected(COMPLETE)).not.toContain('ANTHROPIC_API_KEY');
+  });
+
+  it('leaves the setting absent when no key is given', () => {
+    const result = readSettings(COMPLETE);
+    if (result.outcome !== 'ok') {
+      throw new Error('expected the complete environment to be accepted');
+    }
+    expect(result.settings.anthropicApiKey).toBeUndefined();
+  });
+
+  it('is carried when one is given', () => {
+    const result = readSettings(withValue('ANTHROPIC_API_KEY', KEY));
+    if (result.outcome !== 'ok') {
+      throw new Error('expected a configured key to be accepted');
+    }
+    expect(result.settings.anthropicApiKey).toBe(KEY);
+  });
+
+  it.each(['', '   ', '\n'])('treats %o as no key at all', (blank) => {
+    const result = readSettings(withValue('ANTHROPIC_API_KEY', blank));
+    if (result.outcome !== 'ok') {
+      throw new Error('expected a blank key to be accepted as absent');
+    }
+    // Blank rather than absent is the shape a half-finished `.env` has. It must
+    // mean no summary, not an empty key handed to the SDK.
+    expect(result.settings.anthropicApiKey).toBeUndefined();
+  });
+
+  it('is never named in a refusal, even when something else is wrong', () => {
+    // The failing direction: a key is configured, something unrelated is
+    // broken, and the refusal is searched for the key.
+    const result = readSettings({
+      ...withValue('ANTHROPIC_API_KEY', KEY),
+      CCD_NODE_PORT: 'not-a-port',
+    });
+    if (result.outcome !== 'invalid') {
+      throw new Error('expected a malformed environment to be refused');
+    }
+    const text = describeProblems(result.problems);
+    expect(text).not.toContain(KEY);
+    expect(JSON.stringify(result.problems)).not.toContain(KEY);
+    expect(result.problems.map((problem) => problem.name)).toEqual(['CCD_NODE_PORT']);
+  });
+});
