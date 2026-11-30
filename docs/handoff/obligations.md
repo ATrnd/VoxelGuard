@@ -1,0 +1,36 @@
+# Open obligations, gaps and deferred questions
+
+## Owed work, not yet scheduled
+
+- **`main.ts` is half wired** — the dev direction only.
+- **Orders do not survive a page reload.**
+- **Delivery's result type is not shared yet** — it has no `shared-types` entry,
+  so the browser and the server do not yet agree on it in the compiler.
+- **The EUDemo price lives in two places** — `server/src/price.ts` and the
+  harness's `payAmountFor` — because the browser cannot import the server. Safe
+  only because `/pay` refuses a mismatch loudly. Removing the duplicate means
+  moving the price into `shared-types` or behind a route.
+
+## Known gap in what has been proven
+
+- **A payment that _genuinely timed out_ has never been resolved against the
+  real chain.** A testnet cannot be made to time out on request, so the timeout
+  alone is still stood in; everything either side of it ran for real. If a real
+  one occurs the ledger holds it as `pending-unknown` and `/payment-status`
+  finishes it. See `openspec/changes/archive/2026-11-28-resolve-pending-payment`.
+
+## Deferred questions
+
+- **Whether the checks go in the hash-chained log** gets decided when that
+  change is written — see `handoff/next.md`, item 3.
+
+## Open decisions — never guessed in code or specs
+
+The list is in `openspec/config.yaml` under "Open decisions" and that file is
+authoritative. In short: the agents' starting look, whether paid agents leave by
+themselves after delivery, how the villain's credentials are broken, and the
+delivered service's exact content.
+
+**UI specs do not exist yet.** Roadmap, Agent Card, delivery and the rest are
+unwritten. Never invent layout or visuals; they get specified together, one
+change at a time.
