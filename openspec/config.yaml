@@ -40,12 +40,19 @@ context: |
   Out of scope for now: more services, PLT rewards, levels, mobile.
 
   ## Architecture
-  npm workspaces `web` and `server`. The layers in `web/src` (game, services,
-  assets, shared, scene, ui, dev), their permitted import directions, and the
-  rule that only `scene` and `assets` may import `three` are all enforced by
-  lint: read `eslint.config.mjs` as the authoritative source instead of
-  restating them. The server holds the secrets (facilitator key) and talks to
-  Concordium; the browser never holds keys.
+  npm workspaces `web`, `server` and `agent`, plus `packages/*` for what two of
+  them share. The layers in `web/src` (game, services, assets, shared, scene,
+  ui, dev), their permitted import directions, and the rule that only `scene`
+  and `assets` may import `three` are all enforced by lint: read
+  `eslint.config.mjs` as the authoritative source instead of restating them.
+  The server holds the secrets (facilitator key) and talks to Concordium; the
+  browser never holds keys.
+
+  `agent` is the selling merchant agent, a third process on its own loopback
+  port. It is a separate party, not a module: it states its own price and
+  establishes its own payment on the chain before parting with a report. It
+  holds no Concordium key, and lint forbids it importing `web` or `server` —
+  it shares only `@voxel-guard/shared-types` with the game.
 
   ## Concordium
   Testnet. EUDemo (PLT, 6 decimals) paid over x402 with a sponsored fee. Agent

@@ -8,7 +8,7 @@ delivery, no log, no player-facing UI.
 
 ## Capabilities
 
-**15 capabilities, 173 requirements.** Each one's requirements live in
+**17 capabilities, 190 requirements.** Each one's requirements live in
 `openspec/specs/<name>/spec.md` — read those, not a summary of them.
 
 | capability           | reqs | what it owns                                            |
@@ -22,7 +22,9 @@ delivery, no log, no player-facing UI.
 | `agent-verification` | 12   | an outage is never a verdict; a verdict says why        |
 | `game-events`        | 11   | the fifteen events, recordable by construction          |
 | `orders`             | 11   | a payment's promise, outliving its round                |
+| `merchant-agent`     | 9    | the selling agent as its own party: price, payment, one |
 | `agent-identity`     | 9    | who an agent is; the one reveal operation               |
+| `market-data-report` | 8    | what is sold: chain figures, both forms, the AI summary |
 | `fake-services`      | 5    | deterministic stand-ins, never in production            |
 | `payment`            | 5    | only a verified-legit agent can be paid; three outcomes |
 | `shared-types`       | 5    | the vocabulary the browser and the server share         |
@@ -40,10 +42,11 @@ same gate but spend nothing; the one that calls the Anthropic API needs
 
 ## Archived changes
 
-**15 archived**, in `openspec/changes/archive/` — the dated directories there
+**16 archived**, in `openspec/changes/archive/` — the dated directories there
 are the record of what was built and why. The most recent,
-`2026-11-28-resolve-pending-payment`, keeps a submitted-but-unconfirmed payment
-with its order and resolves it by asking the chain again.
+`2026-11-30-merchant-agent`, made the selling agent its own process: its own
+price, its own payment check on the chain, the market data report in both
+forms, one report per order, and an optional AI summary written by Haiku 5.5.
 
 Proven along the way and no longer at risk: a real EUDemo payment from the dev
 page (tx hashes in `handoff/concordium.md`); the ledger path made absolute from
@@ -53,11 +56,5 @@ twice; the `realPayment` switch, off by default and paired with
 
 ## Active change
 
-**`merchant-agent`, 55/55 tasks — built, confirmed by hand, and not yet
-archived.** The agent is a running process: it listens on loopback, sells the
-report, and establishes its own payment on the chain before parting with one.
-§8 confirmed it against the real chain by hand on 2026-11-30 — figures matched
-an independent SDK read, the payment check accepted a real paid order and
-rejected one that paid somebody else, and one real Haiku 5.5 summary was
-produced and then shown to be optional. **Next: archive it and promote its
-specs**, then `agent-delivery`.
+**None.** `merchant-agent` was archived on 2026-11-30 with its specs promoted.
+Next up is `agent-delivery` — see `handoff/next.md`.
