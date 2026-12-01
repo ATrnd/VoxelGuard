@@ -31,6 +31,8 @@ import {
   type Agent,
   type AgentId,
   type Amount,
+  type Deliveries,
+  type Delivery,
   type DeliveryPort,
   type GameEvent,
   type InFlight,
@@ -92,6 +94,8 @@ export function createRoundRuntime(parts: RoundRuntimeParts): RoundRuntime {
    * rules accepted the result that produced it.
    */
   let findings: VerificationFindings = {};
+  /** The delivery each delivered order came with. Never cleared; see `keepDelivery`. */
+  let deliveries: Deliveries = {};
   /**
    * Payments submitted and not confirmed, keyed by order. Runtime state, like
    * the findings: for showing and for resolving, never for deciding.
@@ -206,6 +210,26 @@ export function createRoundRuntime(parts: RoundRuntimeParts): RoundRuntime {
     }
     waiting(() => {
       findings = { ...findings, [agentId]: result };
+    });
+  }
+
+  /**
+   * Keep the delivery an accepted arrival came with.
+   *
+   * Only when the rules accepted it, for the same reason the findings are:
+   * otherwise a screen could offer a report for an order the book does not
+   * agree was delivered. Written through `waiting` so a watcher told something
+   * changed can then read what changed.
+   *
+   * Never cleared. An order outlives its round, and a delivered report can
+   * still be read after the round that bought it has ended.
+   */
+  function keepDelivery(order: OrderRef, delivery: Delivery, landed: ActionResult): void {
+    if (landed.outcome !== 'accepted') {
+      return;
+    }
+    waiting(() => {
+      deliveries = { ...deliveries, [order]: delivery };
     });
   }
 
@@ -541,12 +565,13 @@ export function createRoundRuntime(parts: RoundRuntimeParts): RoundRuntime {
       try {
         const result = await parts.delivery.collect(order);
         if (result.outcome === 'delivered') {
-          dispatch({
+          const landed = dispatch({
             type: 'delivery-received',
             round: inRound,
             orderRef: order,
             deliveryRef: result.delivery.deliveryRef,
           });
+          keepDelivery(order, result.delivery, landed);
         } else {
           dispatch({
             type: 'delivery-failed',
@@ -617,6 +642,7 @@ export function createRoundRuntime(parts: RoundRuntimeParts): RoundRuntime {
     orders: (): OrderBook => book,
     inFlight,
     findings: () => findings,
+    deliveries: () => deliveries,
     unresolved: () => unresolved,
     requestRound,
     chooseService,

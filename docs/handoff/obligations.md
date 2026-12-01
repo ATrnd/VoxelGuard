@@ -36,6 +36,21 @@
   agent now refuses; the fix is pinned by `server/src/paying.test.ts` and will
   first be exercised for real in that same browser round.
 
+## Owed before production
+
+Choices that are sound for one local player and must change before the server
+faces anybody else.
+
+- **A delivery's reference is guessable.** It is the order reference, so anyone
+  who can name an order can fetch the report bought for it from
+  `/delivery/view` and `/delivery/download`. Safe today only because the server
+  listens on loopback, answers one origin and serves one player. **It must
+  become unguessable before the server faces anyone but one local player** —
+  most simply by minting a reference when the report is kept and holding it
+  beside the report, which also removes the need for the order to be the
+  identity. Decided and reasoned in `agent-delivery`'s `design.md`, "The
+  delivery's reference is the order, not the transaction".
+
 ## Known gap in what has been proven
 
 - **A payment that _genuinely timed out_ has never been resolved against the

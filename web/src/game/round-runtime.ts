@@ -8,6 +8,7 @@
  */
 
 import type { Agent, AgentId } from './agent';
+import type { Delivery } from './delivery';
 import type { GameEvent, GameEventType } from './event';
 import type { Amount, OrderRef, ServiceId } from './ids';
 import type { OrderBook, OrderRejectionReason } from './order-book';
@@ -93,6 +94,34 @@ export type VerificationFindings = {
   readonly [agentId: string]: VerificationResult;
 };
 
+/**
+ * The delivery each delivered order arrived with, keyed by its order.
+ *
+ * Runtime state, like {@link VerificationFindings} and
+ * {@link UnresolvedPayments}: a screen needs it to offer viewing and
+ * downloading, and no decision about the round or the orders reads it.
+ *
+ * **It is deliberately not part of the delivery event, and this is the whole
+ * reason the map exists.** The order book keeps a delivery's reference, which
+ * is opaque and means something to the game. The two handles are not like
+ * that: by the time they reach here the service layer has resolved them into
+ * addresses a browser can open, so recording them would write *where this
+ * machine's server happens to be* into the game's history — and those events
+ * are what the hash-chained log will keep. A log of the round would then carry
+ * a loopback URL per delivery, which is neither part of what happened nor
+ * anything a later reader could use.
+ *
+ * **Not cleared when a round ends**, for the same reason the unresolved
+ * payments are not: an order outlives the round it was paid in, and it can
+ * still be viewed and downloaded afterwards.
+ *
+ * Only a delivery the rules accepted appears here, so this can never offer a
+ * report for an order the book does not agree was delivered.
+ */
+export type Deliveries = {
+  readonly [orderRef: string]: Delivery;
+};
+
 /** The answer to a player's action: it went ahead, or it did not. */
 export type ActionResult =
   | { readonly outcome: 'accepted' }
@@ -135,6 +164,13 @@ export interface RoundRuntime {
    * deciding.
    */
   readonly findings: () => VerificationFindings;
+  /**
+   * The delivery each delivered order arrived with.
+   *
+   * For showing and for reaching the report, never for deciding: the order
+   * book remains the only word on whether an order was delivered.
+   */
+  readonly deliveries: () => Deliveries;
   /**
    * Payments submitted and not confirmed, keyed by order.
    *

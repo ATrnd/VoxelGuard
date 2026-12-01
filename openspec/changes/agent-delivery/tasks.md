@@ -1,12 +1,15 @@
 # Tasks
 
-**Status: 12/23 — sections 1, 2 and 3 done, 2026-12-01.** Section 1 carries one
-task more than the approved plan: the first risk in `design.md` is fixed here
-rather than carried forward, on the server side only, and 1.6 proves it.
-Section 2 is types only, so it adds no tests; what it can be held to was probed
-instead, and what it cannot is named in 2.1. Section 3 reversed the delivery
-reference from the transaction to the order — see 3.5. The server workspace
-goes 356 → 467 across the three.
+**Status: 20/24 — sections 1 to 5 done, 2026-12-01.** Two tasks more than the
+approved plan, each named where it sits: 1.5/1.6 fix the first risk in
+`design.md` rather than carrying it forward, and 5.0 is work §5 could not start
+without. Section 2 is types only and 2.1 says what it could not yet prove.
+Section 3 reversed the delivery reference from the transaction to the order
+(3.5), and 5.0 kept the handles out of the game's events. Across the five the
+server workspace goes 356 → 467 and the browser 356 → 399.
+
+**Everything up to the by-hand round is done.** Section 6 spends real EUDemo
+and stops twice before it does.
 
 Each section ends with `npm run check`, a commit and a push, and then waits for
 the go-ahead before the next one. Section 6 is the by-hand browser round and
@@ -156,30 +159,55 @@ spends real EUDemo; it stops twice.
 
 ## 4. The real delivery port in the browser
 
-- [ ] 4.1 A delivery port that asks the server, mirroring the payment port —
+- [x] 4.1 A delivery port that asks the server, mirroring the payment port —
       verify delivered, failed, a rejected request, an unparseable answer, a
-      timeout, and that an expected failure is a value rather than a throw
-- [ ] 4.2 Resolve the handles against the server address the port already has —
+      timeout, and that an expected failure is a value rather than a throw.
+      **Done:** `web/src/services/delivery.ts`, 20 tests
+- [x] 4.2 Resolve the handles against the server address the port already has —
       verify the resolved handles are absolute and that the game core is handed
-      them without interpreting them
-- [ ] 4.3 A real-delivery switch in the session that turns the real payment on
+      them without interpreting them. **Done:** `asDeliveryResult` through
+      `new URL`, so a `serverUrl` with or without a trailing slash resolves the
+      same way — asserted, along with the query surviving
+- [x] 4.3 A real-delivery switch in the session that turns the real payment on
       with it, and goes off when the real payment does — verify the coupling in
       both directions, and that with neither switch on a round still plays
-      against the stand-in with no server running
+      against the stand-in with no server running. **Done:** `realDelivery` on
+      the cast, refused by `createRoundSession` without real payment. The
+      coupling is three deep rather than two: real delivery implies real
+      payment, which already implied real verification
 
 ## 5. The dev page views and downloads
 
-- [ ] 5.1 A view and a download control on an order the runtime reports as
+- [x] 5.0 **Not in the plan, and §5 could not start without it.** The page had
+      no way to get the handles: the game core's `delivery-received` event
+      carries only `deliveryRef`, so `services/round-runtime.ts` was dropping
+      `viewHandle` and `downloadHandle` the moment the port answered. Widening
+      the event would write `http://127.0.0.1:8787/...` into the hash-chained
+      log once per delivery, so the handles became **runtime state** instead —
+      `RoundRuntime.deliveries()`, alongside the findings and the unresolved
+      payments, which exist for exactly this shape of thing. Kept only when the
+      rules accepted the arrival, and never cleared. Reasoned in `design.md`;
+      needed a `round-runtime` spec delta this change did not plan for
+- [x] 5.1 A view and a download control on an order the runtime reports as
       delivered — verify neither is offered for an order that is unpaid, paid
-      and awaiting delivery, or failed
-- [ ] 5.2 Show the readable form as the text it is, unrendered — verify it
+      and awaiting delivery, or failed. **Done**, and both stay offered after
+      the order is collected, which is also asserted
+- [x] 5.2 Show the readable form as the text it is, unrendered — verify it
       reaches the page through the runtime alone, and that what is shown is
-      exactly what was served
-- [ ] 5.3 Make the download the browser's own anchor at the handle — verify the
+      exactly what was served. **Done:** fetched at the handle the runtime
+      gave, shown byte for byte in a `pre`. The page never builds the handle
+      and does not know the server's address — asserted by checking what was
+      fetched is the stand-in's own `view-order-1`. Unreadable and unreachable
+      both say so rather than showing nothing
+- [x] 5.3 Make the download the browser's own anchor at the handle — verify the
       anchor carries the resolved handle, and that the page does not assemble a
-      copy of the bytes it already has
-- [ ] 5.4 A delivery that failed says why on the page and can still be tried
-      again — verify the reason is shown and the retry control is still offered
+      copy of the bytes it already has. **Done:** an `<a href>`, and the test
+      asserts `fetch` was never called. The `download` attribute is set and
+      expected to be inert, since the handle is cross-origin from the page —
+      the server's `content-disposition` is what makes a browser save
+- [x] 5.4 A delivery that failed says why on the page and can still be tried
+      again — verify the reason is shown and the retry control is still offered.
+      **Done**
 
 ## 6. The live check, and the round by hand
 

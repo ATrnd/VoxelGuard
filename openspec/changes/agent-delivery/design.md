@@ -218,6 +218,37 @@ makes the browser save rather than display. The page uses a real anchor anyway,
 because what needs proving is the handle, not the page's ability to assemble a
 blob from bytes it already has.
 
+### The handles are runtime state, not something the delivery event records
+
+**Discovered while building §5, and not anticipated by this plan.** The page
+needs the two handles, and it turned out nothing gave them to it: the game
+core's `delivery-received` event carries only `deliveryRef`, and the order
+book's `delivered` status carries only that too, so
+`services/round-runtime.ts` was dropping `viewHandle` and `downloadHandle` on
+the floor the moment the port answered.
+
+The obvious fix — widen the event and the order status to carry them — is the
+wrong one, and the reason is the log. Those events are what the hash-chained
+log will keep. By the time a handle exists the service layer has resolved it
+into an address on *this machine*, so recording it would write
+`http://127.0.0.1:8787/...` into the game's history: neither part of what
+happened nor anything a later reader could use, once per delivery, in a
+tamper-evident log.
+
+So the handles join the findings and the unresolved payments as **runtime
+state** — `RoundRuntime.deliveries()`, a map from order to delivery, kept by
+the service layer. Those two already exist for exactly this shape of thing and
+`game/round-runtime.ts` already explains the rule: derived from a service's
+answer, useful to a screen, read by no rule, never recorded as an event. A
+delivery is kept only when the rules accepted its arrival, so a screen can
+never offer a report the order book disagrees was delivered; and unlike the
+findings it is never cleared, because an order outlives its round and can still
+be read afterwards.
+
+The order book keeps the reference and nothing else, which is right: the
+reference is opaque and means something to the game, while the handles are
+plumbing that happens to be useful for as long as this process is running.
+
 ### The page shows the markdown unrendered
 
 No markdown renderer, no stylesheet, no layout. The harness has none of those

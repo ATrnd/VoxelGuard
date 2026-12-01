@@ -440,3 +440,69 @@ describe('what the pay control offers', () => {
     expect(body.amountAtomic).toBe('250000');
   });
 });
+
+describe('collecting for real', () => {
+  it('is off by default, so a round still plays with no server running', () => {
+    expect(defaultCast().realDelivery).toBe(false);
+  });
+
+  it('is refused without real payment: there would be nothing to collect', () => {
+    // The server can only deliver an order it bought. Collecting for real
+    // after a stood-in payment would ask about an order it has never heard of
+    // and fail every time, which is a confusing way to show a mistake.
+    expect(() =>
+      sessionWith({ realDelivery: true, realPayment: false, realVerification: true }),
+    ).toThrow(ImpossibleCast);
+  });
+
+  it('says why it is refused, naming what it needs', () => {
+    expect(() =>
+      sessionWith({ realDelivery: true, realPayment: false, realVerification: true }),
+    ).toThrow(/paying for real/);
+  });
+
+  it('is allowed once payment and verification are both real', () => {
+    expect(() =>
+      sessionWith({ realDelivery: true, realPayment: true, realVerification: true }),
+    ).not.toThrow();
+  });
+
+  it('leaves paying for real on its own, with delivery still stood in', () => {
+    expect(() =>
+      sessionWith({ realPayment: true, realVerification: true, realDelivery: false }),
+    ).not.toThrow();
+  });
+
+  it('plays a whole round against the stand-in with nothing real switched on', async () => {
+    // The offline guarantee. No server, no network, and the round still ends
+    // in a delivery — which is what keeps the standard tests meaningful.
+    const session = openRoundWith('legit');
+    session.runtime.verifyAgent(castAgentId('legit'));
+    await settle();
+    session.runtime.payAgent(castAgentId('legit'), AMOUNT);
+    await settle();
+
+    const orders = Object.values(session.runtime.orders());
+    expect(orders).toHaveLength(1);
+    expect(orders[0]?.status.kind).toBe('delivered');
+  });
+
+  it('stands in a delivery the page can still reach', async () => {
+    const session = openRoundWith('legit');
+    session.runtime.verifyAgent(castAgentId('legit'));
+    await settle();
+    session.runtime.payAgent(castAgentId('legit'), AMOUNT);
+    await settle();
+
+    const [ref] = Object.keys(session.runtime.orders()) as OrderRef[];
+    if (ref === undefined) {
+      throw new Error('expected an order');
+    }
+
+    // Whoever answered, a delivered order has a delivery with both handles —
+    // so the page's controls work against the stand-in too.
+    const delivery = session.runtime.deliveries()[ref];
+    expect(delivery?.viewHandle).toBeTruthy();
+    expect(delivery?.downloadHandle).toBeTruthy();
+  });
+});

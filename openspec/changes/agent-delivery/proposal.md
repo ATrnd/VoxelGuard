@@ -88,6 +88,8 @@ between them was built.
   and that a delivery request carries only the order.
 - `x402-payment`: that a refusal means nothing was signed, and that every
   answer after the signature has been sent is pending rather than refused.
+- `round-runtime`: that the runtime offers the delivery each delivered order
+  arrived with, as runtime state no rule reads and nothing records.
 - `shared-types`: that a delivery's answer is one of the shapes the browser and
   the server share.
 - `dev-round-page`: that a real delivery can be switched on, and that a

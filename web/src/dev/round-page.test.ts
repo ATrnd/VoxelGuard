@@ -34,6 +34,12 @@ type Page = {
   readonly activity: () => readonly string[];
   /** Turn one of the cast switches on or off. */
   readonly toggle: (cast: string, on: boolean) => void;
+  /** Whether a cast switch is currently ticked. */
+  readonly isOn: (cast: string) => boolean;
+  /** The readable form as it is shown, or `null` when none is. */
+  readonly reportShown: () => string | null;
+  /** Where the download control points, or `null` when it is not offered. */
+  readonly downloadHref: (order: string) => string | null;
 };
 
 function mount(): Page {
@@ -66,6 +72,19 @@ function mount(): Page {
       box.checked = on;
       box.dispatchEvent(new Event('change'));
     },
+    isOn: (cast) => {
+      const box = host.querySelector<HTMLInputElement>(`[data-cast="${cast}"]`);
+      if (box === null) {
+        throw new Error(`no cast switch for ${cast}`);
+      }
+      return box.checked;
+    },
+    reportShown: () =>
+      host.querySelector<HTMLPreElement>('[data-report="markdown"]')?.textContent ?? null,
+    downloadHref: (order) =>
+      host
+        .querySelector<HTMLAnchorElement>(`a[data-action="download"][data-order="${order}"]`)
+        ?.getAttribute('href') ?? null,
   };
 }
 
@@ -633,5 +652,214 @@ describe('the unresolved payments section', () => {
     await settle();
 
     expect(page.has('resolve')).toBe(false);
+  });
+});
+
+describe('the report on a delivered order', () => {
+  /** Open a round and pay, so there is one delivered order to work with. */
+  async function deliveredRound(page: Page): Promise<void> {
+    openRound(page);
+    page.press('verify', { agent: 'agent-legit' });
+    await settle();
+    page.press('pay', { agent: 'agent-legit' });
+    await settle();
+  }
+
+  it('offers both controls once the runtime reports a delivery', async () => {
+    const page = mount();
+
+    await deliveredRound(page);
+
+    expect(page.readout()).toContain('order-1 — delivered');
+    expect(page.has('view', { order: 'order-1' })).toBe(true);
+    expect(page.downloadHref('order-1')).not.toBeNull();
+  });
+
+  it('offers neither while the order is only paid and awaiting delivery', async () => {
+    // Answers held, so the delivery is asked for and not yet answered.
+    const page = mount();
+    page.toggle('hold-answers', true);
+    openRound(page);
+    page.press('verify', { agent: 'agent-legit' });
+    page.press('release');
+    await settle();
+    page.press('pay', { agent: 'agent-legit' });
+    page.press('release');
+    await settle();
+
+    expect(page.readout()).toContain('paid, awaiting delivery');
+    expect(page.has('view', { order: 'order-1' })).toBe(false);
+    expect(page.downloadHref('order-1')).toBeNull();
+  });
+
+  it('offers neither when the delivery failed', async () => {
+    const page = mount();
+    page.toggle('delivery-fails', true);
+
+    await deliveredRound(page);
+
+    expect(page.readout()).toContain('delivery failed');
+    // Nothing to view or download: there is no delivery, so the page has
+    // nothing to offer rather than a decision to make.
+    expect(page.has('view', { order: 'order-1' })).toBe(false);
+    expect(page.downloadHref('order-1')).toBeNull();
+  });
+
+  it('keeps offering both after the order is collected', async () => {
+    const page = mount();
+    await deliveredRound(page);
+
+    page.press('collect', { order: 'order-1' });
+
+    expect(page.readout()).toContain('collected');
+    expect(page.has('view', { order: 'order-1' })).toBe(true);
+    expect(page.downloadHref('order-1')).not.toBeNull();
+  });
+
+  it('shows nothing until the report is asked for', async () => {
+    const page = mount();
+
+    await deliveredRound(page);
+
+    expect(page.reportShown()).toBeNull();
+  });
+
+  it('shows the readable form as the text it is, unrendered', async () => {
+    const markdown = '# A market data report\n\n- supply: 1000\n- block: 0xabc';
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response(markdown))),
+    );
+    const page = mount();
+    await deliveredRound(page);
+
+    page.press('view', { order: 'order-1' });
+    await settle();
+
+    // Byte for byte, and in a `pre`: a truncation is visible in plain text and
+    // would hide inside a rendered heading. The page has no renderer and no
+    // stylesheet, and acquiring either would be inventing interface.
+    expect(page.reportShown()).toBe(markdown);
+  });
+
+  it('asks for the report at the handle the runtime gave it', async () => {
+    const fetcher: typeof fetch = vi.fn(() => Promise.resolve(new Response('# r')));
+    vi.stubGlobal('fetch', fetcher);
+    const page = mount();
+    await deliveredRound(page);
+
+    page.press('view', { order: 'order-1' });
+    await settle();
+
+    // The page never builds the handle and does not know the server's address.
+    const [url] = vi.mocked(fetcher).mock.calls[0] ?? [];
+    expect(url).toBe('view-order-1');
+  });
+
+  it('says so when the report cannot be read, rather than showing nothing', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response('{"error":"gone"}', { status: 404 }))),
+    );
+    const page = mount();
+    await deliveredRound(page);
+
+    page.press('view', { order: 'order-1' });
+    await settle();
+
+    expect(page.reportShown()).toContain('could not be read');
+  });
+
+  it('says so when the report cannot be reached at all', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.reject(new TypeError('fetch failed'))),
+    );
+    const page = mount();
+    await deliveredRound(page);
+
+    page.press('view', { order: 'order-1' });
+    await settle();
+
+    expect(page.reportShown()).toContain('could not be reached');
+  });
+
+  it('points the download at the handle, and assembles no copy of the bytes', async () => {
+    const fetcher = vi.fn(() => Promise.resolve(new Response('{}')));
+    vi.stubGlobal('fetch', fetcher);
+    const page = mount();
+
+    await deliveredRound(page);
+
+    // The browser's own download at the handle. Nothing was fetched to build
+    // it: proving the page can concatenate bytes it already holds would prove
+    // nothing about the handle.
+    expect(page.downloadHref('order-1')).toBe('download-order-1');
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+});
+
+describe('a delivery that failed, on the page', () => {
+  it('says why, and still offers to try again', async () => {
+    const page = mount();
+    page.toggle('delivery-fails', true);
+    openRound(page);
+    page.press('verify', { agent: 'agent-legit' });
+    await settle();
+    page.press('pay', { agent: 'agent-legit' });
+    await settle();
+
+    expect(page.readout()).toContain('delivery failed (the stand-in was set to fail deliveries)');
+    expect(page.has('retry', { order: 'order-1' })).toBe(true);
+  });
+});
+
+describe('collecting the real report', () => {
+  it('is offered, and off to begin with', () => {
+    const page = mount();
+
+    expect(page.isOn('real-delivery')).toBe(false);
+  });
+
+  it('turns real payment and real verification on with it', () => {
+    const page = mount();
+
+    page.toggle('real-delivery', true);
+
+    // There is only something to collect if the purchase was real, and the
+    // server verifies again before it pays.
+    expect(page.isOn('real-delivery')).toBe(true);
+    expect(page.isOn('real-payment')).toBe(true);
+    expect(page.isOn('real-verification')).toBe(true);
+  });
+
+  it('goes off when real payment does', () => {
+    const page = mount();
+    page.toggle('real-delivery', true);
+
+    page.toggle('real-payment', false);
+
+    expect(page.isOn('real-payment')).toBe(false);
+    expect(page.isOn('real-delivery')).toBe(false);
+  });
+
+  it('goes off when real verification does', () => {
+    const page = mount();
+    page.toggle('real-delivery', true);
+
+    page.toggle('real-verification', false);
+
+    expect(page.isOn('real-verification')).toBe(false);
+    expect(page.isOn('real-payment')).toBe(false);
+    expect(page.isOn('real-delivery')).toBe(false);
+  });
+
+  it('can be left off while paying for real', () => {
+    const page = mount();
+
+    page.toggle('real-payment', true);
+
+    expect(page.isOn('real-payment')).toBe(true);
+    expect(page.isOn('real-delivery')).toBe(false);
   });
 });

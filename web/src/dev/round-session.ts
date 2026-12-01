@@ -22,6 +22,7 @@ import {
   type RoundRuntime,
 } from '../game/index';
 import { createRoundRuntime } from '../services/round-runtime';
+import { createDeliveryPort } from '../services/delivery';
 import { createPaymentPort } from '../services/payment';
 import { createVerificationPort } from '../services/verification';
 
@@ -86,6 +87,21 @@ export type Cast = {
    * quietly picking one.
    */
   readonly realPayment: boolean;
+  /**
+   * When true, delivery is collected from the real server rather than the
+   * stand-in — so the round ends in the report the agent actually produced.
+   *
+   * Spends nothing itself. The report was bought when the order was paid for,
+   * so this only decides who is asked for it.
+   *
+   * Requires {@link Cast.realPayment}, and for a plainer reason than the
+   * verification coupling: the server can only deliver an order it really
+   * bought, so collecting for real after a stood-in payment would ask about an
+   * order the server has never heard of and fail every time.
+   * {@link createRoundSession} refuses that combination rather than presenting
+   * a misconfiguration as a delivery failure.
+   */
+  readonly realDelivery: boolean;
 };
 
 /** The agent id the harness uses for each role, named for what it is. */
@@ -106,6 +122,8 @@ export function defaultCast(): Cast {
     realVerification: false,
     // And paying for real is a more deliberate one still: it spends.
     realPayment: false,
+    // Stood in too, so a round still completes with no server running.
+    realDelivery: false,
   };
 }
 
@@ -269,6 +287,11 @@ export function createRoundSession(cast: Cast): RoundSession {
       'paying for real requires verifying for real: the server establishes the verdict again before it pays',
     );
   }
+  if (cast.realDelivery && !cast.realPayment) {
+    throw new ImpossibleCast(
+      'collecting for real requires paying for real: the server can only deliver an order it bought',
+    );
+  }
 
   const roles: Record<string, FakeAgentRole> = {};
   cast.members.forEach((member) => {
@@ -306,6 +329,16 @@ export function createRoundSession(cast: Cast): RoundSession {
           payment: createPaymentPort({
             serverUrl: serverUrl(),
             timeoutMs: PAYMENT_TIMEOUT_MS,
+          }),
+        }
+      : {}),
+    ...(cast.realDelivery
+      ? {
+          // Spends nothing: the report was bought at payment time, and this
+          // only asks the server to hand over what it already holds.
+          delivery: createDeliveryPort({
+            serverUrl: serverUrl(),
+            timeoutMs: SERVER_TIMEOUT_MS,
           }),
         }
       : {}),

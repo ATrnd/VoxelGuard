@@ -207,6 +207,7 @@ export function mountDevRoundPage(host: HTMLElement): void {
   const orderBox = element('div');
   const unresolvedBox = element('div');
   const readout = element('pre');
+  const reportBox = element('div');
   const activity = element('ul');
 
   host.append(
@@ -218,6 +219,7 @@ export function mountDevRoundPage(host: HTMLElement): void {
     orderBox,
     unresolvedBox,
     readout,
+    reportBox,
     element('p', 'activity'),
     activity,
   );
@@ -318,8 +320,18 @@ export function mountDevRoundPage(host: HTMLElement): void {
     });
   }
 
+  /**
+   * One row per order, and the report's two controls on the ones that have it.
+   *
+   * View and download appear only for an order the **runtime** reports a
+   * delivery for, which is the same rule as everything else on this page: the
+   * page re-derives nothing. An order that is unpaid, awaiting delivery or
+   * failed has no delivery in the map, so it gets neither control — not
+   * because the page decided that, but because there is nothing to offer.
+   */
   function renderOrderControls(): void {
     orderBox.replaceChildren(element('p', 'orders'));
+    const deliveries = session.runtime.deliveries();
     allOrders(session.runtime.orders()).forEach((order) => {
       const ref = order.orderRef;
       const row = element('div');
@@ -332,8 +344,79 @@ export function mountDevRoundPage(host: HTMLElement): void {
           order: ref,
         }),
       );
+
+      const delivery = deliveries[ref];
+      if (delivery !== undefined) {
+        row.append(
+          control(
+            'view',
+            'view report',
+            () => {
+              void showReport(ref, delivery.viewHandle);
+            },
+            { order: ref },
+          ),
+          downloadLink(ref, delivery.downloadHandle),
+        );
+      }
+
       orderBox.append(row);
     });
+  }
+
+  /**
+   * The download: the browser's own anchor at the handle.
+   *
+   * **Not a fetch and a blob.** What needs proving is that the handle reaches
+   * a browser and works, and assembling a copy of bytes the page was handed a
+   * handle to would prove only that the page can concatenate. The `download`
+   * attribute is set and is expected to be inert — the handle is cross-origin
+   * from this page, so the server's `content-disposition` is what actually
+   * makes it save. Setting it anyway costs nothing and is right if the two
+   * ever share an origin.
+   */
+  function downloadLink(order: OrderRef, handle: string): HTMLAnchorElement {
+    const link = element('a', 'download report');
+    link.href = handle;
+    link.download = '';
+    link.dataset.action = 'download';
+    link.dataset.order = order;
+    return link;
+  }
+
+  /**
+   * Fetch the readable form and show it as the text it is.
+   *
+   * Unrendered, deliberately: this page has no markdown renderer and no
+   * stylesheet, and acquiring either would be inventing interface. Plain text
+   * also proves more — a truncation is visible in it and would hide inside a
+   * rendered heading.
+   *
+   * The handle is used as the opaque thing it is. The page never builds it and
+   * does not know the server's address; it was handed a handle by the runtime
+   * and opens it.
+   */
+  async function showReport(order: OrderRef, handle: string): Promise<void> {
+    reportBox.replaceChildren(element('p', `report for ${order} — loading`));
+    try {
+      const response = await fetch(handle);
+      const text = await response.text();
+      reportBox.replaceChildren(
+        element('p', `report for ${order}`),
+        reportText(response.ok ? text : `could not be read (${String(response.status)})`),
+      );
+    } catch {
+      reportBox.replaceChildren(
+        element('p', `report for ${order}`),
+        reportText('could not be reached'),
+      );
+    }
+  }
+
+  function reportText(text: string): HTMLPreElement {
+    const shown = element('pre', text);
+    shown.dataset.report = 'markdown';
+    return shown;
   }
 
   /**
@@ -440,11 +523,18 @@ export function mountDevRoundPage(host: HTMLElement): void {
         'verify against the real server (deliver stays stood in)',
         cast.realVerification,
         (on) => {
-          // Turning real verification off takes real payment with it: the
-          // server verifies again before paying, so the two cannot disagree
-          // about who the agent is. `createRoundSession` refuses the
-          // combination, and this is what keeps it unreachable from here.
-          cast = { ...cast, realVerification: on, realPayment: on && cast.realPayment };
+          // Turning real verification off takes real payment with it, and real
+          // delivery with that: the server verifies again before paying, so
+          // the two cannot disagree about who the agent is, and it can only
+          // deliver an order it bought. `createRoundSession` refuses both
+          // combinations, and this is what keeps them unreachable from here.
+          const realPayment = on && cast.realPayment;
+          cast = {
+            ...cast,
+            realVerification: on,
+            realPayment,
+            realDelivery: realPayment && cast.realDelivery,
+          };
         },
       ),
       switchFor(
@@ -453,8 +543,32 @@ export function mountDevRoundPage(host: HTMLElement): void {
         cast.realPayment,
         (on) => {
           // Ticking this on turns real verification on with it, for the same
-          // reason. `restart` redraws the boxes, so both show what is true.
-          cast = { ...cast, realPayment: on, realVerification: on || cast.realVerification };
+          // reason. `restart` redraws the boxes, so all three show what is
+          // true. Turning it off drops real delivery, which has nothing to
+          // collect without a real purchase.
+          cast = {
+            ...cast,
+            realPayment: on,
+            realVerification: on || cast.realVerification,
+            realDelivery: on && cast.realDelivery,
+          };
+        },
+      ),
+      switchFor(
+        'real-delivery',
+        'collect the real report from the server (spends nothing; needs real payment)',
+        cast.realDelivery,
+        (on) => {
+          // Spends nothing itself — the report was bought when the order was
+          // paid for. But there is only something to collect if that purchase
+          // was real, so this turns real payment on with it, which turns real
+          // verification on in turn.
+          cast = {
+            ...cast,
+            realDelivery: on,
+            realPayment: on || cast.realPayment,
+            realVerification: on || cast.realVerification,
+          };
         },
       ),
     );
