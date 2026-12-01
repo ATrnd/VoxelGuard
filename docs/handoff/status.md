@@ -9,18 +9,16 @@ back through the server to the browser. No log, no player-facing UI.
 
 ## Capabilities
 
-**17 capabilities, 190 requirements.** Each one's requirements live in
-`openspec/specs/<name>/spec.md` — read those, not a summary of them. The counts
-below are the promoted ones; `agent-delivery` adds to five of them and its
-deltas are promoted when it is archived, not before.
+**17 capabilities, 200 requirements.** Each one's requirements live in
+`openspec/specs/<name>/spec.md` — read those, not a summary of them.
 
 | capability           | reqs | what it owns                                            |
 | -------------------- | ---- | ------------------------------------------------------- |
 | `round-progression`  | 23   | what may happen when; the core rules                    |
-| `server-runtime`     | 21   | where the server listens, configured, and its routes    |
-| `round-runtime`      | 20   | the player's actions, guards, findings, unresolved      |
-| `dev-round-page`     | 16   | the harness: a round played by hand, and only in dev    |
-| `x402-payment`       | 14   | how EUDemo is priced, paid, and confirmed on chain      |
+| `server-runtime`     | 26   | where the server listens, configured, and its routes    |
+| `round-runtime`      | 21   | the player's actions, guards, findings, unresolved      |
+| `dev-round-page`     | 18   | the harness: a round played by hand, and only in dev    |
+| `x402-payment`       | 15   | how EUDemo is priced, paid, and confirmed on chain      |
 | `agent-badge-check`  | 13   | what the registry is asked, what each answer means      |
 | `agent-verification` | 12   | an outage is never a verdict; a verdict says why        |
 | `game-events`        | 11   | the fifteen events, recordable by construction          |
@@ -30,7 +28,7 @@ deltas are promoted when it is archived, not before.
 | `market-data-report` | 8    | what is sold: chain figures, both forms, the AI summary |
 | `fake-services`      | 5    | deterministic stand-ins, never in production            |
 | `payment`            | 5    | only a verified-legit agent can be paid; three outcomes |
-| `shared-types`       | 5    | the vocabulary the browser and the server share         |
+| `shared-types`       | 6    | the vocabulary the browser and the server share         |
 | `delivery`           | 4    | opaque reference, view and download                     |
 | `round-steps`        | 4    | the six-step journey                                    |
 
@@ -45,34 +43,38 @@ same gate but spend nothing; the one that calls the Anthropic API needs
 
 ## Archived changes
 
-**16 archived**, in `openspec/changes/archive/` — the dated directories there
+**17 archived**, in `openspec/changes/archive/` — the dated directories there
 are the record of what was built and why. The most recent,
-`2026-11-30-merchant-agent`, made the selling agent its own process: its own
-price, its own payment check on the chain, the market data report in both
-forms, one report per order, and an optional AI summary written by Haiku 5.5.
+`2026-12-01-agent-delivery`, wired delivery from the browser through the server
+to the agent: the server keeps the report it bought, answers a delivery for an
+order, and serves it in both forms; the browser resolves the server's relative
+paths into handles; and the harness views and downloads the real report.
 
 Proven along the way and no longer at risk: a real EUDemo payment from the dev
 page (tx hashes in `handoff/concordium.md`); the ledger path made absolute from
 the module's own URL, so a restart from another directory cannot pay an order
 twice; the `realPayment` switch, off by default and paired with
-`realVerification` so the two cannot disagree about who the agent is.
+`realVerification` so the two cannot disagree about who the agent is; and **a
+refusal now meaning "nothing was signed" and nothing else**, so an agent that
+settles and then cannot deliver is no longer recorded as never paid — which
+would have let the next attempt pay twice.
 
 ## Active change
 
-**`agent-delivery`, sections 1–8 done, not archived.** The delivery port runs
-from the browser through the server to the agent, and the by-hand round of
-2026-12-01 paid 0.25 EUDemo for real and received the real report — order
-`order-2`, transaction `b6c67b6d…`, finalized in block `483932db…`. That closed
-both items owed to it.
+**None.** `agent-delivery` was archived on 2026-12-01 with ten new requirements
+promoted across five capabilities. Next up is the hash-chained log — see
+`handoff/next.md`.
 
-Two tasks are deliberately still open, so it is **not ready to archive**: 6.1,
-an automated spends-nothing live check that the agent sells at the URL the
-server builds; and 6.4, the by-hand probe of a delivery for an order nothing
-bought. Nothing is unproven by their absence — the by-hand round exercised the
-same seam for real — but neither exists yet.
+Its by-hand round on 2026-12-01 paid 0.25 EUDemo for real and received the real
+report: order `order-2`, transaction `b6c67b6d…`, finalized in block
+`483932db…`, saved as `voxel-guard-report-order-2.json`. That closed both items
+it owed — a payment made _through_ the agent over a real socket, which no test
+can do because the x402 client scheme needs a node to read the payer's nonce
+before it can sign, and the order parameter the server sends with it. The
+automated, spends-nothing version of that agreement is now
+`server/src/agent-sells.network.test.ts`.
 
-Proven by that round and no longer at risk: a payment made _through_ the agent
-over a real socket, which no test can do because the x402 client scheme needs a
-node to read the payer's nonce before it can sign; and the order parameter the
-server sends with it. It also found a mislabelled figure (§8) and a test that
-failed whenever a dev server was running (§7).
+The round also earned its keep by finding two things no test had: a figure
+labelled "Finalization rounds completed" that was really a node-session
+counter, and so went backwards; and `entry.test.ts` failing on the fixed
+facilitator port whenever a dev server was running.

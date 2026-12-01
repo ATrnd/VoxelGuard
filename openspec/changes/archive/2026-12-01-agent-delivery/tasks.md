@@ -1,6 +1,6 @@
 # Tasks
 
-**Status: 28/31 — sections 1 to 5, 7 and most of 6 and 8 done, 2026-12-01.**
+**Status: 31/31 — complete, 2026-12-01.**
 Seven tasks more than the approved twenty, each named where it sits: 1.5/1.6
 fix the first risk in `design.md` rather than carrying it forward, 5.0 is work
 §5 could not start without, §7 is a mislabelled figure the by-hand round found,
@@ -11,13 +11,8 @@ handles out of the game's events. Tests: server 356 → 467, browser 356 → 399
 agent 270 → 276.
 
 **The by-hand round ran on 2026-12-01 and both owed items are closed** — see
-6.3 for the order, transaction and block.
-
-**Still open, so this is not ready to archive:** 6.1, the automated
-spends-nothing live check; 6.4, the by-hand probe of a delivery for an order
-nothing bought; and 8.3, the final check and push. Nothing is unproven by 6.1
-and 6.4 being absent — the by-hand round exercised the same seam for real — but
-neither exists, and archiving requires every task complete.
+6.3 for the order, transaction and block, and 6.4 for the failing direction
+probed against the running server with a positive control beside it.
 
 Each section ends with `npm run check`, a commit and a push, and then waits for
 the go-ahead before the next one. Section 6 is the by-hand browser round and
@@ -235,16 +230,34 @@ spends real EUDemo; it stops twice.
       (`services/round-runtime.ts:389`), so the second press paid as `order-2`.
       The ledger was deliberately **not** edited. Now owed work — see
       `docs/handoff/obligations.md`
-- [ ] 6.1 A live check that the agent sells at the URL the server builds —
+- [x] 6.1 A live check that the agent sells at the URL the server builds —
       ask its `/report` for an order over a real socket and verify the `402`
       names the agent's own wallet from the registry and its own price, and
       that the path and the order parameter are the ones the server sends.
       Spends nothing. Verify it is excluded from `npm run check` by the
       `*.network.test.ts` pattern and gated like the others.
-      **NOT DONE.** The by-hand round exercised the same seam for real, so
-      nothing is unproven — but the automated, spends-nothing version of it
-      does not exist, and this change cannot be archived until it does or is
-      deliberately dropped
+
+      **Done:** `server/src/agent-sells.network.test.ts`, 8 cases, all passing
+      against the running agent. It asserts the four things the two processes
+      must agree on and which are duplicated literals rather than shared code:
+      the path (`402` not `404` proves it), the order parameter (the demand is
+      identical with and without one, because the order is what is bought, not
+      what it costs), the payee (looked up from the registry here and by the
+      agent there — neither reads the other's answer), and the price, asset,
+      network and scheme. It also checks the fee payer is *this* server's
+      facilitator, compared as a boolean so a mismatch never prints an account.
+
+      **Gated like the other non-spending server checks** — network config
+      only, since it cannot spend: every request is a bare `GET`, no payer
+      client is built, and the last case re-asks and asserts the agent is
+      still demanding payment, which is the observable form of "nothing was
+      bought". The exclusion is asserted against `vitest.config.mjs` rather
+      than assumed.
+
+      Two findings while writing it, both from measuring rather than assuming:
+      the terms carry `amount` and `asset` flat rather than under a `price`,
+      and the network is the CAIP-2 id `ccd:4221332d…`, not `concordium:testnet`
+      — so both are compared against the library's own constant
 - [x] 6.2 **The by-hand browser round, which spends real EUDemo. STOP HERE AND
       TELL THE USER before running it.** Three processes up, dev page open with
       the real delivery on, then: request, choose the service, pick the legit
@@ -275,13 +288,31 @@ spends real EUDemo; it stops twice.
       **It also found a real bug**, which is what a by-hand step is for:
       "Finalization rounds completed" read 52,070 here against 3,577,021 in the
       29 Nov sample, and a completed-rounds counter cannot go down. See §8
-- [ ] 6.4 Probe the round in the failing direction by hand: ask for a delivery
+- [x] 6.4 Probe the round in the failing direction by hand: ask for a delivery
       on an order nothing bought, and verify the page says so and offers a
       retry rather than showing an empty report.
-      **NOT DONE.** The round's own failing direction did appear — the first
-      paid press was refused as already attempted — but that is a payment
-      refusal, not a delivery for an order nothing bought, which is what this
-      probes
+
+      **Done 2026-12-01, against the running server.** Asked for the delivery
+      of `ord_never_bought`:
+
+      | asked | answered |
+      | --- | --- |
+      | `POST /delivery` | `200` `{"outcome":"failed","reason":"nothing was bought for that order"}` |
+      | `GET /delivery/view` | `404` `{"error":"nothing was bought for that order"}` |
+      | `GET /delivery/download` | `404` `{"error":"nothing was bought for that order"}` |
+
+      A failure **as a value**, not an error — which is what lets the page say
+      why and still offer retry. Nothing was spent and nothing was touched:
+      the ledger stayed at 9 lines and the store at 1 report across all three
+      requests.
+
+      **With a positive control**, so the `404` is not merely "delivery is
+      broken": the same three asked for `order-2`, the order the round really
+      bought, answered `delivered` with both paths, the readable form beginning
+      `# Market data report`, and
+      `content-disposition: attachment; filename="voxel-guard-report-order-2.json"`.
+      The ledger was still 9 lines afterwards, so answering a delivery really
+      does buy nothing
 
 ## 7. The finalization figure, found by the by-hand round
 
@@ -331,9 +362,9 @@ spends real EUDemo; it stops twice.
       found and fixed a five-second default timeout on the two refusal cases,
       which was also real, but it was looking at a different test in the same
       file. Verified by running the file with the dev server still holding 8789
-- [ ] 8.3 `npm run check`, commit, push. **Archiving is deliberately not done
-      here**: 6.1 and 6.4 are still open, and
-      `openspec validate --archived` requires every task complete
+- [x] 8.3 `npm run check`, commit, push, then archive the change and promote
+      its specs. 6.1 and 6.4 were built and run on 2026-12-01, so every task
+      is complete and `openspec validate --archived` is satisfied
 
 ## Workflow follow-up
 

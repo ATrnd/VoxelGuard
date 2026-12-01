@@ -11,15 +11,14 @@ establishes its own payment on the chain before parting with a report, and the
 delivery port now runs from the browser through the server to it. No log, no
 player-facing UI.
 
-17 capabilities and 190 promoted requirements in `openspec/specs/`, 1162 tests,
-16 changes archived, and `agent-delivery` active.
+17 capabilities and 200 requirements in `openspec/specs/`, 1162 tests, 17
+changes archived, no active change.
 
 ## The next change
 
-**Finish `agent-delivery`.** It is built and its by-hand round ran on
-2026-12-01 — 0.25 EUDemo paid for real, the real report viewed and downloaded,
-both owed items closed. Two tasks are deliberately still open, so it is not
-ready to archive: see `handoff/next.md`.
+**The hash-chained log, and its anchor** — see `handoff/next.md`.
+`agent-delivery` was archived on 2026-12-01 with its ten new requirements
+promoted across five capabilities.
 
 ## Topic files
 

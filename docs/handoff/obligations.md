@@ -21,19 +21,28 @@
   only because `/pay` refuses a mismatch loudly. Removing the duplicate means
   moving the price into `shared-types` or behind a route.
 
-- **Order references restart at `order-1` in every session**, so a new
-  session's first order always collides with whatever the ledger already holds
-  for that name. It cost the `agent-delivery` by-hand round a wasted press: the
-  first paid attempt was refused as already attempted — correctly, and without
-  spending — because an earlier live payment had used `order-1`. The generator
-  is `newOrderRef` in `web/src/dev/fake-services.ts`, three lines of a counter;
-  making it unique per session (random or time-based) is small, but **34 test
-  assertions depend on the literal `order-1`**, 29 of them in
-  `round-page.test.ts` where the page is driven by `[data-order="order-1"]`.
-  So the work is the test refactor, not the generator: those assertions have to
-  discover the reference from the runtime instead of naming it. Worth doing
-  together with "orders do not survive a page reload", since persisting an
-  order implies a reference stable and unique enough to persist under.
+## Owed before the real game page
+
+The player-facing interface is unwritten, and these come before it. **In
+order** — the first is required, not merely wanted.
+
+1. **Order references must be unique across sessions.** They restart at
+   `order-1` every session today, so a new session's first order collides with
+   whatever the ledger already holds for that name. It cost the
+   `agent-delivery` by-hand round a wasted press: the first paid attempt was
+   refused as already attempted — correctly, and without spending — because an
+   earlier live payment had used `order-1`. A player meeting that would see
+   their first purchase refused for no reason they could act on, so **this is
+   required before the real page exists**, not a tidy-up after it.
+
+   The generator is `newOrderRef` in `web/src/dev/fake-services.ts`, three
+   lines of a counter; making it unique (random or time-based) is small. The
+   work is the test refactor: **34 assertions depend on the literal `order-1`**,
+   29 of them in `round-page.test.ts`, where the page is driven by
+   `[data-order="order-1"]`. Those have to discover the reference from the
+   runtime instead of naming it. Worth doing together with "orders do not
+   survive a page reload" above, since persisting an order implies a reference
+   stable and unique enough to persist under.
 
 ## Owed before production
 
