@@ -5,6 +5,16 @@
  * listening, so these spawn the real entry with a controlled environment. No
  * network: a bad configuration never gets as far as the chain, and the good
  * case only asks for health.
+ *
+ * **Every case here names its own timeout, and none may rely on the default.**
+ * Each one pays for a real process spawn, `tsx` compiling the entry, and the
+ * import of the whole server — the Concordium SDK's WASM included — before it
+ * can assert anything. That is seconds of work on an idle machine and far more
+ * on a busy one, where `npm run check` has eighteen other test files running.
+ * Vitest's five-second default is not a budget anybody chose for this, and it
+ * made the two refusal cases fail intermittently with `TestTimeoutError`
+ * rather than with an assertion. The good case had already been given 30s for
+ * exactly this reason; the others simply had not.
  */
 
 import { spawn, type ChildProcess } from 'node:child_process';
@@ -79,7 +89,7 @@ describe('a bad configuration', () => {
     }
     // Nothing is listening, because it exited before it could.
     await expect(fetch('http://127.0.0.1:8791/health')).rejects.toThrow();
-  });
+  }, 30000);
 
   it('refuses without printing what any setting contained', async () => {
     const secret = 'sk_live_AbCdEf0123456789';
@@ -89,7 +99,7 @@ describe('a bad configuration', () => {
 
     expect(output()).toContain('WEB_ORIGIN');
     expect(output()).not.toContain(secret);
-  });
+  }, 30000);
 });
 
 describe('a good configuration', () => {

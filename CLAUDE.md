@@ -30,6 +30,13 @@
 
 - **Before any probe that reverts files, commit or stash first.** Never
   `git checkout` over uncommitted work — it has destroyed work once.
+- **A probe stashes; it never commits with `--no-verify`.** Use `git stash` to
+  park work before a probe and restore it after. A `--no-verify` commit was
+  tried once as a safe point and the intended amend then failed, leaving an
+  unverified `wip:` commit on `main`.
+- **Nothing that skipped the hook is ever pushed.** If a commit was made
+  without the hook running, it does not leave the machine until
+  `npm run check` has passed on it.
 - **Never print, log or commit secrets.** A config refusal names settings, never
   values. The server holds the keys; the browser never does.
 - **Keys are pasted by the user only.** Never generate, invent or commit one,
