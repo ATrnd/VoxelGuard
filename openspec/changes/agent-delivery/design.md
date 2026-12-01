@@ -174,19 +174,33 @@ across a boundary — so the names say which is which, and `ServedDelivery` and
 `PaymentOutcome` and the game's `PaymentResult` already relate: two types, with
 the mapping in `services`.
 
-### The delivery's reference is the transaction that paid for it
+### The delivery's reference is the order, not the transaction
 
 `deliveryRef` has to be something, and the choice is between minting an
-identifier and using one that exists. The transaction hash is already unique
-per order, already the proof the report was paid for, already in the report
-itself (`market-data-report` — "a report states the purchase that paid for
-it"), and already shown to the player by the payment outcome. It reveals
-nothing new and needs no generator.
+identifier and using one that exists.
 
-It also makes the two `GET` routes addressable by the delivery's own reference
-rather than by the order, which is what keeps them honest: a caller holding a
-delivery can fetch its forms without the server having to trust it about which
-order it is asking after.
+**Reversed while building §3.** This plan first said the transaction hash, on
+the grounds that it is already unique per order, already the proof of purchase,
+and needs no generator. Building the two `GET` routes showed what that costs.
+The routes are addressed by the delivery's own reference, so a reference that
+is not the order means the server has to map reference back to order on every
+view — which means storing the transaction next to the report and then scanning
+`.reports/` to find the file whose transaction matches. A directory scan on the
+path that serves paid goods, to recover something the server already knew.
+
+The order reference does the job with none of that. The report is one per
+order, so the order *is* the delivery's identity; the file is found directly;
+and §1 needs no reopening, because `keepReport` does not have to be told the
+transaction. The transaction is not lost to the player either — the payment
+outcome already carries it, which is also why repeating it here added nothing
+they did not have.
+
+**What this gives up, and why it is acceptable here.** The reference becomes
+guessable: anyone who can name an order can fetch its report. The server
+listens on loopback only, answers one origin, and serves one player, so there
+is nobody to guess against today. **If it ever serves more than one person the
+reference has to become unguessable** — most simply by minting one and keeping
+it beside the report. Recorded rather than discovered later.
 
 ### The two forms are the two the report already has
 

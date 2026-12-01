@@ -124,7 +124,20 @@ export async function createPaying(
   chain: ChainClient,
   badges: BadgeCheck,
   registry: RegistryClient,
-): Promise<{ readonly payments: PaymentService; readonly close: () => Promise<void> }> {
+): Promise<{
+  readonly payments: PaymentService;
+  /**
+   * The store the bought reports go into.
+   *
+   * Handed back rather than kept private because the delivery side serves out
+   * of the very same store this side writes into — **one instance, so there is
+   * no chance of two directories disagreeing about what was bought.**
+   */
+  readonly reports: ReportStore;
+  readonly close: () => Promise<void>;
+}> {
+  const reports = createReportStore();
+
   // The library opens its own gRPC connection from this config, so the node is
   // described rather than handed over.
   const grpc = {
@@ -196,7 +209,7 @@ export async function createPaying(
           return { outcome: 'refused', reason: bought.reason } as const;
       }
     },
-    keepReport: createKeepReport(createReportStore()),
+    keepReport: createKeepReport(reports),
     settings: {
       playerAccount: settings.playerAccount,
       paymentCapAtomic: settings.paymentCapAtomic,
@@ -206,6 +219,7 @@ export async function createPaying(
 
   return {
     payments,
+    reports,
     close: async () => {
       await facilitator.close();
     },

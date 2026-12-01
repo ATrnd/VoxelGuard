@@ -1,11 +1,12 @@
 # Tasks
 
-**Status: 7/23 — sections 1 and 2 done, 2026-12-01.** Section 1 carries one task
-more than the approved plan: the first risk in `design.md` is fixed here rather
-than carried forward, on the server side only, and 1.6 proves it. 59 new tests;
-the server workspace goes 356 → 415. Section 2 is types only, so it adds no
-tests; what it can be held to was probed instead, and what it cannot is named
-in 2.1.
+**Status: 12/23 — sections 1, 2 and 3 done, 2026-12-01.** Section 1 carries one
+task more than the approved plan: the first risk in `design.md` is fixed here
+rather than carried forward, on the server side only, and 1.6 proves it.
+Section 2 is types only, so it adds no tests; what it can be held to was probed
+instead, and what it cannot is named in 2.1. Section 3 reversed the delivery
+reference from the transaction to the order — see 3.5. The server workspace
+goes 356 → 467 across the three.
 
 Each section ends with `npm run check`, a commit and a push, and then waits for
 the go-ahead before the next one. Section 6 is the by-hand browser round and
@@ -106,23 +107,52 @@ spends real EUDemo; it stops twice.
 
 ## 3. The server answers a delivery
 
-- [ ] 3.1 A route answering an order's delivery, carrying only the order —
+- [x] 3.1 A route answering an order's delivery, carrying only the order —
       verify each rejection separately: no order, an order that is not text, an
       outcome or a reference or a report or an account alongside it, a body
-      larger than one order reference, and the wrong method
-- [ ] 3.2 Answer the delivery for a held report, or a failure with a reason —
+      larger than one order reference, and the wrong method. **Done:**
+      `POST /delivery`, `readDeliveryRequest` mirroring
+      `readPaymentStatusRequest`. A rejection carries an `error` and no
+      `outcome`, asserted, so nothing can mistake it for a delivery that failed
+- [x] 3.2 Answer the delivery for a held report, or a failure with a reason —
       verify delivered, nothing held for that order, the store unreadable, and
-      that "could not look" is distinguishable from "nothing was bought"
-- [ ] 3.3 Verify answering a delivery buys nothing: the agent is not reached,
-      no ledger row is written, and asking twice answers the same delivery
-- [ ] 3.4 Serve the readable form by the delivery's reference, and the keepable
+      that "could not look" is distinguishable from "nothing was bought".
+      **Done:** `server/src/delivery.ts`. Three failures are kept apart, not
+      two: a third, "that reference could not name a report", separates the
+      caller's mistake from the server's state
+- [x] 3.3 Verify answering a delivery buys nothing: the agent is not reached,
+      no ledger row is written, and asking twice answers the same delivery.
+      **Done by construction and asserted:** the service takes the store as its
+      only argument, so there is no agent, payer, ledger or chain it could
+      reach — the test pins the arity as well as counting the store's looks
+- [x] 3.4 Serve the readable form by the delivery's reference, and the keepable
       form as a file to save named after its order — verify the content types,
       the disposition header, and that a reference nothing is held for serves
-      nothing and names nothing else the server holds
-- [ ] 3.5 Extend the method and CORS tables to the two new reads — verify the
+      nothing and names nothing else the server holds. **Done:**
+      `GET /delivery/view` as `text/markdown`, `GET /delivery/download` as
+      `application/json` with `content-disposition`. The filename is built only
+      after the reference has been found, so it can only contain a reference
+      the store was willing to hold — which is what keeps a quote or a line
+      break out of a header, probed with `a"b` and `a\r\nb`
+- [x] 3.5 Extend the method and CORS tables to the two new reads — verify the
       preflight from the one allowed origin, that neither read is forced to be
       a POST, and that the handles the answer carries name no host, port or
-      scheme
+      scheme. **Done:** `/delivery` joins `POST_ONLY_PATHS`; the two reads were
+      already covered by the existing `GET, POST, OPTIONS` preflight, which is
+      now asserted for all three paths rather than assumed, including that no
+      other origin is permitted
+
+      **Reversed from the plan: the delivery's reference is the order, not the
+      transaction.** Building the two reads showed what the transaction cost —
+      the reads are addressed by the reference, so a reference that is not the
+      order means storing the transaction and then scanning `.reports/` to map
+      it back, a directory scan on the path that serves paid goods to recover
+      something the server already knew. The order is one report's identity
+      already, the file is found directly, and §1 needed no reopening. Reasoned
+      out in full in `design.md`. **What it gives up:** the reference becomes
+      guessable, which is harmless on a loopback, one-origin, one-player server
+      and must change if it ever serves more than one person — recorded in the
+      design rather than left to be discovered
 
 ## 4. The real delivery port in the browser
 

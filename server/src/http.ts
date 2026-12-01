@@ -15,6 +15,14 @@ import { health, status } from './answers.js';
 import { claimProblemOf, type BadgeCheck } from './badge-check.js';
 import type { ChainClient } from './chain.js';
 import type { Settings } from './config.js';
+import {
+  DELIVERY_PARAM,
+  DELIVERY_PATH,
+  DOWNLOAD_PATH,
+  VIEW_PATH,
+  type DeliveryService,
+  type ServedForm,
+} from './delivery.js';
 import type { PaymentService } from './payment.js';
 
 /**
@@ -105,7 +113,7 @@ export function readVerifyRequest(
 }
 
 /** Paths that exist, but only for POST. Reached by a GET, they are a 405. */
-const POST_ONLY_PATHS: readonly string[] = ['/verify', '/pay', '/payment-status'];
+const POST_ONLY_PATHS: readonly string[] = ['/verify', '/pay', '/payment-status', DELIVERY_PATH];
 
 /** The only fields a paying request may carry. */
 const PAY_FIELDS = ['order', 'claimedToken', 'amountAtomic'] as const;
@@ -200,6 +208,46 @@ export function readPaymentStatusRequest(
   return { order };
 }
 
+/**
+ * Read a request asking for an order's delivery, or say what was wrong.
+ *
+ * **Exactly one field.** The rejected list is the point: a request carrying an
+ * `outcome`, a `delivery`, a `deliveryRef`, a `report`, a `markdown`, a `json`
+ * or an `account` is somebody trying to tell the server what it holds, and the
+ * whole value of this endpoint is that the answer comes from what was actually
+ * bought. Collecting a delivery is not a thing a player gets to assert.
+ */
+export function readDeliveryRequest(
+  body: string,
+): { readonly order: string } | { readonly rejected: string } {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    return { rejected: 'the request body is not JSON' };
+  }
+
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    return { rejected: 'the request body must be an object' };
+  }
+
+  const keys = Object.keys(parsed);
+  const unexpected = keys.filter((key) => key !== 'order');
+  if (unexpected.length > 0) {
+    // Field names the sender chose, never values.
+    return {
+      rejected: `the request may contain only order; unexpected: ${unexpected.join(', ')}`,
+    };
+  }
+
+  const { order } = parsed as { readonly order: unknown };
+  if (typeof order !== 'string' || order.trim() === '') {
+    return { rejected: 'order must say which order’s delivery is being asked for' };
+  }
+
+  return { order };
+}
+
 /** Read the whole body, giving up if it is implausibly long. */
 async function readBody(request: IncomingMessage): Promise<string | null> {
   let size = 0;
@@ -221,6 +269,41 @@ function pathOf(request: IncomingMessage): string {
   return url.pathname.length > 1 ? url.pathname.replace(/\/+$/, '') : url.pathname;
 }
 
+/** One query parameter, or the empty string when it is absent. */
+function paramOf(request: IncomingMessage, name: string): string {
+  const url = new URL(request.url ?? '/', `http://${LISTEN_ADDRESS}`);
+  return url.searchParams.get(name) ?? '';
+}
+
+/** Serve one form of a report, or say why it cannot be served. */
+function writeForm(response: ServerResponse, served: ServedForm): void {
+  if (served.outcome === 'missing') {
+    writeJson(response, 404, { error: served.reason });
+    return;
+  }
+  if (served.outcome === 'unavailable') {
+    // Not a 404: something was bought and the server cannot read it, which is
+    // a different thing to tell somebody who paid.
+    writeJson(response, 503, { error: served.reason });
+    return;
+  }
+
+  const headers: Record<string, string> = {
+    'content-type': served.contentType,
+    'content-length': String(Buffer.byteLength(served.body)),
+  };
+
+  if (served.filename !== null) {
+    // **The header is what makes the browser save rather than display.** The
+    // handle is cross-origin from the dev page, which makes an anchor's
+    // `download` attribute inert, so this is the only thing doing that job.
+    headers['content-disposition'] = `attachment; filename="${served.filename}"`;
+  }
+
+  response.writeHead(200, headers);
+  response.end(served.body);
+}
+
 /**
  * Handle one request.
  *
@@ -232,6 +315,7 @@ export function createRequestHandler(
   chain: ChainClient,
   badges: BadgeCheck,
   payments?: PaymentService,
+  deliveries?: DeliveryService,
 ): (request: IncomingMessage, response: ServerResponse) => void {
   return (request, response) => {
     applyCors(request, response, settings);
@@ -328,8 +412,57 @@ export function createRequestHandler(
       return;
     }
 
+    if (request.method === 'POST' && path === DELIVERY_PATH) {
+      void (async () => {
+        if (deliveries === undefined) {
+          writeJson(response, 503, { error: 'this server cannot deliver' });
+          return;
+        }
+
+        const body = await readBody(request);
+        if (body === null) {
+          writeJson(response, 413, { error: 'the request body is too large' });
+          return;
+        }
+
+        const read = readDeliveryRequest(body);
+        if ('rejected' in read) {
+          // A rejected request has an `error` and no outcome, so nothing can
+          // mistake it for a delivery that failed.
+          writeJson(response, 400, { error: read.rejected });
+          return;
+        }
+
+        // Reads what was bought, and nothing else. Buys nothing, submits
+        // nothing, and never reaches the agent.
+        writeJson(response, 200, await deliveries.answer(read.order));
+      })();
+      return;
+    }
+
     if (request.method !== 'GET') {
       writeJson(response, 405, { error: 'method not allowed' });
+      return;
+    }
+
+    if (path === VIEW_PATH || path === DOWNLOAD_PATH) {
+      void (async () => {
+        if (deliveries === undefined) {
+          writeJson(response, 503, { error: 'this server cannot deliver' });
+          return;
+        }
+
+        // A `GET` so a browser can simply open it: the readable form is shown
+        // and the keepable form is saved, neither needing the page to fetch
+        // and reassemble bytes it was already handed a handle to.
+        writeForm(
+          response,
+          await deliveries.serve(
+            paramOf(request, DELIVERY_PARAM),
+            path === VIEW_PATH ? 'view' : 'download',
+          ),
+        );
+      })();
       return;
     }
 
@@ -373,6 +506,7 @@ export function createHttpServer(
   chain: ChainClient,
   badges: BadgeCheck,
   payments?: PaymentService,
+  deliveries?: DeliveryService,
 ): Server {
-  return createServer(createRequestHandler(settings, chain, badges, payments));
+  return createServer(createRequestHandler(settings, chain, badges, payments, deliveries));
 }

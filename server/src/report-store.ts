@@ -73,6 +73,18 @@ function storableOrder(order: string): boolean {
   return /^[A-Za-z0-9_-]{1,64}$/.test(order);
 }
 
+/**
+ * Whether this store could hold anything for that reference at all.
+ *
+ * Exported so a caller can tell "the caller named something impossible" from
+ * "the store could not be read" without comparing reason strings, and so a
+ * reference that reaches a file name or a header has already been through the
+ * one shape check rather than a second copy of it.
+ */
+export function canHoldOrder(order: string): boolean {
+  return storableOrder(order);
+}
+
 /** What one order's file holds. Both forms, as bought. */
 type StoredReport = {
   readonly order: string;

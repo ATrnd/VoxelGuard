@@ -15,13 +15,17 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { BadgeCheck } from './badge-check.js';
 import type { ChainClient } from './chain.js';
 import type { Settings } from './config.js';
+import { createDeliveryService, DELIVERY_PARAM, type DeliveryService } from './delivery.js';
 import {
   createHttpServer,
   LISTEN_ADDRESS,
+  readDeliveryRequest,
   readPaymentStatusRequest,
   readPayRequest,
 } from './http.js';
 import type { PaymentService } from './payment.js';
+import type { Report } from './report.js';
+import type { ReportStore } from './report-store.js';
 
 const SETTINGS: Settings = {
   port: 0,
@@ -92,8 +96,9 @@ async function serve(
   chain: ChainClient = REACHABLE,
   badges: BadgeCheck = badgesThatSay(LEGIT_VERDICT),
   payments?: PaymentService,
+  deliveries?: DeliveryService,
 ): Promise<string> {
-  const server = createHttpServer(SETTINGS, chain, badges, payments);
+  const server = createHttpServer(SETTINGS, chain, badges, payments, deliveries);
   running = server;
   await new Promise<void>((resolve) => {
     // Port 0: the OS picks a free one, so tests never collide.
@@ -689,5 +694,372 @@ describe('POST /payment-status', () => {
     const base = await serve(REACHABLE, badgesThatSay(LEGIT_VERDICT), paymentsThatSay());
 
     expect((await fetch(`${base}/payment-status`)).status).toBe(405);
+  });
+});
+
+const DELIVERED_ORDER = 'ord_7Q2XK9';
+const DELIVERED_REPORT: Report = {
+  markdown: '# A market data report\n\nEUDemo, read at block 0xabc.',
+  json: '{"order":"ord_7Q2XK9","figures":[]}',
+};
+
+/** A delivery side over a store holding exactly one bought report. */
+function deliveriesHoldingOne(): DeliveryService {
+  const store: ReportStore = {
+    find: (order: string) =>
+      Promise.resolve({
+        outcome: 'ok',
+        value: order === DELIVERED_ORDER ? DELIVERED_REPORT : null,
+      }),
+    keep: () => Promise.resolve({ outcome: 'ok', value: undefined }),
+  };
+  return createDeliveryService(store);
+}
+
+/** Ask for a delivery, with whatever body. */
+async function askDelivery(base: string, body: unknown): Promise<Response> {
+  return fetch(`${base}/delivery`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+}
+
+describe('a request for a delivery', () => {
+  it('may carry only the order', async () => {
+    const base = await serve(
+      REACHABLE,
+      badgesThatSay(LEGIT_VERDICT),
+      undefined,
+      deliveriesHoldingOne(),
+    );
+
+    const response = await askDelivery(base, { order: DELIVERED_ORDER });
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({ outcome: 'delivered' });
+  });
+
+  it.each([
+    ['an outcome', { order: DELIVERED_ORDER, outcome: 'delivered' }],
+    ['a delivery reference', { order: DELIVERED_ORDER, deliveryRef: 'anything' }],
+    ['a report', { order: DELIVERED_ORDER, markdown: '# mine' }],
+    ['the keepable form', { order: DELIVERED_ORDER, json: '{}' }],
+    ['an account', { order: DELIVERED_ORDER, account: 'someone' }],
+  ])('is rejected when it also carries %s', async (_what: string, body: unknown) => {
+    const base = await serve(
+      REACHABLE,
+      badgesThatSay(LEGIT_VERDICT),
+      undefined,
+      deliveriesHoldingOne(),
+    );
+
+    const response = await askDelivery(base, body);
+
+    // Rejected rather than ignored: quietly dropping it would hide somebody
+    // misunderstanding who decides what was bought.
+    expect(response.status).toBe(400);
+    const rejected = (await response.json()) as { readonly error?: string };
+    // An `error` and no outcome, so nothing can mistake it for a delivery
+    // that failed.
+    expect(typeof rejected.error).toBe('string');
+    expect(rejected).not.toHaveProperty('outcome');
+  });
+
+  it('is rejected when it names no order', async () => {
+    const base = await serve(
+      REACHABLE,
+      badgesThatSay(LEGIT_VERDICT),
+      undefined,
+      deliveriesHoldingOne(),
+    );
+
+    expect((await askDelivery(base, {})).status).toBe(400);
+  });
+
+  it.each([
+    ['not text', { order: 42 }],
+    ['empty', { order: '' }],
+    ['only spaces', { order: '   ' }],
+    ['null', { order: null }],
+  ])('is rejected when the order is %s', async (_what: string, body: unknown) => {
+    const base = await serve(
+      REACHABLE,
+      badgesThatSay(LEGIT_VERDICT),
+      undefined,
+      deliveriesHoldingOne(),
+    );
+
+    expect((await askDelivery(base, body)).status).toBe(400);
+  });
+
+  it('is rejected when the body is not an object', async () => {
+    const base = await serve(
+      REACHABLE,
+      badgesThatSay(LEGIT_VERDICT),
+      undefined,
+      deliveriesHoldingOne(),
+    );
+
+    for (const body of ['"a string"', '[]', '7', 'not json at all']) {
+      const response = await fetch(`${base}/delivery`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body,
+      });
+      expect(response.status).toBe(400);
+    }
+  });
+
+  it('is rejected unread when it is larger than one order reference could be', async () => {
+    const base = await serve(
+      REACHABLE,
+      badgesThatSay(LEGIT_VERDICT),
+      undefined,
+      deliveriesHoldingOne(),
+    );
+
+    const response = await askDelivery(base, { order: 'o'.repeat(8000) });
+
+    expect(response.status).toBe(413);
+  });
+
+  it('refuses any method but POST', async () => {
+    const base = await serve(
+      REACHABLE,
+      badgesThatSay(LEGIT_VERDICT),
+      undefined,
+      deliveriesHoldingOne(),
+    );
+
+    // The path exists; the method does not belong to it.
+    expect((await fetch(`${base}/delivery`)).status).toBe(405);
+  });
+
+  it('says plainly when nothing is wired to deliver with', async () => {
+    const base = await serve();
+
+    const response = await askDelivery(base, { order: DELIVERED_ORDER });
+
+    // Not a failed delivery, which would read as a decision about what was
+    // bought.
+    expect(response.status).toBe(503);
+  });
+
+  it('answers a failure, not an error, for an order nothing was bought for', async () => {
+    const base = await serve(
+      REACHABLE,
+      badgesThatSay(LEGIT_VERDICT),
+      undefined,
+      deliveriesHoldingOne(),
+    );
+
+    const response = await askDelivery(base, { order: 'ord_nothing' });
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({ outcome: 'failed' });
+  });
+});
+
+describe('the two forms a report is served in', () => {
+  it('serves the readable form as markdown, addressed by the delivery’s reference', async () => {
+    const base = await serve(
+      REACHABLE,
+      badgesThatSay(LEGIT_VERDICT),
+      undefined,
+      deliveriesHoldingOne(),
+    );
+
+    const response = await fetch(`${base}/delivery/view?${DELIVERY_PARAM}=${DELIVERED_ORDER}`);
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toContain('text/markdown');
+    await expect(response.text()).resolves.toBe(DELIVERED_REPORT.markdown);
+  });
+
+  it('does not offer the readable form as a file to save', async () => {
+    const base = await serve(
+      REACHABLE,
+      badgesThatSay(LEGIT_VERDICT),
+      undefined,
+      deliveriesHoldingOne(),
+    );
+
+    const response = await fetch(`${base}/delivery/view?${DELIVERY_PARAM}=${DELIVERED_ORDER}`);
+
+    expect(response.headers.get('content-disposition')).toBeNull();
+  });
+
+  it('serves the keepable form as a file to save, named after its order', async () => {
+    const base = await serve(
+      REACHABLE,
+      badgesThatSay(LEGIT_VERDICT),
+      undefined,
+      deliveriesHoldingOne(),
+    );
+
+    const response = await fetch(`${base}/delivery/download?${DELIVERY_PARAM}=${DELIVERED_ORDER}`);
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toContain('application/json');
+    // The header is what makes a browser save rather than display, because the
+    // handle is cross-origin from the page and `download` is inert there.
+    expect(response.headers.get('content-disposition')).toBe(
+      `attachment; filename="voxel-guard-report-${DELIVERED_ORDER}.json"`,
+    );
+  });
+
+  it('serves the keepable form’s exact bytes', async () => {
+    const base = await serve(
+      REACHABLE,
+      badgesThatSay(LEGIT_VERDICT),
+      undefined,
+      deliveriesHoldingOne(),
+    );
+
+    const response = await fetch(`${base}/delivery/download?${DELIVERY_PARAM}=${DELIVERED_ORDER}`);
+
+    await expect(response.text()).resolves.toBe(DELIVERED_REPORT.json);
+  });
+
+  it.each(['/delivery/view', '/delivery/download'])(
+    'serves nothing at %s for a reference nothing is held for',
+    async (path: string) => {
+      const base = await serve(
+        REACHABLE,
+        badgesThatSay(LEGIT_VERDICT),
+        undefined,
+        deliveriesHoldingOne(),
+      );
+
+      const response = await fetch(`${base}${path}?${DELIVERY_PARAM}=ord_nothing`);
+
+      expect(response.status).toBe(404);
+      const body = (await response.json()) as { readonly error: string };
+      // Names nothing else the server holds.
+      expect(body.error).not.toContain(DELIVERED_ORDER);
+      expect(body.error).not.toContain(DELIVERED_REPORT.markdown);
+    },
+  );
+
+  it.each(['/delivery/view', '/delivery/download'])(
+    'serves nothing at %s when no reference is given at all',
+    async (path: string) => {
+      const base = await serve(
+        REACHABLE,
+        badgesThatSay(LEGIT_VERDICT),
+        undefined,
+        deliveriesHoldingOne(),
+      );
+
+      expect((await fetch(`${base}${path}`)).status).toBe(404);
+    },
+  );
+
+  it.each(['/delivery/view', '/delivery/download'])(
+    'is a read at %s, and is not forced to be a POST',
+    async (path: string) => {
+      const base = await serve(
+        REACHABLE,
+        badgesThatSay(LEGIT_VERDICT),
+        undefined,
+        deliveriesHoldingOne(),
+      );
+
+      // A plain GET is the whole point: a browser opens the handle directly.
+      const read = await fetch(`${base}${path}?${DELIVERY_PARAM}=${DELIVERED_ORDER}`);
+      const posted = await fetch(`${base}${path}`, { method: 'POST' });
+
+      expect(read.status).toBe(200);
+      expect(posted.status).toBe(405);
+    },
+  );
+
+  it('says plainly when nothing is wired to deliver with', async () => {
+    const base = await serve();
+
+    expect((await fetch(`${base}/delivery/view?${DELIVERY_PARAM}=${DELIVERED_ORDER}`)).status).toBe(
+      503,
+    );
+  });
+});
+
+describe('the delivery paths and the one allowed origin', () => {
+  it.each(['/delivery', '/delivery/view', '/delivery/download'])(
+    'answers the preflight for %s with the one origin',
+    async (path: string) => {
+      const base = await serve(
+        REACHABLE,
+        badgesThatSay(LEGIT_VERDICT),
+        undefined,
+        deliveriesHoldingOne(),
+      );
+
+      const response = await fetch(`${base}${path}`, {
+        method: 'OPTIONS',
+        headers: { origin: SETTINGS.webOrigin },
+      });
+
+      expect(response.status).toBe(204);
+      expect(response.headers.get('access-control-allow-origin')).toBe(SETTINGS.webOrigin);
+      expect(response.headers.get('access-control-allow-methods')).toContain('GET');
+      expect(response.headers.get('access-control-allow-methods')).toContain('POST');
+    },
+  );
+
+  it.each(['/delivery', '/delivery/view', '/delivery/download'])(
+    'permits no other origin at %s',
+    async (path: string) => {
+      const base = await serve(
+        REACHABLE,
+        badgesThatSay(LEGIT_VERDICT),
+        undefined,
+        deliveriesHoldingOne(),
+      );
+
+      const response = await fetch(`${base}${path}`, {
+        method: 'OPTIONS',
+        headers: { origin: 'http://somewhere.else' },
+      });
+
+      // Never `*`: an origin we do not know is simply not answered with a
+      // permission, which is what makes the browser refuse it.
+      expect(response.headers.get('access-control-allow-origin')).toBeNull();
+    },
+  );
+
+  it('answers with paths that name no host, port or scheme', async () => {
+    const base = await serve(
+      REACHABLE,
+      badgesThatSay(LEGIT_VERDICT),
+      undefined,
+      deliveriesHoldingOne(),
+    );
+
+    const answered = (await (await askDelivery(base, { order: DELIVERED_ORDER })).json()) as {
+      readonly delivery: { readonly viewPath: string; readonly downloadPath: string };
+    };
+
+    for (const path of [answered.delivery.viewPath, answered.delivery.downloadPath]) {
+      expect(path.startsWith('/')).toBe(true);
+      expect(path).not.toContain('://');
+      expect(path).not.toContain(LISTEN_ADDRESS);
+    }
+  });
+});
+
+describe('reading a delivery request on its own', () => {
+  it('accepts the order alone', () => {
+    expect(readDeliveryRequest('{"order":"ord_1"}')).toEqual({ order: 'ord_1' });
+  });
+
+  it('rejects anything alongside it, naming the field and never a value', () => {
+    const read = readDeliveryRequest('{"order":"ord_1","markdown":"SECRETISH"}');
+    if (!('rejected' in read)) {
+      throw new Error('expected a rejection');
+    }
+
+    expect(read.rejected).toContain('markdown');
+    expect(read.rejected).not.toContain('SECRETISH');
   });
 });

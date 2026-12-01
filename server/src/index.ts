@@ -9,6 +9,7 @@
 import { createBadgeCheck } from './badge-check.js';
 import { createChainClient } from './chain.js';
 import { describeProblems, readSettings } from './config.js';
+import { createDeliveryService } from './delivery.js';
 import { createHttpServer, LISTEN_ADDRESS } from './http.js';
 import { createPaying } from './paying.js';
 import { createRegistryClient } from '@voxel-guard/concordium-registry';
@@ -34,7 +35,15 @@ if (result.outcome !== 'ok') {
   // race a record that is still being resolved.
   await paying.payments.resolveOutstanding();
 
-  const server = createHttpServer(settings, chain, badges, paying.payments);
+  // Serving out of the very store the paying side writes into, so a delivery
+  // can only ever answer for something that was really bought.
+  const server = createHttpServer(
+    settings,
+    chain,
+    badges,
+    paying.payments,
+    createDeliveryService(paying.reports),
+  );
 
   server.listen(settings.port, LISTEN_ADDRESS, () => {
     // The port and the network are the only setting values permitted here, and
