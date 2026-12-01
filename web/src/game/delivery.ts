@@ -13,6 +13,14 @@ import type { OrderRef } from './ids';
 /**
  * A delivery the player can view and download. The game core treats every
  * field as opaque text and never inspects or interprets it.
+ *
+ * **Not the same type as the wire's `ServedDelivery`, on purpose.** The server
+ * answers where each form is *relative to itself*, and the service layer
+ * resolves those paths against the address it reaches the server at before a
+ * delivery ever gets here. So these are handles a browser can open, where the
+ * wire's are paths that still need resolving — and the game core stays unable
+ * to tell where a delivery came from, which is the point. The mapping lives in
+ * `services`, next to the thing that knows the server's address.
  */
 export type Delivery = {
   /** Identifies this delivery. Opaque text. */

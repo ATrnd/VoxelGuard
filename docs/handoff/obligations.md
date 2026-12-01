@@ -4,8 +4,18 @@
 
 - **`main.ts` is half wired** — the dev direction only.
 - **Orders do not survive a page reload.**
-- **Delivery's result type is not shared yet** — it has no `shared-types` entry,
-  so the browser and the server do not yet agree on it in the compiler.
+- **A stuck pending has no way to become failed.** Since `agent-delivery` §1,
+  every answer after the payment signature has been sent is `pending` rather
+  than `refused`, which is what stops an order being paid for twice. The cost
+  is that a pending with no transaction can never be resolved, so the order is
+  stuck for good — most visibly when a signature is declined and answered with
+  a second `402`, which provably settles nothing. The fix is not to read intent
+  out of a status code: **compute the transaction hash from the signed payload
+  before sending it**, so there is always a hash to ask the chain about, and
+  once the payload's expiry has passed with no such transaction on chain,
+  resolve it as `failed` — at that point it can never settle, so saying so
+  claims nothing about money that is not already true. Not built; recorded here
+  deliberately.
 - **The EUDemo price lives in two places** — `server/src/price.ts` and the
   harness's `payAmountFor` — because the browser cannot import the server. Safe
   only because `/pay` refuses a mismatch loudly. Removing the duplicate means

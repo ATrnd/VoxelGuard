@@ -46,4 +46,16 @@ already exists on the other side.
 | type                 | what it is                                                  |
 | -------------------- | ----------------------------------------------------------- |
 | `VerificationResult` | what a verification found: passed, failed, or could not run |
+| `PaymentRequest`     | what the browser sends in order to pay                      |
+| `PaymentOutcome`     | how a payment ended, including pending and unknown          |
+| `DeliveryRequest`    | what the browser sends in order to collect a delivery       |
+| `DeliveryAnswer`     | whether the delivery can be served, or why not              |
+| `ServedDelivery`     | a delivery's reference, and each form's path on the server  |
+| `Price`              | an amount in EUDemo's smallest unit, with its asset         |
 | `AgentTokenId`       | an agent's claimed on-chain token, opaque                   |
+
+`ServedDelivery` names **paths**, not URLs, and that is load-bearing: the
+server says where each form is relative to itself and the caller resolves it,
+so the server never has to be told its own public address. The game's own
+`Delivery` carries resolved handles instead, which is why it is a separate type
+in `web/src/game` rather than this one.
