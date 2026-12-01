@@ -21,20 +21,19 @@
   only because `/pay` refuses a mismatch loudly. Removing the duplicate means
   moving the price into `shared-types` or behind a route.
 
-## Owed to `agent-delivery`
-
-- **The socket-level paid handover has never run.** §7's merchant and §8's live
-  checks cover the paid path at the delivery seam and the payment check against
-  the real chain, but a payment has never been made _through_ the agent over a
-  real socket: the x402 client scheme needs a node to read the payer's nonce
-  before it can sign, so it cannot be done in a test. It moves to
-  `agent-delivery`, whose by-hand browser round pays and delivers over real
-  sockets — the one place it can be exercised end to end. Recorded in
-  `openspec/changes/merchant-agent/tasks.md` 7.3.
-- **The server's order parameter is asserted only in a unit test.** §8 found
-  that the server bought from the agent without naming an order, which the
-  agent now refuses; the fix is pinned by `server/src/paying.test.ts` and will
-  first be exercised for real in that same browser round.
+- **Order references restart at `order-1` in every session**, so a new
+  session's first order always collides with whatever the ledger already holds
+  for that name. It cost the `agent-delivery` by-hand round a wasted press: the
+  first paid attempt was refused as already attempted — correctly, and without
+  spending — because an earlier live payment had used `order-1`. The generator
+  is `newOrderRef` in `web/src/dev/fake-services.ts`, three lines of a counter;
+  making it unique per session (random or time-based) is small, but **34 test
+  assertions depend on the literal `order-1`**, 29 of them in
+  `round-page.test.ts` where the page is driven by `[data-order="order-1"]`.
+  So the work is the test refactor, not the generator: those assertions have to
+  discover the reference from the runtime instead of naming it. Worth doing
+  together with "orders do not survive a page reload", since persisting an
+  order implies a reference stable and unique enough to persist under.
 
 ## Owed before production
 

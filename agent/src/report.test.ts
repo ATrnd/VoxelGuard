@@ -501,3 +501,62 @@ describe('a report with no AI summary', () => {
     expect(data.figures.window).toBeDefined();
   });
 });
+
+describe('the finalization figure says whose count it is', () => {
+  /**
+   * **This figure is a node-session counter, not a chain total.**
+   *
+   * Found by hand: a report read 52,070 where a sample eight days earlier read
+   * 3,577,021, and a counter labelled "rounds completed" must not go
+   * backwards. Measured against the live testnet node, `finalizationCount`
+   * read 52,379 while `blocksReceivedCount` read 52,450 and the finalized
+   * height read 51,548,018 — so it counts what *this node* has finalized since
+   * it started, which is 0.1% of the chain's life.
+   *
+   * The figure was right and the label was wrong, so the label changed. These
+   * hold it to that, because the honest reading is not recoverable from the
+   * number alone.
+   */
+  it('attributes the count to the node rather than to the chain', () => {
+    const { markdown } = buildReport(SUBJECT, EVERYTHING);
+
+    expect(markdown).toContain('Finalizations seen by this node');
+  });
+
+  it('never calls it completed, a total, or the chain’s own', () => {
+    const { markdown } = buildReport(SUBJECT, EVERYTHING);
+    const line = markdown.split('\n').find((text) => text.includes('3,577,021'));
+    if (line === undefined) {
+      throw new Error('expected the finalization figure to appear in the report');
+    }
+
+    // Any of these would promise a number that only ever grows.
+    for (const misleading of ['rounds completed', 'completed', 'total', "chain's life"]) {
+      expect(line.toLowerCase()).not.toContain(misleading.toLowerCase());
+    }
+  });
+
+  it('presents a smaller count than a previous report without contradicting itself', () => {
+    // The restart case, which is what made this wrong in the first place.
+    const earlier = buildReport(SUBJECT, EVERYTHING);
+    const afterRestart = buildReport(SUBJECT, {
+      ...EVERYTHING,
+      chain: { ...CHAIN, finalizationCount: '52070' },
+    });
+
+    expect(earlier.markdown).toContain('3,577,021');
+    expect(afterRestart.markdown).toContain('52,070');
+    // Both are true statements about the node that answered, so neither needs
+    // to be larger than the other.
+    expect(afterRestart.markdown).toContain('Finalizations seen by this node');
+  });
+
+  it('keeps the figure in the data form under its own unchanged name', () => {
+    // Only the label moved. A reader parsing the keepable form sees exactly
+    // what it saw before, which is what "nothing else in the report changed"
+    // means.
+    const data = dataOf(buildReport(SUBJECT, EVERYTHING));
+
+    expect(data.figures.chain?.finalizationCount).toBe('3577021');
+  });
+});

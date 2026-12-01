@@ -19,6 +19,8 @@
 
 import { spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -44,6 +46,27 @@ const GOOD = {
   CCD_PAYMENT_CAP_ATOMIC: '5000000',
   AGENT_URL: 'http://127.0.0.1:8788',
 };
+
+/**
+ * A port nothing is listening on.
+ *
+ * Bound on 0 and closed again, so the operating system chooses one that is
+ * genuinely free rather than the test hoping a number is. The same approach
+ * `payer.test.ts` uses, and for the same reason.
+ */
+async function freePort(): Promise<number> {
+  const probe = createServer();
+  await new Promise<void>((resolve) => {
+    probe.listen(0, '127.0.0.1', resolve);
+  });
+  const { port } = probe.address() as AddressInfo;
+  await new Promise<void>((resolve) => {
+    probe.close(() => {
+      resolve();
+    });
+  });
+  return port;
+}
 
 let child: ChildProcess | undefined;
 
@@ -104,8 +127,18 @@ describe('a bad configuration', () => {
 
 describe('a good configuration', () => {
   it('listens on the local machine and answers health', async () => {
-    const port = '8792';
-    const { output } = start({ ...GOOD, PORT: port });
+    // **Both ports are picked, not named.** This case starts a real server,
+    // and a real server also binds a facilitator on `CCD_FACILITATOR_PORT`,
+    // which defaults to 8789. Hard-coding either meant the test failed with
+    // `EADDRINUSE` whenever a dev server was already running — which is the
+    // normal state while working on the project, so `npm run check` failed for
+    // a reason that had nothing to do with the change being checked.
+    const port = String(await freePort());
+    const { output } = start({
+      ...GOOD,
+      PORT: port,
+      CCD_FACILITATOR_PORT: String(await freePort()),
+    });
 
     // Wait for the line that says it is up, rather than guessing at a delay.
     const deadline = Date.now() + 15000;

@@ -44,7 +44,25 @@ export type ChainFigures = {
   readonly finalizedHeight: string;
   /** How many blocks are produced but not yet final. Usually one or two. */
   readonly awaitingFinalization: string;
-  /** Finalization rounds completed over the chain's life. */
+  /**
+   * How many finalizations **this node** has seen since it started.
+   *
+   * **Not a chain-lifetime total, however much the name suggests one.** The
+   * SDK documents it only as "Number of finalizations", and it sits beside
+   * `blocksReceivedCount` and `blocksVerifiedCount`, which are node-session
+   * counters by nature — a node that joined yesterday cannot have *received*
+   * every historical block.
+   *
+   * Measured rather than assumed: against the live testnet node this read
+   * 52,379 while `blocksReceivedCount` read 52,450 and the finalized height
+   * read 51,548,018. A chain-lifetime figure would be the order of the height;
+   * 0.1% of it is a node that has been up for about fifty thousand blocks.
+   *
+   * It therefore **goes backwards** whenever the node restarts or a different
+   * one answers, which is how this was found: a report read 52,070 where a
+   * sample eight days earlier read 3,577,021. The figure is honest; the label
+   * calling it "rounds completed" was not, so the label changed.
+   */
   readonly finalizationCount: string;
   /** When this chain started, as an ISO date. */
   readonly genesis: string;

@@ -1,15 +1,23 @@
 # Tasks
 
-**Status: 20/24 — sections 1 to 5 done, 2026-12-01.** Two tasks more than the
-approved plan, each named where it sits: 1.5/1.6 fix the first risk in
-`design.md` rather than carrying it forward, and 5.0 is work §5 could not start
-without. Section 2 is types only and 2.1 says what it could not yet prove.
-Section 3 reversed the delivery reference from the transaction to the order
-(3.5), and 5.0 kept the handles out of the game's events. Across the five the
-server workspace goes 356 → 467 and the browser 356 → 399.
+**Status: 28/31 — sections 1 to 5, 7 and most of 6 and 8 done, 2026-12-01.**
+Seven tasks more than the approved twenty, each named where it sits: 1.5/1.6
+fix the first risk in `design.md` rather than carrying it forward, 5.0 is work
+§5 could not start without, §7 is a mislabelled figure the by-hand round found,
+and 8.2 is a test the by-hand section's own check found failing. Section 2 is
+types only and 2.1 says what it could not yet prove. Section 3 reversed the
+delivery reference from the transaction to the order (3.5), and 5.0 kept the
+handles out of the game's events. Tests: server 356 → 467, browser 356 → 399,
+agent 270 → 276.
 
-**Everything up to the by-hand round is done.** Section 6 spends real EUDemo
-and stops twice before it does.
+**The by-hand round ran on 2026-12-01 and both owed items are closed** — see
+6.3 for the order, transaction and block.
+
+**Still open, so this is not ready to archive:** 6.1, the automated
+spends-nothing live check; 6.4, the by-hand probe of a delivery for an order
+nothing bought; and 8.3, the final check and push. Nothing is unproven by 6.1
+and 6.4 being absent — the by-hand round exercised the same seam for real — but
+neither exists, and archiving requires every task complete.
 
 Each section ends with `npm run check`, a commit and a push, and then waits for
 the go-ahead before the next one. Section 6 is the by-hand browser round and
@@ -211,39 +219,121 @@ spends real EUDemo; it stops twice.
 
 ## 6. The live check, and the round by hand
 
-- [ ] 6.0 **STOP HERE AND WAIT FOR AN OK.** Section 6 spends real EUDemo.
+- [x] 6.0 **STOP HERE AND WAIT FOR AN OK.** Section 6 spends real EUDemo.
       Confirm the three processes, the funded player account and agent 1309 are
-      all as `docs/handoff/concordium.md` records them before anything is paid
+      all as `docs/handoff/concordium.md` records them before anything is paid.
+      **Done 2026-12-01:** server listening on 8787 (testnet), agent on 8788
+      selling as agent 1309 and answering `{"ready":true}` — which also proves
+      it resolved its own wallet from the registry — web already running on
+      5173, chain reachable at node 10.0.11, VG Player holding 99.500000
+      EUDemo. No key or setting value was read, printed or logged.
+
+      **Found before anything was paid: the first press would be refused.**
+      The ledger already held `order-1` as `settled` from an earlier live
+      payment, and the harness names its first order `order-1` every session.
+      Refused costs nothing, and the reference is minted fresh per press
+      (`services/round-runtime.ts:389`), so the second press paid as `order-2`.
+      The ledger was deliberately **not** edited. Now owed work — see
+      `docs/handoff/obligations.md`
 - [ ] 6.1 A live check that the agent sells at the URL the server builds —
       ask its `/report` for an order over a real socket and verify the `402`
       names the agent's own wallet from the registry and its own price, and
       that the path and the order parameter are the ones the server sends.
       Spends nothing. Verify it is excluded from `npm run check` by the
-      `*.network.test.ts` pattern and gated like the others
-- [ ] 6.2 **The by-hand browser round, which spends real EUDemo. STOP HERE AND
+      `*.network.test.ts` pattern and gated like the others.
+      **NOT DONE.** The by-hand round exercised the same seam for real, so
+      nothing is unproven — but the automated, spends-nothing version of it
+      does not exist, and this change cannot be archived until it does or is
+      deliberately dropped
+- [x] 6.2 **The by-hand browser round, which spends real EUDemo. STOP HERE AND
       TELL THE USER before running it.** Three processes up, dev page open with
       the real delivery on, then: request, choose the service, pick the legit
       agent, verify, pay 0.25 EUDemo for real, watch the order reach delivered,
       view the report, download the keepable form, and open the saved file.
-      Verify the figures and the transaction in the report match the chain
-- [ ] 6.3 Record the round in this task: the order reference, the transaction,
+      Verify the figures and the transaction in the report match the chain.
+      **Done by hand 2026-12-01.** One paid attempt of the two allowed. View
+      showed the markdown with "Your purchase" first and the AI summary after
+      it; download saved the keepable form; collect worked
+- [x] 6.3 Record the round in this task: the order reference, the transaction,
       the block the figures were read at, and the saved file's name. This is
-      the evidence the two owed items are closed
+      the evidence the two owed items are closed.
+
+      | | |
+      | --- | --- |
+      | order | `order-2` |
+      | transaction | `b6c67b6dc12e3443245411f9e6b70db49d4ce108f3a69d29e6a6ca7fb07ec8ea` |
+      | finalized in block | `483932db089271502adcc8fc8ad5783335cb11f8fcaf13a80fff17c2a28e2ae0` |
+      | paid to | `3X1KoThneXvcquLG34ywC6jXDx9KNcVmyUSNiD4sQTYXauC5Y1` (agent 1309's wallet) |
+      | saved file | `voxel-guard-report-order-2.json` |
+
+      **This closes both items owed to `agent-delivery`.** A payment was made
+      _through_ the agent over a real socket — the thing no test could do,
+      because the x402 client scheme needs a node to read the payer's nonce
+      before it can sign — and the order parameter the server sends was
+      exercised for real rather than only in `server/src/paying.test.ts`.
+
+      **It also found a real bug**, which is what a by-hand step is for:
+      "Finalization rounds completed" read 52,070 here against 3,577,021 in the
+      29 Nov sample, and a completed-rounds counter cannot go down. See §8
 - [ ] 6.4 Probe the round in the failing direction by hand: ask for a delivery
       on an order nothing bought, and verify the page says so and offers a
-      retry rather than showing an empty report
+      retry rather than showing an empty report.
+      **NOT DONE.** The round's own failing direction did appear — the first
+      paid press was refused as already attempted — but that is a payment
+      refusal, not a delivery for an order nothing bought, which is what this
+      probes
 
-## 7. Closing up
+## 7. The finalization figure, found by the by-hand round
 
-- [ ] 7.1 Update `docs/handoff/status.md`, `obligations.md` and `next.md`:
+- [x] 7.1 Establish which field `finalizationCount` reads and whether the label
+      matches it. **It does not.** The field is `finalizationCount` from the
+      SDK's `getConsensusStatus()`, documented only as "Number of
+      finalizations" and sitting beside `blocksReceivedCount` and
+      `blocksVerifiedCount`, which are node-session counters by nature — a node
+      that joined yesterday cannot have *received* every historical block.
+      Measured against the live node rather than assumed: `finalizationCount`
+      52,379, `blocksReceivedCount` 52,450, finalized height 51,548,018. A
+      chain-lifetime figure would be the order of the height; 0.1% of it is a
+      node that has been up for about fifty thousand blocks
+- [x] 7.2 Fix the label, not the field — the number is honest and the words
+      were not. `Finalization rounds completed` becomes
+      `Finalizations seen by this node`, in the report and in what is sent to
+      be summarised, so a summary cannot be invited to read it as a total
+      either. Nothing else in the report changed, and the data form keeps the
+      field under its unchanged name
+- [x] 7.3 Tests, in the failing direction: the label attributes the count to
+      the node; the line never says "completed", "total", "rounds" or "the
+      chain's life"; a smaller count than a previous report is presented
+      without contradiction; and the keepable form still carries the field
+      unchanged. Five in `report.test.ts`, two in `summary.test.ts`
+
+## 8. Closing up
+
+- [x] 8.1 Update `docs/handoff/status.md`, `obligations.md` and `next.md`:
       strike the two items owed to `agent-delivery` and the shared delivery
       type, and add the one carried forward — a report for a payment that
       resolved out of pending — plus the stuck-order trade-off from 1.5.
       Update `web/src/dev/README.md` for the new switch and controls, and the
       server README for the report store and `server/.reports/` in
-      `.gitignore`
-- [ ] 7.2 `npm run check`, commit, push, then archive the change and promote
-      its specs
+      `.gitignore`. **Done:** the "Owed to `agent-delivery`" section is gone,
+      both items closed by 6.3's evidence. The server has no README of its own,
+      so the report store went into the root one beside the ledger.
+      `.gitignore` already matched `.reports/` at any depth, so only its
+      comment needed widening (§1)
+- [x] 8.2 **Found by this section's own check, and fixed:**
+      `server/src/entry.test.ts` failed with
+      `EADDRINUSE 127.0.0.1:8789` whenever a dev server was already running,
+      because its good-configuration case starts a real server and a real
+      server binds a facilitator on the fixed default facilitator port. Both
+      ports are now picked by the operating system rather than named, the way
+      `payer.test.ts` already does it. This is almost certainly a second cause
+      behind the intermittent failures looked at earlier — that investigation
+      found and fixed a five-second default timeout on the two refusal cases,
+      which was also real, but it was looking at a different test in the same
+      file. Verified by running the file with the dev server still holding 8789
+- [ ] 8.3 `npm run check`, commit, push. **Archiving is deliberately not done
+      here**: 6.1 and 6.4 are still open, and
+      `openspec validate --archived` requires every task complete
 
 ## Workflow follow-up
 

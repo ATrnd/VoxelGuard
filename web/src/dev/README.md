@@ -106,6 +106,52 @@ this switch does not touch them.
 An order can only be paid once. The ledger survives a restart, so paying the
 same order again is refused — start a new round for a new order.
 
+**Order references restart at `order-1` every session**, so the first paid
+press often lands on a name the ledger already holds and is refused as already
+attempted. It costs nothing — a refusal happens before anything is signed — and
+the next press mints `order-2` and goes through. Owed work; see
+`docs/handoff/obligations.md`.
+
+### Collecting the real report
+
+Tick **collect the real report from the server** and the delivery is collected
+from the server instead of the stand-in, so the round ends in the report the
+agent actually produced. **It spends nothing of its own** — the report was
+bought when the order was paid for, and this only decides who is asked to hand
+it over.
+
+It needs **pay for real**, which needs **verify for real**, so the three
+switches move together: ticking this one turns both on, and turning either off
+turns this one off. The reason is plainer than the payment coupling — the
+server can only deliver an order it actually bought, so collecting for real
+after a stood-in payment would ask about an order the server has never heard of
+and fail every time. The session refuses that combination outright rather than
+presenting a misconfiguration as a delivery failure.
+
+**Change switches before you start a round, not during one.** Toggling any of
+them builds a fresh session, which resets the order counter.
+
+### Viewing and downloading a delivered report
+
+An order the runtime reports a delivery for gets two extra controls:
+
+- **view report** fetches the readable form at the handle the runtime gave and
+  shows it as plain text under the readout. Unrendered on purpose: this page
+  has no markdown renderer and no stylesheet, and a truncation is visible in
+  plain text where it would hide inside a rendered heading.
+- **download report** is an ordinary link at the handle, so the browser does
+  the saving. The server's `content-disposition` names the file
+  `voxel-guard-report-<order>.json`.
+
+Neither appears for an order that is unpaid, awaiting delivery or failed —
+there is no delivery to offer, which is not the page deciding anything. Both
+stay after the order is collected. A delivery that failed says why and still
+offers **retry delivery**.
+
+The handles are opaque to the page: the server answers where each form is
+relative to itself, the service layer resolves that against the server's
+address, and the page simply opens what it was handed.
+
 ### What it is not
 
 It is a developer harness, not the game. It is deliberately not the roadmap bar,

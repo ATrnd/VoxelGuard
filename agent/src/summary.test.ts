@@ -334,3 +334,28 @@ describe('the deadline', () => {
     }
   });
 });
+
+describe('the finalization figure is described to the model as a node count', () => {
+  /**
+   * The same correction as the report's label, in the one other place the
+   * figure is put into words. What goes to the model must not call it
+   * "completed" either: a summary told it was a count of completed rounds
+   * could reasonably write that the chain has finalized fifty thousand
+   * rounds, which is wrong by three orders of magnitude.
+   */
+  it('attributes the count to the node', () => {
+    expect(buildSummaryPrompt({ chain: CHAIN })).toContain('finalizations seen by this node');
+  });
+
+  it('never offers it as completed or as a total', () => {
+    const prompt = buildSummaryPrompt({ chain: CHAIN });
+    const line = prompt.split('\n').find((text) => text.includes(CHAIN.finalizationCount));
+    if (line === undefined) {
+      throw new Error('expected the finalization figure in the prompt');
+    }
+
+    for (const misleading of ['completed', 'total', 'rounds']) {
+      expect(line.toLowerCase()).not.toContain(misleading);
+    }
+  });
+});

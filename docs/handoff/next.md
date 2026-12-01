@@ -1,25 +1,22 @@
 # The next changes, in order
 
-## 1. `agent-delivery` — `merchant-agent` part two, not yet proposed
+## 1. Finish `agent-delivery` — two tasks, then archive
 
-The real delivery port through the server to the agent, the dev page's view and
-download, and a round that ends in a real report. **This is the half that needs
-the by-hand browser step**, and it is where two things get exercised for the
-first time: a payment made _through_ the agent over a real socket, and the
-order parameter the server now sends with it. Both are in
-`handoff/obligations.md` under "Owed to `agent-delivery`".
+The change is built and its by-hand round ran on 2026-12-01: 0.25 EUDemo paid
+for real, the real report viewed and downloaded. Both items it owed are closed.
+**Two tasks are still open and it cannot be archived until they are settled:**
 
-What it builds on, all archived in `2026-11-30-merchant-agent`: the agent is a
-running process on its own loopback port, it states its own price, and it
-establishes its own payment on the chain before parting with a report. The
-capabilities it added are `merchant-agent` and `market-data-report` in
-`openspec/specs/`.
+- **6.1** — an automated live check that the agent sells at the URL the server
+  builds: ask its `/report` for an order over a real socket and assert the
+  `402` names the agent's own wallet from the registry and its own price.
+  Spends nothing. Excluded from `npm run check` by the `*.network.test.ts`
+  pattern.
+- **6.4** — the by-hand probe of a delivery for an order nothing bought: the
+  page should say so and offer a retry rather than show an empty report.
 
-— `agent-delivery`, not yet written
-
-The real delivery port through the server to the agent, the dev page's view and
-download, and a round that ends in a real report. This is the half that needs a
-by-hand browser step.
+Neither leaves anything unproven — the by-hand round exercised the same seam
+for real — but neither exists. Either do them or drop them deliberately;
+`openspec validate --archived` requires every task complete.
 
 ## 2. The hash-chained log, and its anchor
 

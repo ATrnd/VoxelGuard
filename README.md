@@ -99,6 +99,20 @@ EUDemo** and needs the four paying settings filled in, not placeholders. The two
 switches move together: the server verifies the agent again before it pays, so
 paying for real requires verifying for real. See `web/src/dev/README.md`.
 
+To end the round in the report the agent really produced, tick **collect the
+real report from the server**. It spends nothing of its own — the report is
+bought when the order is paid for, so this only decides who hands it over — but
+it needs **pay for real**, and so all three switches move together. A delivered
+order then offers **view report** and **download report**; the latter saves
+`voxel-guard-report-<order>.json`.
+
+The server keeps every report it buys in `server/.reports/`, one file per order,
+beside the payment ledger in `server/.payments.jsonl`. Both are local runtime
+state and gitignored. The store is on disk rather than in memory because the
+agent sells nothing for free: a report lost on a restart is 0.25 EUDemo that
+cannot be spent again, since the ledger correctly refuses to pay a settled
+order twice.
+
 Each cast member claims its own on-chain token, so against the real server the
 **claimed token decides the verdict** — the cast's role is ignored, because the
 answer comes from the chain:

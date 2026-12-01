@@ -150,7 +150,10 @@ function promptLines(figures: ReportFigures): readonly string[] {
       `- blocks produced so far: ${chain.bestHeight}`,
       `- blocks finalized, meaning irreversible: ${chain.finalizedHeight}`,
       `- blocks produced but not yet finalized: ${chain.awaitingFinalization}`,
-      `- finalization rounds completed: ${chain.finalizationCount}`,
+      // Named as a node observation here too. What is sent to be summarised
+      // must not say "completed" either, or the summary would be invited to
+      // read it as a chain-lifetime total.
+      `- finalizations seen by this node: ${chain.finalizationCount}`,
       `- the chain has been running since: ${chain.genesis.slice(0, 10)}`,
       `- protocol version: ${chain.protocolVersion}`,
       '',

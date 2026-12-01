@@ -5,19 +5,21 @@ Read this page first, then only the topic files your task needs.
 ## Where it stands
 
 The game core is complete as pure logic, a runtime drives it, and **a whole
-round has been played by hand with real money in the middle**. The selling
-agent is now its own process: it states its own price and establishes its own
-payment on the chain before parting with a report. No delivery wiring, no log,
-no player-facing UI.
+round has been played by hand, ending in a real report the player viewed and
+downloaded**. The selling agent is its own process: it states its own price and
+establishes its own payment on the chain before parting with a report, and the
+delivery port now runs from the browser through the server to it. No log, no
+player-facing UI.
 
-17 capabilities and 190 requirements in `openspec/specs/`, 1002 tests, 16
-changes archived, no active change.
+17 capabilities and 190 promoted requirements in `openspec/specs/`, 1162 tests,
+16 changes archived, and `agent-delivery` active.
 
 ## The next change
 
-**`agent-delivery`**, not yet proposed: the real delivery port through the
-server to the agent, and the browser round that pays and delivers over real
-sockets.
+**Finish `agent-delivery`.** It is built and its by-hand round ran on
+2026-12-01 — 0.25 EUDemo paid for real, the real report viewed and downloaded,
+both owed items closed. Two tasks are deliberately still open, so it is not
+ready to archive: see `handoff/next.md`.
 
 ## Topic files
 

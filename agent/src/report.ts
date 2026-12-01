@@ -180,7 +180,11 @@ function chainSection(chain: NonNullable<ReportFigures['chain']>): readonly stri
     row('Blocks produced so far', grouped(chain.bestHeight), at),
     row('Blocks finalized (irreversible)', grouped(chain.finalizedHeight), at),
     row('Awaiting finalization', `${chain.awaitingFinalization} block(s)`, at),
-    row('Finalization rounds completed', grouped(chain.finalizationCount), at),
+    // **Not a total, and the label has to say so.** See `figures.ts` — this is
+    // what the node has finalized since *it* started, not what the chain has
+    // ever finalized, so it goes down whenever the node is restarted or
+    // another one answers.
+    row('Finalizations seen by this node', grouped(chain.finalizationCount), at),
     row('Chain running since', `${chain.genesis.slice(0, 10)} (${grouped(String(days))} days)`, at),
     row('Protocol version', chain.protocolVersion, at),
     '',
