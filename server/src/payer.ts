@@ -73,7 +73,13 @@ export type PayerLimits = {
   readonly capAtomic: string;
 };
 
-/** What a payment attempt produced, as a value. */
+/**
+ * What a payment attempt produced, as a value.
+ *
+ * **Three outcomes, and the signature is what divides them.** `refused` is
+ * reserved for answers received before anything was signed; every outcome
+ * after the signature went out is either `paid` or `pending`. See `buy`.
+ */
 export type PaidResponse =
   | {
       readonly outcome: 'paid';
@@ -81,18 +87,37 @@ export type PaidResponse =
       readonly transaction: string;
       readonly body: unknown;
     }
+  | {
+      readonly outcome: 'pending';
+      /**
+       * The transaction, when the merchant reported one, and `null` when it
+       * did not.
+       *
+       * Recoverable more often than it looks: the agent attaches the
+       * settlement headers to its own refusal, so a purchase that was paid for
+       * and then declined still names the transaction it was paid with — which
+       * is what lets the chain settle the question later.
+       */
+      readonly transaction: string | null;
+      readonly reason: string;
+    }
   | { readonly outcome: 'refused'; readonly reason: string };
 
 /** Short, written by us. Never a library message, which can carry an address. */
 const REASONS = {
   noDemand: 'the merchant did not demand a payment',
   refusedDemand: 'the payment demand was refused before anything was signed',
-  notSettled: 'the merchant did not report a settled payment',
   // Names the agent, because since the merchant moved out of this process this
   // is overwhelmingly "the agent is not running" — and that is something a
   // person can act on, where "the merchant could not be reached" left them
   // guessing which of three services to look at.
   unreachable: 'the merchant agent could not be reached — check that it is running',
+
+  // Below here the signature has been sent, so none of these may be a refusal:
+  // the value may have moved, and only the chain can say.
+  noAnswer: 'the payment was sent and no answer came back, so whether it moved is not known',
+  notHandedOver: 'the payment was sent and the merchant did not hand over what was paid for',
+  noTransaction: 'the payment was sent and the merchant reported no transaction to confirm it',
 } as const;
 
 /**
@@ -132,11 +157,45 @@ export function createPayerClient(
 }
 
 /**
+ * Read the transaction out of a settlement header, or `null` if there is none.
+ *
+ * Read from any answer, not only a successful one, because the agent attaches
+ * the settlement headers to its own refusal — so this is what turns "paid and
+ * then declined" into a pending the chain can resolve rather than a dead end.
+ */
+function transactionReported(answer: Response): string | null {
+  const reported = answer.headers.get(PAYMENT_RESPONSE_HEADER);
+  if (reported === null) {
+    return null;
+  }
+
+  let transaction: string | undefined;
+  try {
+    transaction = decodePaymentResponseHeader(reported).transaction;
+  } catch {
+    // An undecodable header is no transaction. It is never an error here: the
+    // caller is deciding what to do about money, not parsing.
+    return null;
+  }
+
+  return transaction === undefined || transaction === '' ? null : transaction;
+}
+
+/**
  * Buy a resource: ask, get `402`, sign, ask again.
  *
  * A real HTTP round trip both times. `fetch` is injectable so a test can run
  * it over a real socket against a real merchant, which is the only way a
  * header that never arrives gets caught.
+ *
+ * **The second `fetcher` call is the dividing line.** Everything before it can
+ * be refused, because no signature exists yet and another attempt is safe.
+ * Everything from it onwards is pending at worst, never refused: `refused`
+ * means "never submitted at all" to the ledger, which is the one stage an
+ * order may be attempted again from, so refusing an answer that arrived after
+ * the signature went out is how an order gets paid for twice. The agent
+ * settles *before* it delivers, so that answer really can be a `503` for money
+ * that has already moved.
  */
 export async function buy(
   client: x402Client,
@@ -184,21 +243,36 @@ export async function buy(
       headers: { [PAYMENT_SIGNATURE_HEADER]: encodePaymentSignatureHeader(payload) },
     });
   } catch {
-    return { outcome: 'refused', reason: REASONS.unreachable };
+    // The signature went out and nothing came back. The merchant may have
+    // received it, settled it, and failed on the way to answering — so this is
+    // the one unreachable that is not a refusal.
+    return { outcome: 'pending', transaction: null, reason: REASONS.noAnswer };
   }
+
+  const transaction = transactionReported(paid);
 
   if (!paid.ok) {
-    return { outcome: 'refused', reason: REASONS.notSettled };
+    // Settled and then declined is exactly this: the agent checks the chain
+    // after the money has moved and answers `503` with the settlement headers
+    // still attached, so the transaction usually survives to be resolved.
+    return { outcome: 'pending', transaction, reason: REASONS.notHandedOver };
   }
 
-  const reported = paid.headers.get(PAYMENT_RESPONSE_HEADER);
-  const transaction =
-    reported === null ? '' : (decodePaymentResponseHeader(reported).transaction ?? '');
-  if (transaction === '') {
-    // Answered, but with no transaction to confirm against the chain. Not a
-    // payment this server will call paid.
-    return { outcome: 'refused', reason: REASONS.notSettled };
+  if (transaction === null) {
+    // Answered, with nothing to confirm against the chain. Not paid — and not
+    // refused either, because the signature is already out.
+    return { outcome: 'pending', transaction: null, reason: REASONS.noTransaction };
   }
 
-  return { outcome: 'paid', transaction, body: await paid.json() };
+  let body: unknown;
+  try {
+    body = await paid.json();
+  } catch {
+    // Answered `200` with a settled transaction and a body that is not the
+    // resource. The money moved, so the chain decides; what is certain is that
+    // nothing was handed over.
+    return { outcome: 'pending', transaction, reason: REASONS.notHandedOver };
+  }
+
+  return { outcome: 'paid', transaction, body };
 }

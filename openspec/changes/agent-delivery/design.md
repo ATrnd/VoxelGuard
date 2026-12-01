@@ -73,6 +73,49 @@ separately and later, on purpose (`round-runtime` — "verifying, paying and
 delivering are asked for and answered later"), and because a report that lives
 only in a tab is lost by the reload that orders already do not survive.
 
+### The signature leaving is the line between refused and pending
+
+**Decided while reviewing this plan, and not anticipated by it.** The first
+draft carried this as a risk to be probed and left alone. It is worse than a
+mis-recorded row, so it is fixed here, on the server side only.
+
+`payer.buy` maps every non-200 to `refused` (`server/src/payer.ts:190-201`),
+and `refused` means "never submitted at all" — `ledger.ts:39-41` says so, and
+`BLOCKING` (`ledger.ts:64`) leaves `refused` out, so **a refused record
+permits another attempt**. The agent settles before it delivers and attaches
+the settlement headers to its own refusal (`agent/src/merchant.ts:180-194`), so
+an agent that takes the money and then cannot deliver is recorded by this
+server as never having been paid — and the next attempt pays again. The one
+thing the ledger exists to prevent.
+
+So the dividing line is the signature leaving, not the status code:
+
+- **Before anything is signed** — nothing listening, no demand, an undecodable
+  demand, a demand the spend controls refuse — stays `refused`. No value can
+  have moved, and another attempt is safe and correct.
+- **After the signature has been sent** — any non-200, a 200 carrying no
+  transaction, or no answer arriving at all — is `pending`. The money may have
+  moved, so it is resolved against the chain by `/payment-status` rather than
+  guessed at here.
+
+This is a conformance fix as much as a change: `x402-payment` already requires
+that "a failure is never merely the absence of an answer", and mapping a
+missing answer to a refusal was exactly that.
+
+The transaction is read out of the `PAYMENT-RESPONSE` header even on a non-200,
+because the agent attaches it, which makes the pending resolvable the ordinary
+way. When no transaction can be recovered, the pending is recorded without one
+and the order is stuck rather than retried — `outcomeForRecord` already answers
+"not known" for that case, and `pending-unknown` already blocks another
+attempt. A stuck order beats a double payment, which is the ledger's own rule.
+
+_Alternative considered:_ confirming the recovered transaction against the
+chain inside `buy`, so a settled-but-undelivered purchase could be reported
+`paid` immediately. Rejected because `buy`'s job is to hand money over, not to
+read the chain — `payment.ts` already confirms after submitting, and
+`/payment-status` already resolves what it leaves pending. Teaching a second
+place to confirm would be two answers to one question.
+
 ### The report store is on disk, because losing one costs money
 
 The payment ledger is deliberately not the place for it — `server/src/ledger.ts`
@@ -173,15 +216,16 @@ obvious thing instead.
 
 ## Risks / Trade-offs
 
-- **A settlement whose handover failed may be recorded as a refusal.** The
-  agent settles before it delivers (`agent/src/merchant.ts:174-191`), so a
-  `503` from its own delivery arrives after the money moved — and
-  `payer.buy` maps any non-200 to `refused`, which the server records as
-  "never submitted". That would be a payment the ledger believes did not
-  happen. The hazard predates this change and belongs to the `merchant-agent`
-  seam, but this is the change that can see it, so one task probes it and
-  records what it does today rather than guessing. A fix, if one is needed, is
-  recorded as owed work rather than smuggled in here.
+- **An order can now get stuck where it used to be retried.** The dividing
+  line above is deliberately conservative: a non-200 after the signature went
+  out is pending even when no value moved, and a pending with no recoverable
+  transaction blocks another attempt for that order forever. The clearest case
+  is a signature the facilitator declines, which is answered `402` a second
+  time and provably settles nothing. That order is now stuck rather than
+  retryable. Accepted on purpose — the alternative is reading intent out of a
+  status code on the one path where being wrong costs real money twice — but it
+  is a behaviour change, not a free fix, and the by-hand round in section 6
+  should be read with it in mind.
 - **A pending payment yields no report.** If the chain does not confirm within
   the deadline, the agent's own check refuses and there is no report to keep;
   when `/payment-status` later resolves the payment to settled, delivery still
@@ -213,7 +257,7 @@ tests meaningful and keeps a round playable with no server running.
 
 ## Open Questions
 
-None blocking. Two things are deliberately left for later and recorded as owed
-work rather than decided here: whether a paid-but-undelivered settlement needs
-the `merchant-agent` seam changed, and how a report is obtained for a payment
-that resolved out of pending.
+None blocking. One thing is deliberately left for later and recorded as owed
+work rather than decided here: how a report is obtained for a payment that
+resolved out of pending, which needs the agent asked a second time and so
+cannot be settled on the server side alone.

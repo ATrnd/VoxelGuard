@@ -14,9 +14,11 @@ build/
 # the server's payment ledger — local runtime state, never the repo's
 .payments.jsonl
 
-# the agent's produced reports — one per order, local runtime state. A report
-# is produced for a paid order and kept so a retry returns the same bytes; it
-# is not the repository's, and committing one would commit a purchase.
+# reports, one per order, local runtime state — the agent's as it produced
+# them and the server's as it bought them. Kept so a retry returns the same
+# bytes, and because buying one again costs money. Not the repository's, and
+# committing one would commit a purchase. Matches at any depth, so it covers
+# both `agent/.reports/` and `server/.reports/`.
 .reports/
 
 # tooling caches

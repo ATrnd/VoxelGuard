@@ -1,6 +1,9 @@
 # Tasks
 
-**Status: 0/22 — not started.**
+**Status: 6/23 — section 1 done, 2026-12-01.** Section 1 carries one task more
+than the approved plan: the first risk in `design.md` is fixed here rather than
+carried forward, on the server side only, and 1.6 proves it. 59 new tests; the
+server workspace goes 356 → 415.
 
 Each section ends with `npm run check`, a commit and a push, and then waits for
 the go-ahead before the next one. Section 6 is the by-hand browser round and
@@ -8,27 +11,55 @@ spends real EUDemo; it stops twice.
 
 ## 1. The server keeps the report it paid for
 
-- [ ] 1.1 Widen the buy seam so a successful purchase carries the agent's
+- [x] 1.1 Widen the buy seam so a successful purchase carries the agent's
       answer as well as its transaction — verify a paid purchase still reports
-      the same payment outcome it does today, and that a refusal is unchanged
-- [ ] 1.2 Read the agent's answer into a report value, refusing an unusable one
+      the same payment outcome it does today, and that a refusal is unchanged.
+      **Done:** `PaymentParts.buy` gains `report: unknown` on `submitted`, and
+      `paying.ts` hands `bought.body` on instead of dropping it
+- [x] 1.2 Read the agent's answer into a report value, refusing an unusable one
       as a value — verify each failing direction separately: not an object, no
       readable form, no keepable form, a different order than was asked for,
-      and that nothing is raised as an error
-- [ ] 1.3 A report store beside the server, keyed by order, absolute and
+      and that nothing is raised as an error. **Done:** `server/src/report.ts`.
+      Writing the probe found a real gap — an array is `typeof 'object'` and
+      was reported as merely missing a readable form, so arrays are now
+      rejected as "not an answer"
+- [x] 1.3 A report store beside the server, keyed by order, absolute and
       derived from the module's own location like the ledger is — verify a
       report written and read back is identical byte for byte, that a second
       process reads the same one, and that an order nothing was written for
-      reads as absent rather than as an outage
-- [ ] 1.4 Keep the report during a purchase, after settlement and before the
+      reads as absent rather than as an outage. **Done:**
+      `server/src/report-store.ts`, mirroring the agent's. The restart is stood
+      in by a second store over the same directory. `.reports/` already matched
+      at any depth in `.gitignore`, so only its comment needed widening
+- [x] 1.4 Keep the report during a purchase, after settlement and before the
       browser is answered — verify the payment outcome is unchanged when the
       store cannot be written, and that the loss is distinguishable later from
-      "nothing was ever bought"
-- [ ] 1.5 Probe a settlement whose handover failed: the agent settles before it
-      delivers, so a `503` from it arrives after the money moved — verify what
-      the server records today and **write the finding into this task** rather
-      than changing the seam; if it records a refusal for money that moved,
-      record it as owed work
+      "nothing was ever bought". **Done:** step 7 of `payment.ts`'s `pay`,
+      asserted by the journal's ordering. `createKeepReport` also catches a
+      store that throws outright: it runs after the money moved, so an escaping
+      exception would turn a successful payment into a `500`
+- [x] 1.5 Make the signature leaving the line between refused and pending:
+      before anything is signed stays refused, and every answer after the
+      signature has been sent becomes pending, carrying the transaction read
+      out of the settlement header when the merchant reported one. Server side
+      only — the agent is not touched. **Done:** the second `fetcher` call in
+      `payer.ts` is the line. The transaction is read off non-200 answers too,
+      which works because `agent/src/merchant.ts:194` attaches the settlement
+      headers to its own refusal — so a settled-then-declined purchase is
+      resolvable rather than a dead end
+- [x] 1.6 Prove it in the failing direction, each case separately: settled then
+      declined, no answer at all after signing, a 200 reporting no transaction,
+      and a second `402`. Verify each is pending and not refused, that the
+      recovered transaction is carried through, that the ledger row blocks
+      another attempt where a refusal would have allowed one, and that the four
+      before-signing refusals are unchanged. **Done:**
+      `server/src/after-signing.test.ts` (15) plus the ledger half in
+      `payment.test.ts`. **The bug was worse than the plan said:** `refused` is
+      not in `ledger.ts`'s `BLOCKING`, and `payment.test.ts` already asserted
+      "is allowed again after a refused record" — so an agent that settled and
+      then declined was not merely mis-recorded, the next attempt would have
+      paid a second time. Pinned by "stops the order being paid for a second
+      time", which counts calls at the seam that signs
 
 ## 2. Delivery's answer, shared
 
@@ -115,8 +146,8 @@ spends real EUDemo; it stops twice.
 
 - [ ] 7.1 Update `docs/handoff/status.md`, `obligations.md` and `next.md`:
       strike the two items owed to `agent-delivery` and the shared delivery
-      type, and add the two carried forward — a paid-but-undelivered
-      settlement, and a report for a payment that resolved out of pending.
+      type, and add the one carried forward — a report for a payment that
+      resolved out of pending — plus the stuck-order trade-off from 1.5.
       Update `web/src/dev/README.md` for the new switch and controls, and the
       server README for the report store and `server/.reports/` in
       `.gitignore`
@@ -127,6 +158,8 @@ spends real EUDemo; it stops twice.
 
 - Commit and push, then archive the change and promote its specs.
 - The two limitations named in `design.md` — Risks go to
-  `docs/handoff/obligations.md` as owed work, not into this change.
+  `docs/handoff/obligations.md` as owed work, not into this change: the stuck
+  order a conservative pending can leave, and a report for a payment that
+  resolved out of pending.
 - Then the hash-chained log and its anchor, `docs/handoff/next.md` item 2,
   where the deferred checks-in-the-log question gets decided.

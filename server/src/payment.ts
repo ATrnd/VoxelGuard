@@ -16,8 +16,12 @@
  *    balance are checked *before anything is signed*, so a refusal costs no
  *    fee.
  * 5. **Write it down.** Before submitting, never after.
- * 6. **Pay**, over HTTP, through the payer and the merchant.
- * 7. **Confirm against the chain**, ignoring what the facilitator claims.
+ * 6. **Pay**, over HTTP, through the payer and the merchant. A refusal from
+ *    here means nothing was signed; anything that goes wrong after the
+ *    signature went out is pending, never refused.
+ * 7. **Keep what was bought.** Failing to keep it cannot turn a payment that
+ *    moved money into a failure.
+ * 8. **Confirm against the chain**, ignoring what the facilitator claims.
  *
  * Every step answers with a value. Nothing here throws for an expected
  * condition, and "could not confirm" is never reported as a failure.
@@ -52,15 +56,41 @@ export type PaymentParts = {
    * here, it is part of what is being bought. It is passed rather than being
    * derived on the far side because this server is the only party that knows
    * what the player's order is called.
+   *
+   * **A refusal here means nothing was signed.** Anything that goes wrong
+   * after the signature has been sent arrives as `pending` instead, because
+   * `refused` is the one stage an order may be attempted again from and the
+   * value may already have moved. The `report` on a successful purchase is
+   * what the merchant handed over for the money — kept, because buying it
+   * again costs money.
    */
   readonly buy: (
     order: string,
     payee: string,
     price: Price,
   ) => Promise<
-    | { readonly outcome: 'submitted'; readonly transaction: string }
+    | {
+        readonly outcome: 'submitted';
+        readonly transaction: string;
+        readonly report: unknown;
+      }
+    | {
+        readonly outcome: 'pending';
+        readonly transaction: string | null;
+        readonly reason: string;
+      }
     | { readonly outcome: 'refused'; readonly reason: string }
   >;
+  /**
+   * Keep what a purchase handed over, against the order that paid for it.
+   *
+   * Answers whether it was kept. A purchase that cannot be kept is still a
+   * purchase — see `pay`.
+   */
+  readonly keepReport: (
+    order: string,
+    answer: unknown,
+  ) => Promise<{ readonly outcome: 'kept' } | { readonly outcome: 'not-kept' }>;
   readonly settings: {
     /** The account the EUDemo leaves. Read for its balance, never printed. */
     readonly playerAccount: string;
@@ -312,6 +342,21 @@ export function createPaymentService(parts: PaymentParts): PaymentService {
         return refuse(bought.reason);
       }
 
+      // Signed and sent, and the answer settled nothing. Never a refusal: the
+      // value may have moved, so this is recorded as pending and left for the
+      // chain to resolve. A pending with no transaction cannot be resolved and
+      // so leaves the order stuck, which is the point — a stuck order beats
+      // paying for it twice.
+      if (bought.outcome === 'pending') {
+        const unresolved: PaymentOutcome = {
+          outcome: 'pending',
+          transaction: bought.transaction ?? '',
+          reason: bought.reason,
+        };
+        await ledger.write(recordFor(request.order, asked.price.amount, payee.account, unresolved));
+        return unresolved;
+      }
+
       await ledger.write({
         order: request.order,
         stage: 'submitted',
@@ -320,7 +365,17 @@ export function createPaymentService(parts: PaymentParts): PaymentService {
         transaction: bought.transaction,
       });
 
-      // 7. Ask the chain, not the facilitator.
+      // 7. Keep what was bought, before the browser is answered.
+      //
+      // **Its failure cannot change the payment's outcome.** The money has
+      // already moved, so reporting a failure because a file would not open
+      // would be a claim about money made on the strength of a disk — the same
+      // mistake the ledger refuses to make in the other direction. The loss
+      // surfaces where it belongs: the delivery for this order fails, saying
+      // the report was not kept rather than that nothing was bought.
+      await parts.keepReport(request.order, bought.report);
+
+      // 8. Ask the chain, not the facilitator.
       const outcome = await confirm(chain, bought.transaction);
       await ledger.write(recordFor(request.order, asked.price.amount, payee.account, outcome));
       return outcome;

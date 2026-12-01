@@ -41,6 +41,14 @@ const REQUEST: PaymentRequest = {
   amountAtomic: MARKET_DATA_REPORT_ATOMIC,
 };
 
+/** What the agent hands over for the money. Opaque to this module. */
+const REPORT_ANSWER = {
+  order: REQUEST.order,
+  transaction: TRANSACTION,
+  markdown: '# A market data report',
+  json: '{"order":"order-1"}',
+};
+
 /** Everything that happened, in order, so write-before-submit is checkable. */
 type Journal = string[];
 
@@ -85,7 +93,15 @@ function parts(
     ledger,
     buy: () => {
       journal.push('submit');
-      return Promise.resolve({ outcome: 'submitted', transaction: TRANSACTION } as const);
+      return Promise.resolve({
+        outcome: 'submitted',
+        transaction: TRANSACTION,
+        report: REPORT_ANSWER,
+      } as const);
+    },
+    keepReport: () => {
+      journal.push('keep');
+      return Promise.resolve({ outcome: 'kept' } as const);
     },
     settings: { playerAccount: PLAYER, paymentCapAtomic: '1000000' },
     priceAtomic: MARKET_DATA_REPORT_ATOMIC,
@@ -785,5 +801,169 @@ describe('asking the service about an order', () => {
 
     expect(paid.outcome).toBe('refused');
     expect(journal).not.toContain('submit');
+  });
+});
+
+describe('a purchase that was signed and sent, and settled nothing', () => {
+  it('is reported pending, never refused', async () => {
+    const outcome = await payWith({
+      buy: () =>
+        Promise.resolve({
+          outcome: 'pending',
+          transaction: TRANSACTION,
+          reason: 'the merchant did not hand over what was paid for',
+        } as const),
+    });
+
+    expect(outcome).toEqual<PaymentOutcome>({
+      outcome: 'pending',
+      transaction: TRANSACTION,
+      reason: 'the merchant did not hand over what was paid for',
+    });
+  });
+
+  it('records it as pending, so the chain can settle it later', async () => {
+    const built = parts({
+      buy: () =>
+        Promise.resolve({
+          outcome: 'pending',
+          transaction: TRANSACTION,
+          reason: 'no answer',
+        } as const),
+    });
+
+    await createPaymentService(built).pay(REQUEST);
+
+    expect(built.records.at(-1)).toMatchObject({
+      order: REQUEST.order,
+      stage: 'pending-unknown',
+      transaction: TRANSACTION,
+    });
+  });
+
+  it('stops the order being paid for a second time', async () => {
+    // **The whole point.** A refusal is the one stage another attempt is
+    // allowed from — see "is allowed again after a refused record" above. An
+    // answer that arrived after the signature went out must therefore never be
+    // a refusal, or this second attempt would sign and send again for money
+    // that may already have moved.
+    let signedAndSent = 0;
+    const built = parts({
+      buy: () => {
+        signedAndSent += 1;
+        return Promise.resolve({
+          outcome: 'pending',
+          transaction: TRANSACTION,
+          reason: 'no answer',
+        } as const);
+      },
+    });
+    const service = createPaymentService(built);
+    await service.pay(REQUEST);
+
+    const again = await service.pay(REQUEST);
+
+    expect(again.outcome).toBe('refused');
+    // Counted at the seam that signs, because that is what spends money. One
+    // attempt, however many times it is asked for.
+    expect(signedAndSent).toBe(1);
+  });
+
+  it('leaves the order stuck rather than retryable when no transaction came back', async () => {
+    // Unresolvable, and deliberately so: nothing can be asked about it, and a
+    // stuck order beats paying for it twice.
+    const built = parts({
+      buy: () =>
+        Promise.resolve({ outcome: 'pending', transaction: null, reason: 'no answer' } as const),
+    });
+    const service = createPaymentService(built);
+    await service.pay(REQUEST);
+
+    expect(built.records.at(-1)).toMatchObject({ stage: 'pending-unknown', transaction: '' });
+    await expect(service.pay(REQUEST)).resolves.toMatchObject({ outcome: 'refused' });
+  });
+
+  it('keeps no report, because none was handed over', async () => {
+    const built = parts({
+      buy: () =>
+        Promise.resolve({
+          outcome: 'pending',
+          transaction: TRANSACTION,
+          reason: 'no answer',
+        } as const),
+    });
+
+    await createPaymentService(built).pay(REQUEST);
+
+    expect(built.journal).not.toContain('keep');
+  });
+});
+
+describe('keeping what the purchase bought', () => {
+  it('keeps it after the submission is recorded and before the chain is asked', async () => {
+    const built = parts();
+
+    await createPaymentService(built).pay(REQUEST);
+
+    // The money has moved by the time anything is kept, which is why keeping
+    // it cannot be allowed to change the answer.
+    expect(built.journal.indexOf('keep')).toBeGreaterThan(built.journal.indexOf('submit'));
+    expect(built.journal.indexOf('keep')).toBeLessThan(built.journal.lastIndexOf('write:settled'));
+  });
+
+  it('is handed exactly what the merchant answered with', async () => {
+    const handed: unknown[] = [];
+
+    await payWith({
+      keepReport: (_order: string, answer: unknown) => {
+        handed.push(answer);
+        return Promise.resolve({ outcome: 'kept' } as const);
+      },
+    });
+
+    expect(handed).toEqual([REPORT_ANSWER]);
+  });
+
+  it('is handed the order the report was bought for', async () => {
+    const orders: string[] = [];
+
+    await payWith({
+      keepReport: (order: string) => {
+        orders.push(order);
+        return Promise.resolve({ outcome: 'kept' } as const);
+      },
+    });
+
+    expect(orders).toEqual([REQUEST.order]);
+  });
+
+  it('still reports the payment as paid when the report cannot be kept', async () => {
+    // The money moved. Saying "failed" because a disk would not take a file is
+    // a claim about money made on the strength of a disk.
+    const outcome = await payWith({
+      keepReport: () => Promise.resolve({ outcome: 'not-kept' } as const),
+    });
+
+    expect(outcome).toEqual<PaymentOutcome>({ outcome: 'paid', transaction: TRANSACTION });
+  });
+
+  it('records the payment as settled even when the report was not kept', async () => {
+    const built = parts({
+      keepReport: () => Promise.resolve({ outcome: 'not-kept' } as const),
+    });
+
+    await createPaymentService(built).pay(REQUEST);
+
+    expect(built.records.at(-1)).toMatchObject({ stage: 'settled', transaction: TRANSACTION });
+  });
+
+  it('still confirms against the chain when the report cannot be kept', async () => {
+    const built = parts({
+      keepReport: () => Promise.resolve({ outcome: 'not-kept' } as const),
+    });
+
+    await createPaymentService(built).pay(REQUEST);
+
+    expect(built.journal).toContain('write:settled');
   });
 });

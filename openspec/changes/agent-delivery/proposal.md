@@ -42,6 +42,14 @@ view and download, and a round that ends in a real report.
   beside the server, keyed by order. Durable rather than in memory because
   re-obtaining a lost report costs money: the agent sells nothing for free, so
   a report dropped on a restart is 0.25 EUDemo gone.
+- **A refusal comes to mean "nothing was signed", and nothing else.** Today
+  `payer.buy` maps every non-200 to `refused`, and `refused` is the one stage
+  the ledger lets an order be attempted again from. The agent settles before it
+  delivers, so an agent that takes the money and then cannot deliver is
+  recorded here as never having been paid — and the next attempt pays twice.
+  After the signature has been sent, every answer becomes `pending` and is
+  resolved against the chain by `/payment-status`. Server side only; the agent
+  is untouched.
 - **The server answers a delivery.** `POST /delivery` carries only the order
   and answers either the delivery — a reference plus a handle to view and a
   handle to download — or a failure with a reason. Two new `GET` routes serve
@@ -78,6 +86,8 @@ between them was built.
 - `server-runtime`: that the server keeps the report it bought, that it answers
   a delivery for an order, that it serves the readable and the keepable form,
   and that a delivery request carries only the order.
+- `x402-payment`: that a refusal means nothing was signed, and that every
+  answer after the signature has been sent is pending rather than refused.
 - `shared-types`: that a delivery's answer is one of the shapes the browser and
   the server share.
 - `dev-round-page`: that a real delivery can be switched on, and that a

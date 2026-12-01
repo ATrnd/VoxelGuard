@@ -13,7 +13,9 @@ import { isAbsolute, join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { LEDGER_PATH, reportUrlFor } from './paying.js';
+import { createKeepReport, LEDGER_PATH, reportUrlFor } from './paying.js';
+import type { Report } from './report.js';
+import type { ReportStore } from './report-store.js';
 
 describe('the payment ledger’s location', () => {
   it('is absolute, so the working directory cannot move it', () => {
@@ -70,5 +72,81 @@ describe('where the server buys a report from the agent', () => {
 
     expect(url.port).toBe('8788');
     expect(url.hostname).toBe('127.0.0.1');
+  });
+});
+
+describe('keeping what the purchase handed over', () => {
+  const ANSWER = {
+    order: 'ord_1',
+    transaction: 'f'.repeat(64),
+    markdown: '# A market data report',
+    json: '{"order":"ord_1"}',
+  };
+
+  /** A store that records what it was asked to keep, without a filesystem. */
+  function storeThatRecords(): ReportStore & { readonly kept: [string, Report][] } {
+    const kept: [string, Report][] = [];
+    return {
+      kept,
+      find: () => Promise.resolve({ outcome: 'ok', value: null }),
+      keep: (order: string, report: Report) => {
+        kept.push([order, report]);
+        return Promise.resolve({ outcome: 'ok', value: undefined });
+      },
+    };
+  }
+
+  it('keeps both forms of the report, under the order that paid for it', async () => {
+    const store = storeThatRecords();
+
+    const kept = await createKeepReport(store)('ord_1', ANSWER);
+
+    expect(kept).toEqual({ outcome: 'kept' });
+    expect(store.kept).toEqual([['ord_1', { markdown: ANSWER.markdown, json: ANSWER.json }]]);
+  });
+
+  it('does not keep an answer it cannot read, and does not raise', async () => {
+    const store = storeThatRecords();
+
+    const kept = await createKeepReport(store)('ord_1', { order: 'ord_1' });
+
+    expect(kept).toEqual({ outcome: 'not-kept' });
+    expect(store.kept).toEqual([]);
+  });
+
+  it('does not keep an answer about a different order', async () => {
+    // Keeping it under the wrong order would hand a player a report they did
+    // not pay for.
+    const store = storeThatRecords();
+
+    const kept = await createKeepReport(store)('ord_2', ANSWER);
+
+    expect(kept).toEqual({ outcome: 'not-kept' });
+    expect(store.kept).toEqual([]);
+  });
+
+  it('answers not-kept when the store cannot be written, rather than raising', async () => {
+    const unwritable: ReportStore = {
+      find: () => Promise.resolve({ outcome: 'ok', value: null }),
+      keep: () => Promise.resolve({ outcome: 'unavailable', reason: 'no' }),
+    };
+
+    await expect(createKeepReport(unwritable)('ord_1', ANSWER)).resolves.toEqual({
+      outcome: 'not-kept',
+    });
+  });
+
+  it('answers not-kept even if the store breaks its own promise and throws', async () => {
+    // **The money has already moved when this runs.** An exception escaping
+    // here would turn a payment that succeeded into a `500` for the browser,
+    // so the guard is here as well as in the store.
+    const broken: ReportStore = {
+      find: () => Promise.resolve({ outcome: 'ok', value: null }),
+      keep: () => Promise.reject(new Error('the disk is gone')),
+    };
+
+    await expect(createKeepReport(broken)('ord_1', ANSWER)).resolves.toEqual({
+      outcome: 'not-kept',
+    });
   });
 });
