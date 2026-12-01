@@ -1,9 +1,11 @@
 # Tasks
 
-**Status: 6/23 — section 1 done, 2026-12-01.** Section 1 carries one task more
-than the approved plan: the first risk in `design.md` is fixed here rather than
-carried forward, on the server side only, and 1.6 proves it. 59 new tests; the
-server workspace goes 356 → 415.
+**Status: 7/23 — sections 1 and 2 done, 2026-12-01.** Section 1 carries one task
+more than the approved plan: the first risk in `design.md` is fixed here rather
+than carried forward, on the server side only, and 1.6 proves it. 59 new tests;
+the server workspace goes 356 → 415. Section 2 is types only, so it adds no
+tests; what it can be held to was probed instead, and what it cannot is named
+in 2.1.
 
 Each section ends with `npm run check`, a commit and a push, and then waits for
 the go-ahead before the next one. Section 6 is the by-hand browser round and
@@ -63,13 +65,44 @@ spends real EUDemo; it stops twice.
 
 ## 2. Delivery's answer, shared
 
-- [ ] 2.1 Give a delivery's answer a `shared-types` entry — the request
+- [x] 2.1 Give a delivery's answer a `shared-types` entry — the request
       carrying only the order, and the answer carrying either the reference and
       the two handles or a reason — and have both the game's result and the
       server's answer held to it, so a drift on either side fails the build.
       Verify by changing one side in a scratch commit and seeing `typecheck`
       fail, then reverting. Closes the third item under "Owed work" in
-      `docs/handoff/obligations.md`
+      `docs/handoff/obligations.md`.
+
+      **Done:** `packages/shared-types/src/delivery.ts` —
+      `DeliveryRequest { order }`, `DeliveryAnswer` of `delivered` or `failed`,
+      and `ServedDelivery { deliveryRef, viewPath, downloadPath }`.
+
+      **Changed from the plan, deliberately: the wire names paths, not
+      handles.** The design already decided the server answers relative and the
+      caller resolves — so the wire shape and the game's `Delivery` are
+      genuinely different types, not a copy, and naming the fields `viewPath`
+      and `downloadPath` puts that in the vocabulary instead of a comment. The
+      game keeps its own `Delivery` with resolved handles, which also keeps the
+      game core unable to tell where a delivery came from. This mirrors how
+      `PaymentOutcome` and the game's `PaymentResult` are already two types with
+      a mapping in `services` rather than one shared shape.
+
+      **The planned verification could not be run, and was replaced.** Breaking
+      one side to watch `typecheck` fail needs two sides, and neither consumer
+      exists yet: the server's answer is built in 3.2 and the browser reads one
+      in 4.1. **So the compiler-level agreement is not yet proven — it binds in
+      §3 and §4, and the probe belongs there.** What was probed instead, both
+      in the failing direction and both passing:
+
+      - `ui` importing the new type is refused by lint — "There is no policy
+        allowing dependencies from elements of type `ui` to elements of type
+        `shared-types`". The vocabulary is reachable only from where it should
+        be, including for a type added after that rule was written.
+      - A function added to `delivery.ts` cannot be imported at all —
+        `ERR_PACKAGE_PATH_NOT_EXPORTED`, because `exports` names only `types`.
+        "Prevented rather than asked for", proven rather than asserted.
+
+      Both probes were run after a commit and reverted with the tree clean.
 
 ## 3. The server answers a delivery
 

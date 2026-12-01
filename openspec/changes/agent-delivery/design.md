@@ -165,6 +165,15 @@ The core still treats the result as opaque; the resolving happens in
 `services`, which is the layer that knows where the server is. Nothing new is
 configured, and a wrong address fails in one place rather than two.
 
+**Refined while writing the shared type (§2).** The wire's fields are named
+`viewPath` and `downloadPath`, not `viewHandle` and `downloadHandle`. Once the
+server answers relative and the caller resolves, the wire shape and the game's
+`Delivery` are two genuinely different things rather than one shape copied
+across a boundary — so the names say which is which, and `ServedDelivery` and
+`Delivery` cannot be mistaken for each other. It also matches how
+`PaymentOutcome` and the game's `PaymentResult` already relate: two types, with
+the mapping in `services`.
+
 ### The delivery's reference is the transaction that paid for it
 
 `deliveryRef` has to be something, and the choice is between minting an
