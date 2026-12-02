@@ -1,6 +1,6 @@
 # Tasks
 
-**Status: 7/9 — sections 1 to 4 done; §5 checked and waiting, 2026-12-02.**
+**Status: 9/9 — complete, 2026-12-02.**
 Nine tasks in six sections. The change is one thing: a reference unique across
 sessions. The generator becomes an injected dependency, which is what keeps the
 test churn to one new case instead of forty rewrites — see `design.md`, "The
@@ -175,22 +175,55 @@ pays, which is the evidence the change worked.
       counter is the one innocent thing that could waste the paid press, and
       that check catches it before anything is signed.
 
-- [ ] 5.1 Play one round in the browser from request to collected delivery —
+- [x] 5.1 Play one round in the browser from request to collected delivery —
       verify **the first paid press goes through**, which is the whole change;
       that the report is kept, viewed and downloaded under the new reference;
       that the log's entries carry it; and that `.payments.jsonl` and
       `.reports/` hold it under a name the shape guard accepts. Record the
       reference, the transaction and the log's verdict.
+      **Done:** run by hand on 2026-12-02. **The first and only Pay press went
+      through**, which is the whole change.
+
+      | | |
+      | --- | --- |
+      | pre-check, stand-ins | `ord-20261202-200844-ejzrvntwt3` — new format, nothing spent, nothing recorded |
+      | order | `ord-20261202-201101-tiafcaue5t` |
+      | transaction | `53576190aa99fe1a559723b20bcb4866c515ea7e7d5a1aaf57377926b5d058c7` |
+      | spent | 0.25 EUDemo, once |
+      | record | 12 entries, intact, all `server-observed` |
+
+      Entries 8 to 12 are the verification, the report kept, the payment, and
+      both forms served — the same `kept`-before-`paid` order as last time, for
+      the same reason.
+
+      The free pre-check earned its place: it proved the browser had the new
+      generator before anything was signed, which is the one innocent thing
+      that could have spent the single budgeted press on a stale tab.
 
 ## 6. Closing up
 
-- [ ] 6.1 Update the handoff — `status.md` for the requirement counts and the
+- [x] 6.1 Update the handoff — `status.md` for the requirement counts and the
       round, `decisions.md` for the injected generator and for what the format
       does and does not do about the delivery reference, `obligations.md` to
       retire "order references must be unique across sessions" from the work
       owed before the real game page, and `next.md` so
       `browser-reported-log` becomes item 1. Then `npm run check`, commit, push,
       `openspec validate --strict`, archive the change and promote its specs.
+      **Done:** `status.md` to 225 requirements across 18 capabilities, 1258
+      tests, 19 archived, with the round's reference and transaction.
+      `decisions.md` gains two entries: how an identifier that outlives a
+      session is minted and why the generator is injected, and — separately —
+      that a mitigation is recorded as a mitigation rather than as a fix.
+      `HANDOFF.md` brought up to date too, since it carries the same counts.
+
+      **`obligations.md` needed restructuring, not just a deletion.** Retiring
+      the order-reference item left "Owed before the real game page" empty, so
+      **orders surviving a page reload moved into it** from unscheduled work —
+      its stated precondition was a reference stable and unique enough to
+      persist under, and that is exactly what this change delivered. What is
+      left of it is the storage question, which is now named.
+
+      `next.md` has `browser-reported-log` as item 1.
 
 ## Workflow follow-up
 

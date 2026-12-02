@@ -11,7 +11,7 @@ breakable by hand. No player-facing UI.
 
 ## Capabilities
 
-**18 capabilities, 220 requirements.** Each one's requirements live in
+**18 capabilities, 225 requirements.** Each one's requirements live in
 `openspec/specs/<name>/spec.md` — read those, not a summary of them.
 
 | capability           | reqs | what it owns                                            |
@@ -19,7 +19,7 @@ breakable by hand. No player-facing UI.
 | `round-progression`  | 23   | what may happen when; the core rules                    |
 | `trust-log`          | 12   | what the server witnessed, chained so an edit shows     |
 | `server-runtime`     | 30   | where the server listens, configured, and its routes    |
-| `round-runtime`      | 21   | the player's actions, guards, findings, unresolved      |
+| `round-runtime`      | 25   | the player's actions, guards, findings, unresolved      |
 | `dev-round-page`     | 20   | the harness: a round played by hand, and only in dev    |
 | `x402-payment`       | 15   | how EUDemo is priced, paid, and confirmed on chain      |
 | `agent-badge-check`  | 13   | what the registry is asked, what each answer means      |
@@ -29,7 +29,7 @@ breakable by hand. No player-facing UI.
 | `merchant-agent`     | 9    | the selling agent as its own party: price, payment, one |
 | `agent-identity`     | 9    | who an agent is; the one reveal operation               |
 | `market-data-report` | 8    | what is sold: chain figures, both forms, the AI summary |
-| `fake-services`      | 5    | deterministic stand-ins, never in production            |
+| `fake-services`      | 6    | deterministic stand-ins, never in production            |
 | `payment`            | 5    | only a verified-legit agent can be paid; three outcomes |
 | `shared-types`       | 8    | the vocabulary the browser and the server share         |
 | `delivery`           | 4    | opaque reference, view and download                     |
@@ -37,7 +37,7 @@ breakable by hand. No player-facing UI.
 
 ## Tests
 
-1245 (409 web, 540 server, 276 agent, 20 registry), plus 11 read-only live
+1258 (422 web, 540 server, 276 agent, 20 registry), plus 11 read-only live
 checks run by hand per workspace (`npm run test:network --workspace …`,
 excluded from `npm run check`) and **2 that spend real EUDemo**, gated again
 behind `VG_ALLOW_LIVE_PAYMENT=yes`. The agent's live checks sit behind that
@@ -46,9 +46,16 @@ same gate but spend nothing; the one that calls the Anthropic API needs
 
 ## Archived changes
 
-**18 archived**, in `openspec/changes/archive/` — the dated directories there
+**19 archived**, in `openspec/changes/archive/` — the dated directories there
 are the record of what was built and why. The most recent,
-`2026-12-02-hash-chain-log`, is the server's half of the trust trail: the
+`2026-12-02-unique-order-refs`, makes an order reference unique across
+sessions: `ord-<UTC stamp>-<ten random base32 characters>`, minted by a
+generator the runtime is **given** rather than one it reaches for. The waste it
+removes was real and growing — a live round had to press Pay once for every
+order the ledger already held, which was one press, then two, then four.
+
+Before it, `2026-12-02-hash-chain-log` built the server's half of the trust
+trail: the
 server writes down each verification with its checks, each payment and each
 delivery **at the moment it does the work**, in a chain where every entry
 carries its source and the hash of the entry before it. A pure verification
@@ -72,23 +79,26 @@ would have let the next attempt pay twice.
 
 ## Active change
 
-**None.** `hash-chain-log` was archived on 2026-12-02 with 20 new requirements
-promoted across four capabilities, one of them new. Next up is **unique order
-references**, which the log's own by-hand round made urgent — see
-`handoff/next.md`.
+**None.** `unique-order-refs` was archived on 2026-12-02 with five new
+requirements promoted across two capabilities. Next up is
+`browser-reported-log` — see `handoff/next.md`.
 
-Its by-hand round on 2026-12-02 paid 0.25 EUDemo for real and produced a
-seven-entry chain, every entry `server-observed` and the verdict intact:
-order `order-3`, transaction
-`b79bd9684593f802532cbcf4358c8ebfe28954686a9e57668965e96d02dc5b88`, last hash
-`f7997f833496a036f8acd10002030024a9bc37d0fcbc970ce4998640403fbf44`. The tamper
-was then performed by hand against the real file: editing the first entry's
-claimed token gave `contents-do-not-match-hash` at 1, changing an entry's
-source gave the same at 2 — proving provenance is inside the hash — deleting a
-line gave `position-missing` at 3, and restoring from the backup read intact
-again.
+Its by-hand round on 2026-12-02 is the shortest evidence in this file and the
+most pointed: **the first and only Pay press went through.** Order
+`ord-20261202-201101-tiafcaue5t`, transaction
+`53576190aa99fe1a559723b20bcb4866c515ea7e7d5a1aaf57377926b5d058c7`, 0.25 EUDemo
+spent once. The record grew to 12 entries, all `server-observed`, verdict
+intact — the verification, the report kept, the payment, and both forms served.
+A free pre-check against the stand-ins minted
+`ord-20261202-200844-ejzrvntwt3` first, spending nothing and recording nothing,
+to rule out a stale tab before anything was signed.
 
-The round cost two wasted presses rather than one, because the ledger held both
-`order-1` and `order-2`. That is what makes unique order references the next
-change rather than a tidy-up: the waste grows by one every live round anybody
-plays.
+The round before it, `hash-chain-log`'s on 2026-12-02, paid 0.25 EUDemo and
+produced a seven-entry intact chain — order `order-3`, transaction
+`b79bd968…5b88`, last hash `f7997f83…bf44` — and then had its tamper performed
+by hand against the real file: a changed claimed token gave
+`contents-do-not-match-hash` at 1, a source changed to `browser-reported` gave
+the same at 2, which is what hashing the source was for, a deleted line gave
+`position-missing` at 3, and restoring from the backup read intact again. That
+round cost two wasted presses, which is what made unique references the change
+that followed it.

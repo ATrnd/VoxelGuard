@@ -13,16 +13,16 @@ keeps a hash-chained record of everything it witnesses** — each verification
 with its checks, each payment, each delivery — readable in the harness and
 proven breakable by hand. No player-facing UI.
 
-18 capabilities and 220 requirements in `openspec/specs/`, 1245 tests, 18
+18 capabilities and 225 requirements in `openspec/specs/`, 1258 tests, 19
 changes archived, no active change.
 
 ## The next change
 
-**Unique order references** — see `handoff/next.md`. Promoted out of owed work
-because it now costs something every time: a live round must press Pay once for
-every order the ledger already holds, which was one wasted press, is two, and
-grows by one per round. `hash-chain-log` was archived on 2026-12-02 with its 20
-new requirements promoted across four capabilities, one of them new.
+**`browser-reported-log`** — the browser's half of the trust trail, and the
+second of the three log changes. See `handoff/next.md`.
+`unique-order-refs` was archived on 2026-12-02 with five new requirements across
+two capabilities: an order reference is now unique across sessions, so the first
+paid press of a round is the one that pays.
 
 ## Topic files
 

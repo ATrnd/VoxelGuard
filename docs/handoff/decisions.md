@@ -106,6 +106,34 @@ follows is only the _why_ that no spec states, and that would be guessed wrong.
   reference — which is required to become unguessable, and which an append-only
   file could never take back.
 
+- **An identifier that outlives a session is minted uniquely, and the generator
+  is injected.** Order references were a per-session counter, so every session
+  reused `order-1` and the ledger — rightly — refused the first paid press of
+  every live round; the waste grew by one press per round. They are now
+  `ord-<UTC stamp>-<ten random base32 characters>`: the stamp for legibility
+  beside a ledger line, the ten characters for the uniqueness. **`byte & 31` is
+  exactly unbiased because 256 is 8 × 32** — the usual version of that code
+  reduces modulo an alphabet that does not divide 256 and quietly favours the
+  early symbols, so the distribution is asserted rather than assumed. When the
+  cryptographic source throws, the generator throws: a weaker reference would
+  look identical to a good one.
+
+  The generator is **given** to the runtime, never reached for, which is what
+  kept the change to one new test instead of forty rewrites — production gets
+  the unique one, a test may pass a counter and go on naming its orders. One
+  test uses the real generator so the page cannot come to depend on a reference
+  being short or numbered, and that guard was proven by making the page truncate
+  a reference and watching only that test fail. The stand-ins stopped minting
+  references entirely, because a unique one needs a clock and randomness and
+  `fake-services` exists to be deterministic.
+
+- **A mitigation is recorded as a mitigation, not as a fix.** Unique references
+  make the delivery reference impractical to guess, and `obligations.md` says
+  exactly that and no more: the reference is still the order reference, so one
+  value both names an order and unlocks its report, and the strength is the
+  **fifty bits** in the random half rather than the thirty characters' length.
+  The owed fix — minting a reference when the report is kept — is unchanged.
+
 - **Every guard is probed in the failing direction**, and specs are written as
   given/when/then so they become tests. Twice over where it matters: the probe
   itself is checked by breaking the thing it guards and confirming that exactly

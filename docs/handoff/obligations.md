@@ -3,7 +3,6 @@
 ## Owed work, not yet scheduled
 
 - **`main.ts` is half wired** — the dev direction only.
-- **Orders do not survive a page reload.**
 - **A stuck pending has no way to become failed.** Since `agent-delivery` §1,
   every answer after the payment signature has been sent is `pending` rather
   than `refused`, which is what stops an order being paid for twice. The cost
@@ -46,31 +45,24 @@
 
 ## Owed before the real game page
 
-The player-facing interface is unwritten, and these come before it. **In
-order** — the first is required, not merely wanted.
+The player-facing interface is unwritten, and this comes before it.
 
-1. **Order references must be unique across sessions.** They restart at
-   `order-1` every session today, so a new session's first orders collide with
-   whatever the ledger already holds for those names. A player meeting that
-   would see their first purchase refused for no reason they could act on, so
-   **this is required before the real page exists**, not a tidy-up after it.
+1. **Orders do not survive a page reload.** A player who reloads loses every
+   order they have paid for, which is not a thing the real page may do.
 
-   **It gets worse every time anybody plays.** It cost the `agent-delivery`
-   round one wasted press. It cost the `hash-chain-log` round on 2026-12-02
-   **two**, because the ledger by then held `order-1` and `order-2` both
-   settled, and `newOrderRef` is consumed on every accepted Pay press before
-   the payment is attempted. The number of wasted presses is simply how many
-   orders the ledger holds, and it grows by one per live round. This is
-   therefore the next change rather than owed work — see `handoff/next.md`.
+   **Its precondition is now met.** This was recorded as worth doing together
+   with unique order references, because persisting an order implies a
+   reference stable and unique enough to persist under. `unique-order-refs`
+   settled that on 2026-12-02: a reference is now
+   `ord-<UTC stamp>-<ten random base32>`, unique across sessions, so there is
+   something safe to persist under and nothing left to decide first. What
+   remains is the storage question — where an order is kept, when it is read
+   back, and what happens to one whose payment the ledger has since resolved
+   differently.
 
-   The generator is `newOrderRef` in `web/src/dev/fake-services.ts`, three
-   lines of a counter; making it unique (random or time-based) is small. The
-   work is the test refactor: **34 assertions depend on the literal `order-1`**,
-   29 of them in `round-page.test.ts`, where the page is driven by
-   `[data-order="order-1"]`. Those have to discover the reference from the
-   runtime instead of naming it. Worth doing together with "orders do not
-   survive a page reload" above, since persisting an order implies a reference
-   stable and unique enough to persist under.
+**Settled:** order references must be unique across sessions. Done in
+`unique-order-refs`; the waste it caused — one press, then two, then four — is
+gone, and the first paid press of a round is now the one that pays.
 
 ## Owed before production
 
