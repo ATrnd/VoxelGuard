@@ -1,0 +1,178 @@
+# Tasks
+
+Six sections. **Stop after each one** — report, `npm run check`, commit, push,
+and wait for the go-ahead, per `CLAUDE.md`. Sections 1–4 need no chain and no
+key; section 5 spends real CCD and is gated.
+
+## 1. The vocabulary and the record's head
+
+- [ ] 1.1 Add `packages/shared-types/src/trust-anchor.ts` declaring
+  `AnchorFacts` (`version`, `seq`, `hash`, optional `order`, optional
+  `previous`), `Anchor` (an indexed, confirmed anchor: `seq`, `hash`,
+  `transaction`) and `AnchorStanding` as the four-outcome union
+  (`none` | `anchored` with `seq`/`hash`/`transaction`/`beyond` |
+  `contradicted` with `seq`/`transaction` | `unconfirmed` with `reason`), data
+  only, exported from the package index. Verify `npm run typecheck` passes and
+  the package's existing plain-data compile-time proof covers the new shapes.
+- [ ] 1.2 Add a compile-time proof that an `unconfirmed` standing has nowhere
+  to put a position or hash, and that reading a standing without handling all
+  four outcomes fails to compile. Verify by a `// @ts-expect-error` case in the
+  package's proof file that fails the build if it ever compiles.
+- [ ] 1.3 Add `head()` to `TrustLog` in `server/src/log.ts`, answering
+  `{seq, hash}` from the last entry's **stored** hash — never a rehash — with
+  `{seq: 0, hash: CHAIN_ANCHOR}` for an empty record and the existing
+  `LogOutcome` shape for an unreadable one. Verify new cases in
+  `server/src/log.test.ts`: five entries, empty, after an append, unreadable,
+  and an edited latest entry whose stored hash is still answered unchanged.
+
+## 2. The bytes
+
+- [ ] 2.1 Add `server/src/anchor-bytes.ts` with a pure builder from
+  `AnchorFacts` to `Uint8Array`: UTF-8 JSON, fixed key order
+  `v, seq, hash, order, prev`, `order` and `prev` omitted when absent, and a
+  refusal when the bytes exceed `MAX_REGISTER_DATA_BYTES = 256` that says the
+  bytes were too long. Verify in `server/src/anchor-bytes.test.ts`.
+- [ ] 2.2 Probe the byte cap in the failing direction: a test that builds the
+  worst realistic case (a full-length order reference and a previous
+  transaction) and asserts the exact byte length, so the 256-byte headroom is
+  a pinned number rather than an estimate; and a test that an over-long value
+  is refused with nothing submitted. Verify both tests pass and the asserted
+  length is written into the test as a literal.
+- [ ] 2.3 Add a reader that parses those bytes back into `AnchorFacts`,
+  rejecting anything that is not the shape we write — wrong version, missing
+  field, unknown field. Verify a round-trip test and one rejection test per
+  failure mode in `server/src/anchor-bytes.test.ts`.
+
+## 3. The standing, with no chain in sight
+
+- [ ] 3.1 Add `server/src/anchor-standing.ts`: one pure function from
+  `(entries, indexedAnchor | none, bytesOnChain | unavailable)` to
+  `AnchorStanding`, with no I/O. Verify `server/src/anchor-standing.test.ts`
+  covers `none`, `anchored` with the count beyond, `unconfirmed` carrying a
+  reason, and that `unconfirmed` never claims either way.
+- [ ] 3.2 Probe `contradicted` in the failing direction: the rehashed-suffix
+  case from `server/src/log-chain.test.ts:292` must come out `contradicted`
+  while `verifyChain` still reports `intact`; a record shorter than its anchor
+  must come out `contradicted`; and an index line whose chain bytes name a
+  different hash must come out `contradicted`, not `unconfirmed`. Verify all
+  three tests pass.
+- [ ] 3.3 Probe that an anchor proves only its prefix: an anchor at entry 4
+  with a record of 7 reports `anchored` at 4 with 3 beyond, and a break at
+  entry 6 leaves the standing `anchored` at 4 while the verdict reports the
+  break. Verify both tests pass.
+- [ ] 3.4 Add `server/src/anchor-index.ts` over `server/.anchors.jsonl` —
+  append-only, one line per confirmed anchor, newest last, `latest()` and
+  `append()`, an unreadable file reported as an outage and never as no
+  anchors, path derived from the module's own location like `LOG_PATH`. Verify
+  `server/src/anchor-index.test.ts` covers append-after-append leaving the
+  first unchanged, empty, unreadable, and a half-written final line. Add
+  `.anchors.jsonl*` to `.gitignore`.
+
+## 4. Writing an anchor
+
+- [ ] 4.1 Add `CCD_ANCHOR_FINALIZATION_TIMEOUT_MS` to `server/src/config.ts`
+  (optional, default 60000) by the four-edit pattern — field, default, read,
+  and **both** the problem-collecting loop and the narrowing chain — then to
+  `.env.example` under its own banner and to `docs/handoff/concordium.md`.
+  Verify `server/src/config.test.ts` probes it in the failing direction and
+  asserts the refusal names the setting and never its value.
+- [ ] 4.2 Add `server/src/anchor.ts`: `createAnchorWriter` behind a narrow
+  seam a test can supply (submit bytes → transaction; read a transaction →
+  bytes or not-yet), with its own `giveUpAfter` + `within` pair copied per the
+  house convention and its reasons written locally. It builds facts from the
+  log's head, submits, waits to finalisation under the deadline, reads the
+  bytes back, compares them to what was sent, and only then appends to the
+  index. Verify `server/src/anchor.test.ts` against the stand-in seam.
+- [ ] 4.3 Probe the write path in the failing direction: nothing to anchor on
+  an empty record; the deadline passing leaves the index untouched and says
+  the deadline passed; bytes that read back different leave the index
+  untouched and say they did not match; a submit that throws is reported and
+  never indexed. Verify all four tests pass and the index is asserted
+  unchanged in each.
+- [ ] 4.4 Serialise anchoring through one `createQueue()` as `log.ts` does for
+  appends, and set each anchor's `previous` from the index's latest
+  transaction. Verify a test that two concurrent anchor calls produce two
+  anchors where the second names the first, and that neither is lost.
+- [ ] 4.5 Wire the real signing path: `Transaction.registerData` with a
+  `DataBlob`, `buildBasicAccountSigner(settings.facilitatorSigningKey)`,
+  `getNextAccountNonce`, an expiry, submit, and `getBlockItemStatus` narrowed
+  by `isKnown` to `accountTransaction` / `registerData` for the read-back —
+  leaving `server/src/chain.ts` untouched. Verify `npm run check` passes and
+  no key, environment or setting value is written out anywhere on this path.
+
+## 5. Through the server and onto the page
+
+- [ ] 5.1 Add `POST /anchor` to `server/src/http.ts`: an empty body, a body
+  carrying any field rejected rather than ignored, `405` for a wrong method
+  via the existing `POST_ONLY_PATHS`, `503` when no anchor writer is wired,
+  and an answer carrying the anchor written or the reason none was. Verify new
+  cases in `server/src/http.test.ts`.
+- [ ] 5.2 Grow the `GET /log` answer with an `anchor` standing, computed from
+  the index and the bytes the chain holds under the deadline, degrading to
+  `unconfirmed` when the node cannot be asked. Verify `server/src/http.test.ts`
+  covers `none`, `anchored`, `unconfirmed`, and `intact` paired with
+  `contradicted`.
+- [ ] 5.3 Fire the automatic anchor after `/pay` has answered and the payment
+  entry has been noted, only when the payment settled: fire-and-forget,
+  failures to the server's own output, the payment never waiting on it or
+  failing because of it. Verify tests that a payment is answered before the
+  anchor runs, that a node refusing the transaction changes the payment's
+  answer not at all, and that a refused payment anchors nothing.
+- [ ] 5.4 Read and re-validate the `anchor` field in
+  `web/src/services/trust-log.ts`, collapsing anything malformed to a reason
+  the browser wrote, and add a writer for `POST /anchor` with
+  `AbortSignal.timeout`. Expose both through `web/src/dev/round-session.ts`
+  and re-export the types the page needs. Verify the web tests cover each
+  malformed answer.
+- [ ] 5.5 Show the standing in `web/src/dev/round-page.ts` beside the verdict —
+  plain text, no layout invented — naming the position proven, the count
+  beyond it and the transaction, and reword the intact line so it only calls
+  itself mere self-consistency when nothing is anchored. Add a
+  `data-action="anchor"` control that anchors now and re-reads. Verify
+  `web/src/dev/round-page.test.ts` covers all four standings, the reworded
+  intact line, and the control being present and pressable on an empty record.
+- [ ] 5.6 Document the anchor in `web/src/dev/README.md`: the control, the four
+  standings in the words the page uses, the byte format, and how to read an
+  anchor back from a block explorer by hand. Verify the documented by-hand
+  steps run as written.
+
+## 6. Against the real chain, and by hand in a browser
+
+- [ ] 6.1 Add `server/src/anchor.network.test.ts`, excluded from
+  `npm run check` by the existing `*.network.test.ts` pattern and gated behind
+  `VG_ALLOW_LIVE_PAYMENT === 'yes'` with the gate itself asserted as
+  `payment.network.test.ts` does: anchor for real, wait to finalisation, read
+  the bytes back from the node and assert them byte-for-byte equal. Verify the
+  gate test passes with the opt-in unset and the excluded-by-config assertion
+  holds.
+- [ ] 6.2 Run it live once with the opt-in set and record the transaction in
+  `docs/handoff/concordium.md` beside the two payments already there. Verify
+  the recorded transaction reads back as a finalised data registration.
+- [ ] 6.3 Prove the back-chain and the loss of the index by hand: write two
+  anchors, confirm the second names the first, then move `.anchors.jsonl`
+  aside and confirm the second anchor's bytes still reach the first from the
+  chain alone. Verify by reading both transactions back from the node, and
+  record what was done.
+- [ ] 6.4 Prove `contradicted` by hand in the browser: play a paid order so an
+  anchor is written, stop the server, edit an entry and rehash every entry
+  after it so the chain reads intact, restart, and confirm the page reports
+  intact-and-contradicted. **Commit or stash first** — this edits files the
+  record owns. Verify by the page's own readout.
+- [ ] 6.5 Update `docs/handoff/obligations.md`: strike the known gap "an intact
+  chain is not a proof that the record was not rewritten" as closed for the
+  prefix an anchor covers, state what remains uncovered (the tail beyond the
+  anchor, and a reader outside this repo), and record that anchoring publishes
+  the order reference so the owed capability-token fix is now an anchor
+  concern. Then update `docs/HANDOFF.md` and `docs/handoff/next.md` to put
+  age verification first. Verify by reading the three files for anything the
+  change has made untrue.
+- [ ] 6.6 Run `npm run check` on the `.nvmrc` Node and the by-hand browser
+  step end to end: a round played to a paid delivery, the anchor appearing on
+  its own, the control pressed, the standing moving to cover the served
+  delivery, and the transaction opened in an explorer. Verify every check
+  passes and the explorer shows the bytes the page named.
+
+## Workflow follow-up
+
+- Archive the change once the sections are done and the go-ahead is given.
+- Verify the archived result with `openspec validate`.

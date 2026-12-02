@@ -1,0 +1,241 @@
+# Spec Delta
+
+## Purpose
+
+The record's latest hash written to Concordium, where the party that holds the
+record cannot rewrite it — so that an intact chain can be read as the record
+that was written rather than merely one consistent with itself. It covers what
+the anchored bytes carry, how anchors link to one another on chain, how they
+are found again, and what a reader may and may not conclude from one.
+
+## ADDED Requirements
+
+### Requirement: The record's head is written to the chain
+
+The server SHALL write the record's head — the position of its latest entry
+and that entry's hash — to Concordium in a transaction that registers data and
+moves no funds beyond its fee. The hash SHALL be the one the record already
+holds, computed as the chain computes it, and SHALL NOT be recomputed by
+anything that could disagree with the record.
+
+#### Scenario: An anchor is written
+
+- **GIVEN** a record holding entries
+- **WHEN** it is anchored
+- **THEN** a transaction is submitted carrying the position and hash of the
+  record's latest entry
+
+#### Scenario: Nothing to anchor
+
+- **GIVEN** a record holding no entries
+- **WHEN** an anchor is asked for
+- **THEN** no transaction is submitted, and the answer says there was nothing
+  to anchor
+
+### Requirement: The anchored bytes carry a version, the head, the order and the anchor before it
+
+The anchored bytes SHALL carry a version, the position, the hash at that
+position, the order reference when the anchor follows a paid order, and the
+transaction of the anchor before it when there is one. They SHALL be the same
+bytes for the same facts, so a reader can recompute them, and SHALL be refused
+before anything is sent if they exceed what one such transaction may carry.
+
+#### Scenario: An anchor following a paid order
+
+- **WHEN** an anchor is written after an order is paid
+- **THEN** its bytes carry the version, the head's position and hash, that
+  order's reference, and the previous anchor's transaction
+
+#### Scenario: An anchor with no order
+
+- **WHEN** an anchor is written that follows no particular order
+- **THEN** its bytes carry no order reference, and carry the rest
+
+#### Scenario: The first anchor
+
+- **GIVEN** nothing has been anchored before
+- **WHEN** the first anchor is written
+- **THEN** its bytes name no previous anchor
+
+#### Scenario: The bytes are reproducible
+
+- **WHEN** the bytes for one set of facts are built twice
+- **THEN** they are byte-for-byte identical
+
+#### Scenario: Bytes that would not fit
+
+- **GIVEN** facts whose bytes exceed what one transaction may carry
+- **WHEN** an anchor is asked for
+- **THEN** it is refused before anything is submitted, and the refusal says
+  the bytes were too long
+
+### Requirement: An anchor is only kept once the chain has confirmed it
+
+An anchor SHALL be added to the server's index only after its transaction has
+finalised and the bytes have been read back from the chain and found to equal
+the bytes that were sent. An anchor that does not finalise within the server's
+own deadline, or whose bytes read back differently, SHALL NOT be indexed, and
+SHALL be reported in the server's own output.
+
+#### Scenario: The round trip succeeds
+
+- **WHEN** an anchor's transaction finalises and its bytes read back equal
+- **THEN** the anchor is added to the index with its position, hash and
+  transaction
+
+#### Scenario: It does not finalise in time
+
+- **GIVEN** a transaction that has not finalised
+- **WHEN** the server's deadline passes
+- **THEN** the anchor is not indexed, and the answer says the deadline passed
+
+#### Scenario: The bytes read back differently
+
+- **WHEN** the bytes read back from the chain differ from those sent
+- **THEN** the anchor is not indexed, and the answer says they did not match
+
+### Requirement: The index is appended to and is never the proof
+
+The index SHALL only be appended to, one line per confirmed anchor, newest
+last. It SHALL be treated as a way of finding anchors and never as evidence
+about them: whoever can edit the record can edit the index, so a standing
+SHALL be decided from the bytes the chain holds and never from the index
+alone.
+
+#### Scenario: A second anchor
+
+- **GIVEN** an index holding one anchor
+- **WHEN** a second is confirmed
+- **THEN** it is appended after the first, and the first is unchanged
+
+#### Scenario: The index claims an anchor the chain does not have
+
+- **GIVEN** an index line whose transaction the chain does not hold as a
+  finalised data registration
+- **WHEN** the standing is decided
+- **THEN** it is not reported as anchored
+
+### Requirement: Each anchor names the one before it, so one found anchor finds them all
+
+Each anchor's bytes SHALL carry the transaction of the anchor before it, so the
+anchors form a chain of their own on the chain. A reader holding any one
+anchor's transaction SHALL be able to reach every earlier anchor by following
+those links, without the server's index and without asking the server
+anything.
+
+#### Scenario: Walking back
+
+- **GIVEN** several anchors written one after another
+- **WHEN** a reader starts from the latest anchor's transaction and follows
+  each anchor's named predecessor
+- **THEN** it reaches every earlier anchor, ending at the one that names none
+
+#### Scenario: The index is lost
+
+- **GIVEN** the server's index has been deleted
+- **WHEN** a reader holds any one anchor's transaction
+- **THEN** that anchor and every earlier one can still be read from the chain,
+  because what was lost was the way of finding them and not the anchors
+  themselves
+
+### Requirement: A standing says what the anchor proves about the record
+
+Reading the record SHALL answer the latest anchor's standing as exactly one of:
+nothing anchored; anchored, with the position proven and how many entries sit
+beyond it; contradicted; or unconfirmed because the chain could not be asked. A
+standing SHALL NOT claim more than the bytes on chain support.
+
+#### Scenario: Nothing anchored yet
+
+- **GIVEN** no anchor has been confirmed
+- **WHEN** the standing is read
+- **THEN** it says nothing is anchored
+
+#### Scenario: The record matches its anchor
+
+- **GIVEN** a record whose entry at the anchored position hashes to the
+  anchored hash
+- **WHEN** the standing is read
+- **THEN** it says the record is anchored up to that position, names the
+  transaction, and says how many entries were written after it
+
+#### Scenario: The chain cannot be asked
+
+- **GIVEN** an indexed anchor and a node that does not answer within the
+  deadline
+- **WHEN** the standing is read
+- **THEN** it says the anchor is unconfirmed, and says neither that the record
+  is anchored nor that it is contradicted
+
+### Requirement: A record that disagrees with its anchor is reported as contradicted
+
+When the record's entry at the anchored position does not hash to the anchored
+hash, or the record holds no entry at that position, the standing SHALL be
+reported as contradicted and SHALL name the position. A contradicted standing
+SHALL be reported even when verifying the chain reports it intact, because that
+pairing is exactly what a rewritten record looks like.
+
+#### Scenario: The record was rewritten and rehashed
+
+- **GIVEN** a record whose entry was edited and every entry after it rehashed,
+  so the chain verifies as intact
+- **WHEN** the standing is read
+- **THEN** it reports the record as contradicted at the anchored position
+
+#### Scenario: The record is shorter than its anchor
+
+- **GIVEN** an anchor at a position beyond the record's latest entry
+- **WHEN** the standing is read
+- **THEN** it reports the record as contradicted at that position
+
+### Requirement: An anchor proves the record up to its position and nothing beyond it
+
+An anchored standing SHALL be read as evidence about the entries up to and
+including the anchored position only. Entries written after that position SHALL
+NOT be covered by it, and the standing SHALL say how many such entries there
+are so a reader is never left to assume the whole record is covered.
+
+#### Scenario: The record has grown since
+
+- **GIVEN** an anchor at the fourth entry and a record now holding seven
+- **WHEN** the standing is read
+- **THEN** it reports the record anchored up to the fourth entry and three
+  entries written after it
+
+#### Scenario: A break beyond the anchor
+
+- **GIVEN** a record anchored at the fourth entry whose sixth entry was edited
+- **WHEN** the record is read
+- **THEN** the chain's verdict reports the break at the sixth entry, and the
+  standing still reports the record anchored up to the fourth
+
+### Requirement: The anchor is not an entry in the record
+
+Anchoring SHALL NOT append to the record. No entry SHALL describe an anchor,
+because an entry written about an anchor would move the head that anchor had
+just pinned and leave the record permanently one entry ahead of its own
+evidence.
+
+#### Scenario: Anchoring changes nothing in the record
+
+- **GIVEN** a record holding some number of entries
+- **WHEN** it is anchored
+- **THEN** the record holds the same entries, and its head is unchanged
+
+### Requirement: Anchoring is signed by the server alone and spends only its fee
+
+An anchor SHALL be signed with the server's own fee-paying account and no
+other, SHALL be submitted by the server only, and SHALL move no funds other
+than the transaction fee. No part of the browser SHALL be able to choose the
+account, the bytes or the position anchored.
+
+#### Scenario: The bytes are the server's own
+
+- **WHEN** a caller asks the server to anchor
+- **THEN** the caller supplies nothing that reaches the anchored bytes, which
+  are built from the record the server holds
+
+#### Scenario: Nothing is transferred
+
+- **WHEN** an anchor is written
+- **THEN** the transaction registers data and transfers no amount of any token
