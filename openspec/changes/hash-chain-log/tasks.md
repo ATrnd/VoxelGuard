@@ -1,6 +1,6 @@
 # Tasks
 
-**Status: 16/21 — sections 1 to 6 done, 2026-12-02.**
+**Status: 16/21 — sections 1 to 6 done; §7 checked and waiting, 2026-12-02.**
 Twenty-one tasks in eight sections, after the writer change was approved with
 the trail split in two. This change is the server's half of it: the chain, the
 file, and the server writing down everything it witnesses. Every entry it
@@ -431,8 +431,35 @@ witnessed by a payment, so it stops first and is gated behind
 
 ## 7. The round by hand, and the tamper
 
-- [ ] 7.0 **STOP HERE AND WAIT FOR AN OK.** The round below spends real
+- [x] 7.0 **STOP HERE AND WAIT FOR AN OK.** The round below spends real
       EUDemo and is gated behind `VG_ALLOW_LIVE_PAYMENT=yes`.
+      **Done:** checked before asking, 2026-12-02. Server on 8787 answers
+      `{"up":true,"network":"testnet"}` and the chain is reachable at block
+      51585829; agent on 8788 answers `{"ready":true}`; web dev server listens
+      on 5173 — **over IPv6, so `localhost:5173` answers and `127.0.0.1:5173`
+      does not.** `GET /log` answers an empty intact chain and `POST /log`
+      answers 405, so the running server is the one these sections built.
+      `.log.jsonl` does not exist yet: the round starts the chain at entry 1.
+
+      VG Player holds **99.25 EUDemo**, and its address matches the one
+      documented in `handoff/concordium.md` — confirmed as a match rather than
+      printed, since it arrives from `.env`. That is 397 attempts at 0.25, so
+      the two-attempt budget is not near any limit.
+
+      **The budget arithmetic is worse than the plan assumed, and it is
+      `obligations.md`'s known fault biting harder.** The ledger holds
+      `order-1` **and** `order-2`, both settled, plus `live-100000000`.
+      `newOrderRef` is a per-session counter consumed on every accepted Pay
+      press (`web/src/services/round-runtime.ts:389`), and every cast switch
+      rebuilds the session and resets it to zero. So the first **two** Pay
+      presses are refused as already attempted and cost nothing, and only the
+      **third** spends. One paid attempt buys the round; the budget's second is
+      spare.
+
+      That sharpens the first item under "Owed before the real game page": it is
+      recorded there as having cost the `agent-delivery` round *one* wasted
+      press. It now costs two, and it grows by one for every live round anybody
+      ever plays. Goes to §8.2.
 
 - [ ] 7.1 Play a round in the browser from request to collected delivery, with
       the server and the agent running — verify the readout lists the
