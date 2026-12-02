@@ -1,6 +1,6 @@
 # Tasks
 
-**Status: 6/9 — sections 1 to 4 done, 2026-12-02.**
+**Status: 7/9 — sections 1 to 4 done; §5 checked and waiting, 2026-12-02.**
 Nine tasks in six sections. The change is one thing: a reference unique across
 sessions. The generator becomes an injected dependency, which is what keeps the
 test churn to one new case instead of forty rewrites — see `design.md`, "The
@@ -143,8 +143,37 @@ pays, which is the evidence the change worked.
 
 ## 5. The round by hand
 
-- [ ] 5.0 **STOP HERE AND WAIT FOR AN OK.** The round below spends real EUDemo
+- [x] 5.0 **STOP HERE AND WAIT FOR AN OK.** The round below spends real EUDemo
       and is gated behind `VG_ALLOW_LIVE_PAYMENT=yes`.
+      **Done:** checked before asking, 2026-12-02. Server on 8787 up with the
+      chain reachable at block 51591086; agent on 8788 ready; web on 5173 over
+      IPv6, so `localhost:5173`. VG Player holds **99.00 EUDemo** — 0.25 less
+      than before the log round, which is that round's payment — and its
+      address matches the documented one, confirmed as a match rather than
+      printed.
+
+      **The server accepts the new shape, proven without spending anything.** A
+      freshly minted `ord-20261202-195525-4tcykybhkz` is 30 characters, passes
+      the store's `[A-Za-z0-9_-]{1,64}`, and the two routes that only *ask*
+      answer about the order rather than refusing its shape — `/delivery` says
+      "nothing was bought for that order" and `/payment-status` says "no
+      payment has been made for this order". So nothing on the server path can
+      reject the format once a payment carries it.
+
+      The running dev server serves the new generator: `order-ref.ts` comes
+      back with `getRandomValues` and the base32 alphabet in it, and
+      `round-session.ts` with `createOrderRefs()` as its default.
+
+      The ledger holds `order-1`, `order-2`, `order-3` and `live-100000000`,
+      all settled — **four**, so the old counter would now have needed four
+      presses before one went through. The round below needs one.
+
+      A free pre-check is included in the steps, and it is why the
+      single-attempt budget is safe: a round played against the stand-ins costs
+      nothing, touches no server and records nothing, and still shows the
+      reference the generator minted. A stale browser tab holding the old
+      counter is the one innocent thing that could waste the paid press, and
+      that check catches it before anything is signed.
 
 - [ ] 5.1 Play one round in the browser from request to collected delivery —
       verify **the first paid press goes through**, which is the whole change;
