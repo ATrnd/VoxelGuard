@@ -10,6 +10,12 @@
   commit, push, archive.
 - **Stop after each section of `tasks.md`** — report, check, commit, push, and
   wait for the go-ahead before the next section.
+- **A section stop is reported in exactly this form:**
+
+  ```
+  Tasks: <ids> · Tests: <count> · Commit: <hash> · Blocking: <none/what>
+  ```
+
 - **Proposals stay at about 20 tasks.** A bigger plan gets split before any of
   it is applied.
 - **Use the Node in `.nvmrc`** (26.13.1) for every command.

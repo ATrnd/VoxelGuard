@@ -143,31 +143,42 @@ its hash. A later break SHALL NOT be reported in place of an earlier one.
 
 ### Requirement: A removed or reordered entry is found
 
-Verifying the log SHALL report the earliest entry whose previous hash is not
-the hash of the entry before it, or whose position does not follow that
-entry's, and SHALL distinguish a link pointing at the wrong entry from a gap
-where an entry is missing and from a first entry that is not anchored.
+Verifying the log SHALL report the earliest position whose entry is not the one
+the chain expects there, and SHALL distinguish a first entry that is not
+anchored, a position the chain does not run through, and a link pointing at the
+wrong entry.
 
 #### Scenario: An entry was removed
 
 - **GIVEN** a log of five entries where the third was deleted
 - **WHEN** the log is verified
-- **THEN** it reports a break where the third should be, naming it as a gap in
-  the chain's positions
+- **THEN** it reports a break where the third should be, naming it as a
+  position the chain does not run through
 
 #### Scenario: Two entries were swapped
 
 - **GIVEN** a log where the third and fourth entries were exchanged
 - **WHEN** the log is verified
-- **THEN** it reports a break at the earlier of the two, because its previous
-  hash is not the hash of the entry now before it
+- **THEN** it reports a break at the earlier of the two, naming the same
+  problem a removal names
+- **AND** it does not claim to tell a swap from a removal, because at the first
+  break the two are the same evidence: an entry whose own hash is sound,
+  sitting in a place that is not its own
 
 #### Scenario: The first entry was removed
 
 - **GIVEN** a log whose first entry was deleted
 - **WHEN** the log is verified
-- **THEN** it reports a break at the entry now first, because its previous hash
-  is not the fixed starting value
+- **THEN** it reports a break at the first position, because the entry there is
+  not anchored to the fixed starting value
+
+#### Scenario: A link was re-pointed and the entry rehashed
+
+- **GIVEN** a log where an entry's previous hash was changed to an earlier
+  entry's and its own hash recomputed to match
+- **WHEN** the log is verified
+- **THEN** it reports a break at that entry, naming its link as pointing
+  elsewhere
 
 ### Requirement: An intact chain is reported as intact
 

@@ -1,18 +1,14 @@
 # Tasks
 
-**Status: 2/21 — section 1 done, 2026-12-02.**
-Twenty-one after the writer change, which was approved with the trail split in
-two: this change is the server's half, and `browser-reported-log` takes the
-append route, the player-action payloads and the recorder. The first plan had
-one writer, the browser, relaying the server's own work; `design.md` records
-why that was the wrong shape.
-
-Twenty-one tasks in eight sections. This is the server's half of the trust
-trail: the chain, the file, and the server writing down everything it
-witnesses. Every entry it produces is `server-observed`, there is no route by
-which anything else can add to the log, and there is no browser recorder — the
-append route, the player-action payloads and the recorder are
-`browser-reported-log`.
+**Status: 5/21 — sections 1 and 2 done, 2026-12-02.**
+Twenty-one tasks in eight sections, after the writer change was approved with
+the trail split in two. This change is the server's half of it: the chain, the
+file, and the server writing down everything it witnesses. Every entry it
+produces is `server-observed`, and there is no route by which anything else can
+add to the log — the append route, the player-action payloads and the recorder
+are `browser-reported-log`. The first plan had one writer, the browser,
+relaying the server's own work; `design.md` records why that was the wrong
+shape.
 
 The deferred checks-in-the-log question is decided in `design.md` before any of
 these: the checks are recorded, in the server's own verification entry, and no
@@ -95,27 +91,80 @@ witnessed by a payment, so it stops first and is gated behind
 
 ## 2. The chain, as pure functions
 
-- [ ] 2.1 Write the canonical form and the hash in a new `server/src` module: a
+- [x] 2.1 Write the canonical form and the hash in a new `server/src` module: a
       recursive key-sort that leaves array order alone, and a hash over the
       entry's position, previous hash, source and payload, excluding its own
       hash — verify two entries whose fields were written in different orders
       hash identically, that changing any one of position, previous hash,
       source or payload changes the hash, and that the same payload at two
       positions hashes differently.
+      **Done:** `server/src/log-chain.ts` — `canonical` sorts object keys
+      recursively and leaves array order alone, because the checks behind a
+      verdict are a sequence and not a set. `hashEntry` is sha256 over
+      `canonicalBytes` of `EntryToHash`, which is `Omit<LogEntry, 'hash'>`
+      rather than a hand-written shape, so a field added to the entry is hashed
+      instead of silently left out — the one mistake here that would not fail
+      loudly. `CHAIN_ANCHOR` is 64 zeros.
 
-- [ ] 2.2 Write the verification over a list of entries, answering intact with
+      All four hashed fields probed: changing `seq`, `prev`, `source` or
+      `payload` each changes the hash; field write-order does not; the same
+      payload at two positions hashes differently.
+
+- [x] 2.2 Write the verification over a list of entries, answering intact with
       a count or the first break with its position and problem, anchoring the
       first entry against a fixed starting value — verify an unedited chain is
       intact, an empty list is intact and holds none, and that when two entries
       are broken the earlier one is reported.
+      **Done:** `verifyChain` walks once, carrying `prev` forward rather than
+      indexing backwards, and returns on the first failure. Checks run in a
+      fixed order — unanchored first entry, then position, then link, then
+      contents — so breaking two things at once always names the same problem,
+      the discipline `round-state.ts:256` already applies to the game's rules.
+      `at` is the position in the file counting from 1, which for a gap names a
+      position that has no line.
 
-- [ ] 2.3 Probe every tamper shape in the failing direction — an edited
+      **The plan asked for a distinction that cannot exist.** It assumed a
+      removal and a swap were tellable apart, and I had written a spec scenario
+      claiming it. Because `seq` is hashed, both present identical evidence at
+      the first break: an entry whose own hash is sound in a place that is not
+      its own. Separating them needs reading ahead for the missing number,
+      which is no longer reporting the first break. Both are now
+      `position-missing`; `link-points-elsewhere` keeps the narrower real case
+      of a re-pointed entry that was rehashed to match. The spec scenario was
+      corrected and `design.md` records it rather than the implementation being
+      bent to fit.
+
+- [x] 2.3 Probe every tamper shape in the failing direction — an edited
       payload, a forged source, a deleted entry, two entries swapped, a
       re-pointed previous hash, a deleted first entry, and a suffix rehashed
       after an edit. Verify each is caught at the right position with the right
       problem, and record in the test what the last one proves and does not: a
       fully rehashed suffix reads as intact, which is the limit `log-anchor`
       closes.
+      **Done:** `server/src/log-chain.test.ts`, 16 tests, server 467 → 483.
+      Every shape caught at the right position with the right problem: edited
+      payload, forged source, two edits (earlier named), deleted entry, swapped
+      pair, deleted first entry, re-pointed-and-rehashed link. Plus intact for
+      a sound chain, an empty one, and one reformatted with its fields in
+      another order.
+
+      The rehashed suffix is kept as a passing test asserting `intact`, with a
+      comment saying what it proves and does not — the limit is recorded rather
+      than left to be discovered. Its sibling shows the tamper still caught
+      when the first link is the one edited.
+
+      **The suite was itself probed.** Weakening `rehash` to ignore the entry's
+      real source failed exactly one test — the forged-source one — and left
+      the other 15 passing, so hashing `source` is proven load-bearing and that
+      test is proven to be what guards it. Restored from a copy and re-run
+      green.
+
+      Two notes on the test file. `noUncheckedIndexedAccess` is on, so indexing
+      goes through an `at` helper that throws, which is right in a test where a
+      missing entry is a broken test rather than a condition the chain handles.
+      And `LogEntry` cannot be spread — `payload` is a union, which widens
+      every other field to optional and the compiler refuses — so a `withPart`
+      helper rebuilds field by field.
 
 ## 3. The log file
 

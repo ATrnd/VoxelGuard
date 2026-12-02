@@ -196,6 +196,32 @@ makes a verdict depend on the file's exact bytes — reformat the file and an
 untampered chain reads as broken. A verdict that cannot survive a trailing
 newline is not a useful one.
 
+### A removal and a reorder are the same answer, and saying so is the honest one
+
+**Discovered while building §2, and not anticipated by this plan.** The plan
+assumed verification could tell a deleted entry from two swapped ones — a gap
+against a link pointing elsewhere — and a scenario was written claiming it.
+It cannot, and the reason is a consequence of a decision made earlier in this
+same design: `seq` is inside the hashed bytes.
+
+Because the position is hashed, an entry cannot be renumbered without breaking
+its own hash. So at the first break a removal and a swap present identical
+evidence: an entry whose own hash is perfectly sound, sitting in a place that
+is not its own. Distinguishing them means reading ahead to see whether the
+missing number turns up later — which is reporting something other than the
+first break, and the first break is the thing worth reporting.
+
+So both are `position-missing`, the position named is where the chain stopped
+running in order, and the spec scenario was corrected rather than the
+implementation bent to satisfy it. `link-points-elsewhere` keeps a narrower and
+still real job: the positions run correctly and a link points at the wrong
+entry, which is what a grafted or re-pointed entry looks like once somebody has
+remembered to rehash it.
+
+The order the checks run in is fixed and documented at `verifyChain`, so
+breaking two things at once always names the same problem — the same discipline
+`web/src/game/round-state.ts:256` already applies to the game's rules.
+
 ### The address guard allows a transaction and refuses an account
 
 "No machine addresses or secrets in the log" becomes a check that refuses: a
