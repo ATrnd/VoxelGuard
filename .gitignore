@@ -14,6 +14,12 @@ build/
 # the server's payment ledger — local runtime state, never the repo's
 .payments.jsonl
 
+# the hash-chained record of what the server witnessed. Local runtime state:
+# one machine's play, and a chain whose positions mean nothing anywhere else.
+# The glob also covers the backup the tamper demo asks for — see
+# `web/src/dev/README.md`.
+.log.jsonl*
+
 # reports, one per order, local runtime state — the agent's as it produced
 # them and the server's as it bought them. Kept so a retry returns the same
 # bytes, and because buying one again costs money. Not the repository's, and

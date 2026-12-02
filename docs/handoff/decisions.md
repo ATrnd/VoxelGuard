@@ -54,5 +54,60 @@ follows is only the _why_ that no spec states, and that would be guessed wrong.
   sent the stand-in's decimal amount to a real endpoint that wanted atomic
   units. Hence the by-hand browser step on every change.
 
+- **A record is written by whoever witnessed the thing, never relayed.** The
+  log's first plan had the browser subscribe to the runtime and post every
+  accepted event. A hash chain protects a record from being edited afterwards;
+  it says nothing about whether the record was true when written — so chaining
+  the browser's account of a verification the _server_ performed would have
+  protected a claim rather than an observation. The server writes its own
+  entries at the moment it does the work, and `source` is inside the hashed
+  bytes so provenance cannot be edited without breaking a link.
+
+- **A record is worth strictly less than the work it describes.** Recording
+  happens after the answer has gone out and can never block, delay, change or
+  fail it, which is why `note` returns `void` rather than a promise — a caller
+  that _could_ await it is a caller that might. `createKeepReport` runs after
+  real money has moved, and that is the case the rule exists for. Proven by
+  weakening `/pay` to await the record: a log that never answers hung the
+  request for 15 seconds. The price is a gap nothing can see, because positions
+  are assigned at append and stay contiguous — recorded in `obligations.md`
+  rather than left to be found.
+
+- **The checks behind a verdict are recorded; the role never is.** The deferred
+  question, decided in `hash-chain-log`. A logged `passed` with nothing behind
+  it cannot be told from an invented one, and withholding the checks protects
+  nothing — `/verify` already hands every one to the browser. The role stays out
+  because it is a conclusion and the checks are the evidence, and a record
+  holding both invites the two to disagree. No event changed shape: the server
+  records in its own terms, so **the fifteen stayed fifteen**.
+
+- **Chaining is not comprehension.** The server assigns an entry's position,
+  previous hash, source and hash, and validates only that a payload is JSON of
+  a kind it knows within a size bound. It does not re-derive the game's fifteen
+  event types, and it does not need to. The runtime list of payload kinds lives
+  in the server because `shared-types` ships no JavaScript.
+
+- **Appends are serialised, because concurrency forks a chain.** Four code paths
+  append where the first plan had one, and two that interleave between reading
+  the last entry and writing would both claim the same position and previous
+  hash — a break at an entry nobody touched. Proven by removing the queue:
+  exactly the two concurrency tests failed.
+
+- **A distinction that cannot be made is not claimed.** Verification reports a
+  removal and a reordering as the same problem. Because the position is hashed,
+  at the first break they are identical evidence — an entry whose own hash is
+  sound sitting in a place that is not its own — and separating them means
+  reading past the first break. The spec scenario that claimed otherwise was
+  corrected rather than the implementation bent to satisfy it. A line that is
+  not an entry at all _is_ distinguishable, so it has its own problem.
+
+- **An append-only record never holds a value that might become a secret.** A
+  delivery entry names the order and the form, never the delivery's own
+  reference — which is required to become unguessable, and which an append-only
+  file could never take back.
+
 - **Every guard is probed in the failing direction**, and specs are written as
-  given/when/then so they become tests.
+  given/when/then so they become tests. Twice over where it matters: the probe
+  itself is checked by breaking the thing it guards and confirming that exactly
+  the expected tests fail. That caught one of this project's own tests
+  comparing a flag against itself and proving nothing.

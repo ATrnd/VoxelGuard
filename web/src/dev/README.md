@@ -107,9 +107,17 @@ An order can only be paid once. The ledger survives a restart, so paying the
 same order again is refused — start a new round for a new order.
 
 **Order references restart at `order-1` every session**, so the first paid
-press often lands on a name the ledger already holds and is refused as already
-attempted. It costs nothing — a refusal happens before anything is signed — and
-the next press mints `order-2` and goes through. Owed work; see
+presses land on names the ledger already holds and are refused as already
+attempted. Each refusal costs nothing — it happens before anything is signed —
+but **you must press Pay once for every order the ledger already holds.** That
+was one press when this was written and is two now, and it grows by one every
+live round anybody plays. Check first rather than guessing:
+
+```
+node -e "const m=new Map();require('fs').readFileSync('server/.payments.jsonl','utf8').trim().split('\n').filter(Boolean).forEach(l=>{const r=JSON.parse(l);m.set(r.order,r.stage)});console.log([...m.keys()].join(' '))"
+```
+
+Owed work, and the next change after the log: see
 `docs/handoff/obligations.md`.
 
 ### Collecting the real report
@@ -151,6 +159,52 @@ offers **retry delivery**.
 The handles are opaque to the page: the server answers where each form is
 relative to itself, the service layer resolves that against the server's
 address, and the page simply opens what it was handed.
+
+### The log, and proving it can be broken
+
+The server writes down what it witnessed — each verification with its checks,
+each payment, each delivery kept or served or refused — in a hash-chained
+record at `server/.log.jsonl`, one JSON object per line. Every entry carries its
+position, its source, and the hash of the entry before it. Nothing in the
+browser writes to it; the harness only reads it.
+
+Press **refresh the log** to read it. The readout lists each entry and says
+whether the chain holds together. It is read on demand rather than on arrival,
+because every cast switch rebuilds the session and reading there would send a
+request per toggle.
+
+**What "intact" means, and what it does not.** It means the entries are
+consistent with one another. It is _not_ a claim that they are the entries that
+were written: anyone who can edit the file can edit one entry and rehash every
+entry after it, and the readout will still say intact. Closing that needs the
+latest hash kept somewhere its holder cannot rewrite, which is the `log-anchor`
+change. Until then, read an intact verdict as "nothing careless has happened to
+this file".
+
+To see the chain catch a tamper, do it yourself. **Back the file up first** —
+the record is append-only and the server will not repair it:
+
+```
+cp server/.log.jsonl server/.log.jsonl.bak
+```
+
+Then, with the server stopped so an append cannot race the edit:
+
+| edit `server/.log.jsonl`                               | restart, press **refresh the log**                      |
+| ------------------------------------------------------ | ------------------------------------------------------- |
+| change `claimedToken` inside the first entry's payload | `BROKEN at entry 1: contents-do-not-match-hash`         |
+| change an entry's `"source"` to `browser-reported`     | the same, at that entry — provenance is inside the hash |
+| delete a whole line in the middle                      | `BROKEN at entry 3: position-missing`                   |
+| `cp server/.log.jsonl.bak server/.log.jsonl`           | intact again, with the full count                       |
+
+A removal and a reordering give the same answer, and that is deliberate: at the
+first break they are the same evidence, because the position is part of what is
+hashed. See `openspec/changes/archive/*-hash-chain-log/design.md`.
+
+One ordering surprises people and is correct: **a delivery recorded as `kept`
+appears before the payment that bought it.** Keeping the report happens inside
+`/pay`, and the payment's own entry is written after the answer has gone out —
+so that is the order the server genuinely witnessed them in.
 
 ### What it is not
 

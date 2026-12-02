@@ -1,6 +1,6 @@
 # Tasks
 
-**Status: 16/21 — sections 1 to 6 done; §7 checked and waiting, 2026-12-02.**
+**Status: 21/21 — complete, 2026-12-02.**
 Twenty-one tasks in eight sections, after the writer change was approved with
 the trail split in two. This change is the server's half of it: the chain, the
 file, and the server writing down everything it witnesses. Every entry it
@@ -461,30 +461,85 @@ witnessed by a payment, so it stops first and is gated behind
       press. It now costs two, and it grows by one for every live round anybody
       ever plays. Goes to §8.2.
 
-- [ ] 7.1 Play a round in the browser from request to collected delivery, with
+- [x] 7.1 Play a round in the browser from request to collected delivery, with
       the server and the agent running — verify the readout lists the
       verification with its checks, the payment with its transaction, and the
       delivery, each marked observed by the server; that no entry names a role,
       a URL, an address or a delivery reference; and that the verdict reads
       intact. Record the entry count, the order, the transaction and the last
       hash.
+      **Done:** run by hand on 2026-12-02, with screenshots. Pay presses 1 and
+      2 were refused on `order-1` and `order-2` and spent nothing; press 3 paid
+      `order-3`.
 
-- [ ] 7.2 Tamper by hand and watch it be caught: stop the server, edit one
+      | | |
+      | --- | --- |
+      | order | `order-3` |
+      | transaction | `b79bd9684593f802532cbcf4358c8ebfe28954686a9e57668965e96d02dc5b88` |
+      | entries | 7, every one `server-observed` |
+      | verdict | intact |
+      | last hash | `f7997f833496a036f8acd10002030024a9bc37d0fcbc970ce4998640403fbf44` |
+
+      The chain read: verification passed with its checks; `order-1` refused;
+      `order-2` refused; **`order-3` kept**; `order-3` paid; `order-3` served
+      view; `order-3` served download. No entry named a role, a URL, an address
+      or a delivery reference.
+
+      **The `kept`-before-`paid` ordering was predicted before the round and
+      held.** Keeping the report happens inside `/pay` while the payment's own
+      entry is written after the answer goes out, so that is genuinely the order
+      the server witnessed them in. It reads as a bug and is not; it is now
+      written down in `web/src/dev/README.md` so the next person does not have
+      to work it out.
+
+      One expected absence worth recording: the server establishes the verdict
+      again during payment, and that re-check produces **no** second
+      verification entry, because only the route records.
+
+- [x] 7.2 Tamper by hand and watch it be caught: stop the server, edit one
       entry's payload in `.log.jsonl` in an editor, restart and refresh the
       readout — verify it names that entry as the first broken link with its
       contents not matching its hash. Then change a source and verify the same.
       Then delete a different line and verify a gap is named instead. Restore
       the file and verify it reads intact again. Record what the readout said
       for each.
+      **Done:** by hand against the real file, with screenshots.
+
+      | tamper | readout |
+      | --- | --- |
+      | `claimedToken` in entry 1 changed | `BROKEN at entry 1: contents-do-not-match-hash` |
+      | entry 2's source set to `browser-reported` | `BROKEN at entry 2: contents-do-not-match-hash` |
+      | line 3 deleted | `BROKEN at entry 3: position-missing` |
+      | restored from the backup | intact, 7 entries |
+
+      The second one is the one worth having: **a forged source is caught like
+      any other edit**, which is what hashing `source` was for. Nothing in the
+      product exists to perform any of these — the demo is done from outside
+      with an editor, which is the point.
 
 ## 8. Closing up
 
-- [ ] 8.1 Add `.log.jsonl` to `.gitignore`, and note the tamper procedure in
+- [x] 8.1 Add `.log.jsonl` to `.gitignore`, and note the tamper procedure in
       `web/src/dev/README.md` where somebody will find it — verify the file
       does not appear in `git status` after a round, and that the note says
       plainly what an intact verdict does and does not prove.
+      **Done:** `.log.jsonl*` ignored — the glob rather than the bare name, so
+      it also covers the backup the tamper demo now tells people to make.
+      Confirmed absent from `git status` with the real post-round file and its
+      `.bak` both present.
 
-- [ ] 8.2 Update the handoff — `status.md` for the new capability and the test
+      `web/src/dev/README.md` gains "The log, and proving it can be broken": how
+      to read the record, the tamper table above, why a removal and a reordering
+      answer the same, the `kept`-before-`paid` ordering, and — in those words —
+      that intact means "nothing careless has happened to this file".
+
+      It also **corrects a paragraph this change made wrong.** The README said
+      the first paid press is refused and "the next press mints `order-2` and
+      goes through". That stopped being true the moment `order-2` settled. It
+      now says you must press once per order the ledger already holds, and
+      gives the one-liner that counts them.
+
+- [x] 8.2 Update the handoff — `status.md` for the new capability and the test
       counts; `decisions.md` for the writer split, the checks decision, the
       hashed source, and the delivery reference deliberately left out;
       `obligations.md` to retire the deferred checks question and record what
@@ -492,6 +547,24 @@ witnessed by a payment, so it stops first and is gated behind
       that the chain cannot see; and `next.md` for the two changes that follow
       and what each closes. Then `npm run check`, commit, push,
       `openspec validate --strict`, archive the change and promote its specs.
+      **Done:** `status.md` to 18 capabilities and 220 requirements, tests 1245,
+      18 archived, with the round's order, transaction and last hash.
+      `decisions.md` gains seven entries — the writer split, a record being
+      worth less than the work it describes, the checks decision, chaining not
+      being comprehension, serialised appends, refusing to claim a distinction
+      that cannot be made, and never recording a value that may become a
+      secret.
+
+      `obligations.md` retires the deferred checks question as settled and
+      records what the log leaves open: the gap an unrecorded answer leaves,
+      `/payment-status` not being recorded, unbounded growth with whole-file
+      verification, and — under proven gaps — that an intact chain is not proof
+      the record was not rewritten.
+
+      **`next.md` was reordered rather than appended to.** Unique order
+      references is now item 1, promoted out of owed work, because the round
+      proved the waste grows by one per live round. `browser-reported-log` and
+      `log-anchor` follow it.
 
 ## Workflow follow-up
 
