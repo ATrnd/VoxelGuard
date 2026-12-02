@@ -2,279 +2,262 @@
 
 ## Context
 
-See `proposal.md` — Why. Three facts already in the tree decide most of this
-design.
+See `proposal.md` — Why, and "The record is written by whoever witnessed it".
 
-The runtime announces everything, in plain data, to listeners that cannot hurt
-it (`web/src/game/round-runtime.ts:131-142`):
-
-```ts
-export type RuntimeNotice =
-  | { readonly kind: 'event-accepted'; readonly event: GameEvent }
-  | {
-      readonly kind: 'event-rejected';
-      readonly event: GameEvent;
-      readonly reason: RejectionReason | OrderRejectionReason;
-    }
-  | { readonly kind: 'action-refused'; readonly refusal: RuntimeRefusal }
-  | { readonly kind: 'state-changed' };
-```
-
-The checks exist, with per-check detail, and are deliberately parked pending
-this change (`web/src/game/round-runtime.ts:85-88`):
-
-> No rule reads it, and it is never recorded as an event — whether the
-> hash-chained log keeps the checks is the log change's decision, not this
-> one's.
-
-And the event that a listener sees when a verification finishes carries none of
-them (`web/src/game/event.ts:59-64`):
+Three facts already in the tree decide most of what follows. The server does
+the verification itself and holds the full result, checks included, which it
+already hands to the browser (`server/src/http.ts:355`):
 
 ```ts
-export type VerificationFinished = {
-  readonly type: 'verification-finished';
-  readonly round: number;
-  readonly agentId: AgentId;
-  readonly outcome: 'passed' | 'failed';
-};
+writeJson(response, 200, await badges.check(read.claimedToken));
 ```
+
+The result carries its individual checks, and the comment on the game's proof
+of its recordability already names where they were headed
+(`web/src/game/verification.ts:48`):
+
+```ts
+/** Compile-time proof that a verification result survives the log's JSON round trip. */
+export type VerificationResultIsRecordable = AssertRecordable<VerificationResult>;
+```
+
+And the ledger that the log sits beside was written plainly on purpose, against
+this change arriving (`server/src/ledger.ts:16-18`): "dull on purpose: the log
+change may want to read the same file".
 
 ## Goals / Non-Goals
 
 **Goals:**
 
-- Every accepted event, recorded in the order it was accepted, in a chain where
-  each entry carries the hash of the one before it.
-- The checks behind a verdict recorded too, without putting them in an event
-  and without stating a role.
-- A pure verification that names the **first** place the chain fails, and
-  distinguishes an edited entry from a removed one.
-- A readout somebody can look at, and a tamper that somebody can perform by
-  hand and watch be caught.
-- Nothing in the log but the game's own plain data — no addresses, no URLs, no
-  keys, enforced rather than hoped for.
+- The server writing down what it witnessed, at the moment it witnessed it,
+  with the checks behind every verdict.
+- A chain where each entry carries the hash of the one before and its own
+  provenance, both inside the hashed bytes.
+- A pure verification that names the **first** place the chain fails, and tells
+  an edited entry from a removed one.
+- Appends that cannot fork the chain under concurrent requests.
+- Nothing in the log but the server's own plain data — no addresses, no URLs,
+  no keys, no delivery references, enforced rather than hoped for.
+- A readout somebody can look at, and a tamper somebody can perform by hand and
+  watch be caught.
 
 **Non-Goals:**
 
-- Any anchor on Concordium. The file proves internal consistency and nothing
-  more; see "What this change cannot prove" below.
-- Any player-facing UI. No layout, no visuals; the readout is the dev harness,
-  which is dev-only and tree-shaken out of production
-  (`web/src/main.ts:11-16`).
+- The append route and the browser recorder. `browser-reported-log`.
+- Any anchor on Concordium. `log-anchor`.
+- Any player-facing UI. The readout is the dev harness, which is dev-only and
+  tree-shaken out of production (`web/src/main.ts:11-16`).
 - Recording rejections and refusals; see Open Questions.
 - Any change to what an event carries, or to the rules that decide one.
-- Making the log survivable across machines, signable, or multi-writer. One
-  local player, one writer, one file.
+- Multi-writer, multi-machine or signed logs. One process, one file.
 
 ## Decisions
 
-### A finding is its own entry, not a wider event
+### The server records its own work, and nothing relays it
 
-This is the deferred question, and the answer is both: the checks go in the
-chain, and the event does not change.
+The first draft had the browser subscribe to the runtime and post every
+accepted event. It would have worked, and it would have made the log's most
+important entries hearsay: the browser's account of a verification the server
+performed, chained as though the chain made it true.
 
-Adding `checks` to `VerificationFinished` was the obvious move and is wrong
-three times over. It contradicts `game-events`' requirement that the event
-report only pass or fail; it breaks "the fifteen stay fifteen"
-(`web/src/game/round-runtime.ts:54`), the standing rule that runtime side state
-does not become a sixteenth event; and it drags the checks through the pure
-rules, their recordability proofs and every event test, none of which have any
-business seeing them.
+A hash chain protects a record from later editing. It says nothing about
+whether the record was right when written. So the only entries worth chaining
+are ones written by the party that saw the thing, which for verification,
+payment and delivery is the server — it did the work and already holds the
+answer first-hand.
 
-Leaving them out entirely was the other obvious move and is also wrong, for one
-reason that outweighs its tidiness: a logged `passed` with nothing behind it
-cannot be distinguished from an invented one. The point of the exercise is that
-assertions have something behind them.
+The browser still sees things the server cannot: the player picking an agent,
+sending one away, ending a round. Those are `browser-reported-log`'s, and they
+will be marked as reported rather than observed, because that is what they are.
 
-So the chain takes two payload kinds. An `event` payload is a game event,
-unchanged, byte for byte. A `finding` payload is the agent, the round, and each
-check's name and whether it passed — or, when no verdict was reached, the
-reason. `VerificationFindings` stays exactly what it is: not game state, not an
-event, read by no rule.
+_Alternative considered:_ one writer, the browser, for uniformity — a single
+code path and a single payload vocabulary. Rejected because uniformity is worth
+nothing here and provenance is worth everything.
 
-_Alternative considered:_ keeping the checks in a second file beside the chain,
-or in the entry but outside the hashed bytes. Rejected because unhashed
-evidence is editable evidence, which is worse than no evidence — it looks like
-proof and is not.
+### The source is hashed, and provenance is the server's to assign
 
-### The record states no agent's role, and the checks still give it away
+`source` sits in the entry's hashed bytes, not beside them. Provenance that can
+be edited without breaking a link is not provenance.
 
-A finding carries no `role` field. `VerificationResult` has one — `'legit' |
-'villain' | 'stranger'` — and it stays out, because the role is the game's
-secret and `game-events` keeps it out of the event stream for that reason.
+In this change every entry is `server-observed` and the server is the only
+writer, so there is nothing to forge yet. The guard that matters arrives with
+the append route: a caller will hand over a payload and the server will stamp
+the source, and a request that tries to name its own source will be refused
+rather than have the field ignored. The type names both values now so that
+change adds a writer instead of widening a type, and a test here asserts that
+nothing in this change writes the second value.
 
-The honest part: this is not airtight. `server/src/badge-check.ts:140-160`
-derives the role from the checks in a fixed order, so a reader who knows that
-code can tell a stranger (`on_chain_agent_found` false) from a villain (found,
-badge invalid) from the check names alone. Omitting the field is not
-concealment and should not be mistaken for it.
+### Failing to record does not change the answer
 
-It is still right to omit it, for a reason that does not depend on secrecy: the
-role is a conclusion, the checks are the evidence, and a record that keeps both
-invites the two to disagree. Keep the evidence; let the role be re-derived.
+If the log cannot be written, `/verify` still answers, the payment still
+settles, the delivery is still served. The alternative — refusing to do the
+work because it could not be written down — would make the log a single point
+of failure in front of a payment, which is a far worse trade than a gap in a
+record.
 
-And secrecy is not what is at stake here anyway. `POST /verify` already hands
-every check and issue to the browser (`server/src/http.ts:355`), which strictly
-re-validates them (`web/src/services/verification.ts:58-98`). The log holds
-nothing the browser was not given first.
+The honest cost, and it is a real one: a verification that answered and was not
+recorded leaves no trace, and the chain cannot show the gap, because the server
+assigns positions and the remaining entries stay contiguous. There is no hole
+to find.
 
-### The chain hashes payloads it does not interpret
+Two things keep that from being silent. The write failure is reported in the
+server's own output, which is the one place a startup or outage already speaks
+up. And it is named in `docs/handoff/obligations.md` as the limit it is, rather
+than left for somebody to discover by trusting a complete-looking chain.
 
-The server cannot type-check a `GameEvent`. The fifteen live in
-`web/src/game/event.ts`, the server may not import `web`, and moving them into
-`shared-types` is a large change this one does not need.
+_Alternative considered:_ recording first and doing the work second, so nothing
+happens unrecorded. Rejected because it inverts the problem — the log would
+then hold work that was never done, which is a worse lie than a missing entry,
+and it cannot record an outcome that does not exist yet.
 
-That constraint pointed at the better architecture rather than a compromise.
-Chaining is not comprehension. The server's job is to assign a sequence number,
-carry the previous hash, hash the canonical bytes and append — none of which
-requires knowing what a `delivery-collected` is. Understanding the payload is
-the game's job, and the game already has compile-time proof its events are
-recordable.
+### Appends are serialised, because concurrency forks a chain
 
-So the server validates only what it needs: the payload parses as JSON, names a
-`kind` it knows, carries the few fields that kind requires, and is within a
-size bound. It does not enumerate event types.
+Each append reads the last entry to learn its position and previous hash. Two
+appends that interleave between that read and the write both see the same last
+entry, and both write an entry claiming position *n* with the same previous
+hash. The chain forks, and verification would report a break at an entry that
+nobody tampered with.
 
-The cost, stated plainly: a browser that sent `{ kind: 'event', event: { type:
-'not-a-real-event', round: 1 } }` would get it chained. For a server on
-loopback answering one origin for one player this is the same trust the ledger
-already extends to its caller, and the alternative is a second copy of the
-fifteen that can drift from the first.
+The first draft never had to think about this: one route appended, and a single
+request handler is effectively serial. With the server writing at `/verify`,
+`/pay` and the delivery paths, concurrent appends stop being hypothetical — a
+payment settling while a verification answers is an ordinary afternoon.
 
-_Alternative considered:_ moving `GameEvent` into `shared-types` so both sides
-validate against one definition. Not rejected on merit — it is probably right
-eventually, and `shared-types` exists for exactly this. Rejected as scope: it
-touches the game layer, the recordability proofs and every event import, which
-is its own change and not this one.
+So appends go through one queue inside the log module: each waits for the
+previous to finish before reading the last entry. The queue is the log's own,
+not the caller's concern, and it is probed by firing concurrent appends and
+verifying the resulting chain.
 
-### The server assigns the chain's shape; the browser hands over a payload
+_Alternative considered:_ keeping the last hash in memory instead of re-reading
+it. Faster, and it makes the in-memory value authoritative over the file, which
+is exactly backwards for a record whose point is that the file is the truth.
 
-`POST` to the log takes a payload and nothing else. No sequence number, no
-previous hash, no hash. All three are computed where the file is.
+### The chain hashes payloads it validates but does not interpret
 
-If a caller could name its own `prev`, it could graft an entry onto any point
-in the chain; if it could name its own `seq`, it could leave a gap or claim a
-place twice; if it could name its own hash, the hash would mean nothing. One
-writer computing all three from the file's current last line is the only shape
-in which the chain is worth hashing.
+The server cannot type-check a `GameEvent` — the fifteen live in
+`web/src/game/event.ts` and the server may not import `web`. With the writer
+split that constraint almost disappears: the server now writes payloads it
+defines itself, in its own terms, so it knows them exactly.
 
-This also keeps `node:crypto` on the server. The browser never hashes anything,
-which is one less place for the two sides to disagree about canonical bytes.
+What remains is that `shared-types` **ships no JavaScript at all.** Its
+`exports` names only `types`, there is no `main` and no build, which is what
+makes "no logic here" true rather than merely asked for
+(`packages/shared-types/README.md`). A runtime list of payload kinds is
+JavaScript, so it cannot live beside the types it enumerates. The server
+declares it, and a compile-time assertion keeps the list and the type in step.
+
+### A verification entry carries the token, not the round or the agent
+
+The server does not know the round. `/verify` receives a claimed token
+(`PaymentRequest`-style, `claimedToken`), not an `agentId` and not a round
+number — and it should not, because the round is the game's bookkeeping and the
+server is not the game.
+
+So a server-observed verification entry is identified by the claimed token, and
+a payment or delivery entry by the order reference, because those are what the
+server actually holds. The consequence is that this change's log is a faithful
+record of the server's work and **not yet a narrative of a round**: nothing in
+it says which pick preceded which verification.
+
+Stitching the two halves into one story is `browser-reported-log`'s problem,
+and it is a real one rather than a detail — it has to decide what, if anything,
+ties a browser-reported pick to the server-observed verification that followed.
+Naming it here so that change inherits a question rather than a surprise.
+
+### A delivery entry names the order and the form, never the reference
+
+`docs/handoff/obligations.md` records that the delivery reference is the order
+reference today and **must become unguessable before the server faces anyone
+but one local player**. Whoever can name it can fetch the report.
+
+Logging it today would be harmless, because it is the order reference and that
+is in the entry anyway. It would also quietly plant a secret in the log for the
+change that turns it into one — and a log is the worst place to discover a
+value has become a capability token, because the entries are append-only and
+the old ones cannot be taken back.
+
+So the entry carries the order and which form was served. Nothing is lost: the
+order is the identity today, and when the reference becomes unguessable the log
+will already not be holding it.
 
 ### Canonical bytes are sorted-key JSON
 
 Hashing JSON needs one serialisation, or an entry rehashes differently from how
-it was written for no reason but key order. The chain hashes
-`JSON.stringify` over a recursively key-sorted copy of `{ seq, prev, payload }`
-— arrays keep their order, objects are sorted by key, and the entry's own
-`hash` is excluded because it is the output.
+it was written for no reason but key order. The chain hashes `JSON.stringify`
+over a recursively key-sorted copy of the entry's position, previous hash,
+source and payload — arrays keep their order, objects are sorted by key, and
+the entry's own hash is excluded because it is the output.
 
-Written as its own pure function with its own tests, because every guarantee in
-this change rests on it and a bug here would be invisible until a tamper went
-uncaught.
+Written as its own pure function with its own tests, because every guarantee
+here rests on it and a bug would be invisible until a tamper went uncaught.
 
-_Alternative considered:_ hashing the stored line verbatim, so canonicalisation
-is whatever was written. Simpler, and it makes verification depend on the file's
-exact bytes — reformat the file and an untampered chain reads as broken. A
-verdict that cannot survive a trailing newline is not a useful one.
+_Alternative considered:_ hashing the stored line verbatim. Simpler, and it
+makes a verdict depend on the file's exact bytes — reformat the file and an
+untampered chain reads as broken. A verdict that cannot survive a trailing
+newline is not a useful one.
 
-### A finding is written when its event is accepted, not when findings change
+### The address guard allows a transaction and refuses an account
 
-A finding could be noticed two ways. `state-changed` fires when a finding
-changes (`openspec/specs/round-runtime/spec.md:368`), but it carries no payload,
-so a recorder would have to read `findings()` and diff it against what it has
-already sent — state in the recorder, and a race about what it has seen.
+"No machine addresses or secrets in the log" becomes a check that refuses: a
+payload whose serialised form contains a URL scheme, or a string shaped like a
+Concordium account address, is rejected and not appended.
 
-Instead the recorder keys off the accepted event. When `verification-finished`
-or `verification-unavailable` is accepted, the notice carries the `agentId`; the
-recorder reads that agent's finding and posts it immediately after the event's
-own entry. Deterministic, ordered, and the recorder holds nothing.
+The distinction the guard has to get right is that a **transaction hash is
+logged and an account address is not.** A transaction is a public pointer to
+something that happened and is the single most useful thing in a payment entry;
+an account address is a machine identity and has no business in a game's record.
+They are different shapes — 64 hex characters against base58 — so the guard can
+tell them apart, and a test holds it to that in both directions.
 
-This depends on the finding being readable by the time the event is announced.
-That ordering is asserted rather than assumed — §5.3 verifies it against the
-real runtime, and if it does not hold the recorder posts the finding on the
-next notice rather than inventing one.
-
-### The log refuses an address, a URL or a key-shaped string
-
-"No machine addresses or secrets in the log" is in the brief and is the sort of
-rule that holds until the day it quietly does not. Events carry none today by
-design — `web/src/game/round-runtime.ts:97-123` is explicit that resolved
-loopback URLs must never enter an event, "because events are what the log
-keeps" — but nothing checks.
-
-So the log checks, and refuses: a payload whose serialised form contains a URL
-scheme, or a string shaped like a Concordium account address, is rejected and
-not appended. No event or check name contains either, so the guard costs
-nothing today and turns a future regression into a refusal instead of a leak.
-
-A refusal names the kind of thing found and never the value, following the rule
-the config refusal already follows (`server/src/startup.ts`).
+A refusal names the kind of thing found and never the value, as the config
+refusal already does (`server/src/startup.ts`).
 
 ### The tamper demo is by hand, because a demo-only route is forbidden
 
 A `POST /log/tamper` would make the demo one click. It is also exactly what
 `openspec/config.yaml` rules out — "no demo-only screens or code paths" — and
-it would put code that corrupts the log into the shipped server.
+it would ship code that corrupts the log.
 
-The demo is therefore the real thing: stop the server, edit one entry in
-`.log.jsonl` in an editor, reload the harness, and read the verdict naming that
-entry as the first broken link. Nothing in the product exists to enable it,
-which is the point — the chain is checkable by anyone with the file, and the
-demo proves it by being performed from outside.
+So the demo is the real thing: stop the server, edit one entry in `.log.jsonl`,
+restart, refresh the harness, read the verdict naming that entry. Nothing in
+the product exists to enable it, which is the point — the chain is checkable by
+anyone holding the file.
 
 Every tamper shape is also probed in tests, in the failing direction: an edited
-payload, a removed entry, two entries swapped, a re-pointed `prev`, and a
-rehashed suffix.
-
-### The chain never resets
-
-One file, appended forever, across rounds and reloads and restarts. A round
-restart is not a new chain.
-
-`log-anchor` wants one latest hash; per-round chains would mean per-round
-anchors and a question about which one is current. And a chain that resets is a
-chain an editor can reset — "the log starts here" is the easiest tamper there
-is.
+payload, a removed entry, two entries swapped, a re-pointed previous hash, a
+forged source, and a rehashed suffix.
 
 ## Risks / Trade-offs
 
 - **What this change cannot prove.** A hash chain in a file that one party can
   rewrite proves only that the file is internally consistent. Anyone able to
   edit an entry can rehash every entry after it and present an intact chain
-  that is not the one that was written. The readout will say "intact" and be
-  wrong. This is not a defect to be fixed here — it is the precise thing
-  `log-anchor` exists to close, by putting the latest hash somewhere its holder
-  cannot rewrite. Until then the readout's verdict must be read as "no
-  accidental or careless tampering", never as "untampered", and §7 says so
-  where somebody will see it.
-- **The log grows without bound.** One line per accepted event, forever,
-  plus one per verification. A round is tens of lines, so this is years away
-  from mattering for one local player, and every remedy — rotation, pruning,
-  compaction — is in tension with an append-only chain and needs the anchor
-  decided first. Recorded, not solved.
-- **Reading the whole file to verify is O(n).** The readout verifies on every
-  read. Fine at this size; it is the obvious thing to make incremental later,
-  and doing it now would mean caching a verdict, which is a thing that can be
-  stale and wrong in the one place staleness must not happen.
-- **The server will chain an event type the game does not have,** if something
-  sends one. Argued above, and the mitigation is the size bound and the address
-  guard, not a second copy of the fifteen.
-- **A failing log never stops the round.** If the server is down or the post
-  fails, the recorder gives up on that entry and the round continues, because a
-  listener that throws must not break a game
-  (`web/src/services/round-runtime.ts:114-123`). The consequence is a gap the
-  chain cannot see: the sequence numbers stay contiguous because the server
-  assigns them, so a dropped event leaves no hole to find. The readout shows
-  how many entries it has and the harness shows what it tried to send, which
-  makes a gap visible to somebody watching but does not make it provable.
-  Worth naming because it is the one hole the chain genuinely cannot cover.
+  that is not the one that was written; the readout will say "intact" and be
+  wrong. This is not a defect to fix here — it is precisely what `log-anchor`
+  closes. Until then an intact verdict means "no careless tampering", never
+  "untampered", and the readout says so where somebody will read it.
+- **A gap cannot be seen.** Covered above under "Failing to record does not
+  change the answer". The one hole the chain genuinely cannot cover.
+- **The log grows without bound.** One line per verification, payment and
+  delivery, forever. Years from mattering for one local player, and every
+  remedy — rotation, pruning, compaction — is in tension with an append-only
+  chain and wants the anchor decided first. Recorded, not solved.
+- **Verifying re-reads the whole file.** The readout verifies on every read.
+  Fine at this size, and the obvious thing to make incremental later; doing it
+  now would mean caching a verdict, which is a thing that can be stale and
+  wrong in the one place staleness must not happen.
+- **Serialised appends add latency to a payment.** An append waits for the one
+  before it. The work it waits behind is a file write, so this is microseconds
+  against a chain transaction, and the alternative is a forked chain.
+- **The log is not yet a narrative.** Named above: it records the server's work
+  faithfully and cannot yet say which pick preceded which verification.
+  `browser-reported-log` inherits that.
 
 ## Migration Plan
 
 Nothing to migrate. No stored data changes shape and no existing file is read
 or rewritten; the log is a new file that does not exist until the first entry is
-appended. An absent log is an empty chain and a valid one, and a server started
+appended. An absent log is an empty chain and a valid one, so a server started
 on an old working tree behaves as it does today until something is recorded.
 
 `.log.jsonl` joins `.payments.jsonl` and `.reports/` in `.gitignore` — it is
@@ -284,16 +267,18 @@ local, it is a record of one machine's play, and it is never committed.
 
 None blocking.
 
-Two things are left open deliberately rather than decided here:
+Three things are left open deliberately rather than decided here:
 
 - **Whether rejections and refusals get recorded,** and whether that is this
-  chain or a different one. Both are announced and both are plainly useful for
-  a different purpose — showing a player why something was turned down, or
-  showing that the rules were applied rather than merely claimed. It is not in
-  this change's brief, and adding it would double the chain's vocabulary before
-  the anchor has pinned the first half down. Goes to
-  `docs/handoff/obligations.md` as a deferred question, not into this change.
+  chain or another. Both are announced, and both are useful for a different
+  purpose — showing a player why something was turned down, or showing that the
+  rules were applied rather than claimed. Out of this change's brief, and
+  adding it would widen the vocabulary before the anchor has pinned the first
+  half down.
+- **What ties the two halves into one story,** given that server-observed
+  entries carry tokens and orders while browser-reported ones carry rounds and
+  agents. `browser-reported-log` has to answer it.
 - **What a reader outside this repo needs in order to verify a chain.** The
-  verification is a function in `server/src`, which is the right place for it
-  today and the wrong place for a third party. The anchor change is what makes
-  the question real; until a hash is on chain there is nobody to verify for.
+  verification is a function in `server/src`, which is right for today and
+  wrong for a third party. The anchor change is what makes the question real;
+  until a hash is on chain there is nobody to verify for.

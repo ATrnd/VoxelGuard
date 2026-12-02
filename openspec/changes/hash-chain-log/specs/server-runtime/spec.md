@@ -27,59 +27,62 @@ nothing is how a chain silently restarts.
 - **WHEN** the log is read
 - **THEN** it answers an outage, and does not answer an empty chain
 
-### Requirement: The server assigns an entry's place in the chain
+#### Scenario: The last line was half written
 
-A caller offering an entry SHALL supply only its payload. The server SHALL
-assign the entry's position, SHALL take its previous hash from the last entry
-in the log, and SHALL compute its hash itself. A request that supplies a
-position, a previous hash or a hash SHALL be refused rather than having those
-values ignored.
+- **GIVEN** a log whose final line is an incomplete write
+- **WHEN** the log is read and verified
+- **THEN** it is reported as a break rather than quietly skipped
 
-#### Scenario: A payload is offered
+### Requirement: The server records each verification, payment and delivery
 
-- **WHEN** a caller offers a payload
-- **THEN** the server appends an entry whose position follows the last entry's,
-  whose previous hash is that entry's hash, and whose hash it computed
+The server SHALL record an entry when it answers a verification, when a payment
+reaches an outcome, and when a delivery is kept, served or refused. A
+verification's entry SHALL carry the claimed token, because the server does not
+know which round or which agent the game has in mind, and a payment's and a
+delivery's SHALL carry the order.
 
-#### Scenario: A caller tries to choose its place
+#### Scenario: A verification is answered
 
-- **WHEN** a caller offers a payload together with a position or a previous
-  hash
-- **THEN** the request is refused and nothing is appended
+- **WHEN** the server answers a verification, whatever the outcome
+- **THEN** an entry is recorded carrying the claimed token and the outcome
 
-#### Scenario: Two payloads in sequence
+#### Scenario: A payment is refused before anything was signed
 
-- **WHEN** two payloads are offered one after the other
-- **THEN** the second entry's previous hash is the first entry's hash
+- **WHEN** a payment is refused
+- **THEN** an entry is recorded saying so, because a refusal is an outcome the
+  server witnessed
 
-### Requirement: A payload the log does not recognise is refused
+#### Scenario: A delivery is refused
 
-The server SHALL refuse a payload that does not name a kind it knows, that
-lacks the fields that kind requires, that carries fields it does not know, or
-that is larger than the log's size bound. A refused payload SHALL NOT be
-appended.
+- **WHEN** a delivery is asked for and the server does not hold it
+- **THEN** an entry is recorded carrying the order and the reason
 
-#### Scenario: An unknown kind
+### Requirement: Failing to record never changes the answer
 
-- **WHEN** a payload naming a kind the log does not know is offered
-- **THEN** it is refused and nothing is appended
+If an entry cannot be recorded, the server SHALL still do and answer the work.
+A verification SHALL still be answered, a payment SHALL still settle, and a
+delivery SHALL still be served. The failure SHALL be reported in the server's
+own output, and SHALL NOT be reported to the caller as a failure of the work.
 
-#### Scenario: Unknown fields
+#### Scenario: The log cannot be written
 
-- **WHEN** a payload carrying fields beyond those its kind defines is offered
-- **THEN** it is refused rather than having the extra fields dropped
+- **GIVEN** a log file the server cannot write to
+- **WHEN** a verification is requested
+- **THEN** it is answered exactly as it would have been, and the failure to
+  record is reported in the server's output
 
-#### Scenario: Larger than the bound
+#### Scenario: A payment is not held up by the record
 
-- **WHEN** a payload larger than the log's size bound is offered
-- **THEN** it is refused and nothing is appended
+- **GIVEN** a log file the server cannot write to
+- **WHEN** a payment is made
+- **THEN** it settles and is answered as it would have been
 
 ### Requirement: The log can be read together with its verdict
 
 The server SHALL answer a request to read the log with its entries and with the
-verdict of verifying them, so that a reader is never shown entries without
-being told whether they hold together. The verdict SHALL name the first broken
-link when the chain is broken.
+verdict of verifying them, so a reader is never shown entries without being
+told whether they hold together. The verdict SHALL name the first broken link
+when the chain is broken.
 
 #### Scenario: Reading an intact log
 
@@ -92,3 +95,8 @@ link when the chain is broken.
 - **WHEN** the log is read
 - **THEN** the answer carries its entries and a verdict naming that entry as
   the first broken link
+
+#### Scenario: Asked for with the wrong method
+
+- **WHEN** the log's path is requested with a method it does not answer
+- **THEN** the server refuses the method rather than answering the log

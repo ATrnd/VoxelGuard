@@ -53,6 +53,22 @@ already exists on the other side.
 | `ServedDelivery`     | a delivery's reference, and each form's path on the server  |
 | `Price`              | an amount in EUDemo's smallest unit, with its asset         |
 | `AgentTokenId`       | an agent's claimed on-chain token, opaque                   |
+| `LogEntry`           | one record, its place in the chain, its source and its hash |
+| `LogSource`          | whether an entry was observed by the server or reported     |
+| `LogPayload`         | what an entry is about: a verification, payment or delivery |
+| `LogVerdict`         | whether the chain holds together, and where it stops if not |
+| `LogView`            | the entries and their verdict, as a reader is handed them   |
+
+The log's types carry a compile-time proof that they survive the record's JSON
+round trip, which is why they are declared as `type` aliases. **The runtime list
+of payload kinds is not here** — a `const` array is JavaScript and this package
+ships none, so the server declares the list and keeps it in step with
+`LogPayload` by assertion.
+
+`LogSource` names `browser-reported` although nothing writes it yet. The server
+writes what it witnessed itself; the change that lets the browser report a
+player's own actions adds a writer rather than widening a type that entries
+have already been hashed against.
 
 `ServedDelivery` names **paths**, not URLs, and that is load-bearing: the
 server says where each form is relative to itself and the caller resolves it,

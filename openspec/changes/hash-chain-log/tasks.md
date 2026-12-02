@@ -1,62 +1,131 @@
 # Tasks
 
-**Status: 0/21 — proposed, 2026-12-02.**
-Twenty-one tasks in eight sections. The deferred checks-in-the-log question is
-decided in `design.md` before any of them: the checks are recorded, as their
-own entry in the same chain, and no event changes shape.
+**Status: 2/21 — section 1 done, 2026-12-02.**
+Twenty-one after the writer change, which was approved with the trail split in
+two: this change is the server's half, and `browser-reported-log` takes the
+append route, the player-action payloads and the recorder. The first plan had
+one writer, the browser, relaying the server's own work; `design.md` records
+why that was the wrong shape.
+
+Twenty-one tasks in eight sections. This is the server's half of the trust
+trail: the chain, the file, and the server writing down everything it
+witnesses. Every entry it produces is `server-observed`, there is no route by
+which anything else can add to the log, and there is no browser recorder — the
+append route, the player-action payloads and the recorder are
+`browser-reported-log`.
+
+The deferred checks-in-the-log question is decided in `design.md` before any of
+these: the checks are recorded, in the server's own verification entry, and no
+event changes shape.
 
 Each section ends with `npm run check`, a commit and a push, and then waits for
 the go-ahead before the next one. Section 7 is the by-hand browser round and
-the tamper; it spends no EUDemo, because nothing in it pays for anything, but
-it does require the server and the harness running together.
+the tamper; it spends real EUDemo, because a payment entry can only be
+witnessed by a payment, so it stops first and is gated behind
+`VG_ALLOW_LIVE_PAYMENT=yes`.
 
 ## 1. The log's vocabulary
 
-- [ ] 1.1 Declare the log's shapes in `packages/shared-types/src/` — an entry
-      carrying its position, the previous hash, a payload and its own hash; a
-      payload union of an event payload and a finding payload; and a verdict of
-      either intact-with-a-count or broken-at-a-position-with-a-problem, where
-      the problems distinguish contents not matching their hash, a link
-      pointing at the wrong entry, and a gap where an entry is missing — verify
-      the finding payload has no field for a role, and that nothing in the file
-      declares a function.
+- [x] 1.1 Declare the log's shapes in `packages/shared-types/src/trust-log.ts`
+      — an entry carrying its position, the previous hash, its source, a
+      payload and its own hash; a source naming both `server-observed` and
+      `browser-reported`; the three server payload kinds, verification with its
+      checks or its reason, payment, and delivery; a verdict of either
+      intact-with-a-count or broken-at-a-position-with-a-problem, where the
+      problems tell contents-not-matching-their-hash from a link pointing
+      elsewhere, from a gap, from an unanchored first entry; and the view that
+      carries entries together with their verdict — verify no payload has a
+      field for a role, the delivery payload has no field for a delivery
+      reference, and the verification payload cannot carry both checks and a
+      reason.
+      **Done:** `trust-log.ts`, 9 exported types — `LogSource`,
+      `VerificationPayload`, `PaymentPayload`, `DeliveryPayload`, `LogPayload`,
+      `LogEntry`, `LogProblem`, `LogVerdict`, `LogView`. No field for a role
+      anywhere; `role` appears once in the file, in a comment saying it never
+      appears. No `deliveryRef`: the delivery payload is the order plus
+      `kept | served | refused`, and `design.md` records why — the reference is
+      due to become unguessable, and an append-only record cannot give back a
+      value that later turns into a secret.
 
-- [ ] 1.2 Prove the new types survive being written and read back, the way the
-      package already requires of its types, and export them from the
-      package's index — verify a round-trip of an entry and of each payload
-      kind is identical to the original with the checks in the same order, and
-      that the proof fails to compile if a non-plain field is added.
+      Two things the plan did not anticipate. `PaymentPayload` mirrors
+      `PaymentOutcome`'s five outcomes rather than the three the plan assumed,
+      because `unknown` is a real outcome the server witnesses when it resolves
+      a payment, and leaving it out would have meant a resolution it could not
+      record. And "cannot carry both checks and a reason" is weaker than the
+      plan implied: the union stops an `unavailable` payload *having* a
+      `checks` field, which is the guarantee that matters, but structural
+      typing still lets a wider object satisfy the type at a call site. Probed
+      and recorded below rather than overstated.
+
+- [x] 1.2 Prove at compile time that every one of them survives being written
+      and read back as plain data, reusing `VerificationCheck` rather than
+      declaring a second one, and export them from the package index and its
+      README table — verify `npm run typecheck` passes, that the proof fails to
+      compile when a non-plain field is added, and that the file declares no
+      functions, since the package ships no JavaScript and a runtime list of
+      payload kinds therefore cannot live in it.
+      **Done:** four proofs — `LogEntryIsRecordable`,
+      `LogPayloadIsRecordable`, `LogVerdictIsRecordable`,
+      `LogViewIsRecordable` — over a local `JsonValue` and `AssertRecordable`,
+      following the per-file pattern in `web/src/game`. `VerificationCheck` is
+      reused from `./verification.js`, not redeclared. Exported from the
+      package index and added to the README table, with the note about why the
+      kinds list cannot live here.
+
+      `JsonValue` is declared locally, which makes a third copy alongside
+      `web/src/shared` and the per-file ones in `web/src/game`. Safe, and for a
+      different reason than `Branded`'s duplication: `JsonValue` is structural
+      with no `unique symbol`, so the copies are the same type and interchange
+      freely, where two brands would not. Said so at the declaration.
+
+      Both guards probed in the failing direction by appending them to the file
+      and confirming `tsc` rejects them, then removing the probe —
+      `AssertRecordable<{ readonly when: Date }>` fails TS2344 ("Date is not
+      assignable to JsonValue"), and
+      `Extract<VerificationPayload, { outcome: 'unavailable' }>['checks']`
+      fails TS2339 ("Property 'checks' does not exist"). So an outage provably
+      cannot carry evidence about an agent.
+
+      **The proof is typecheck-only, and the test count did not move
+      (1162 → 1162).** `packages/shared-types` has no `test` script — it ships
+      no JavaScript, so there is nothing to run — and `npm run check` therefore
+      covers these shapes through `tsc` alone. A round-trip executed against
+      real values arrives in §2, where the server's chain module hashes and
+      rereads them.
 
 ## 2. The chain, as pure functions
 
-- [ ] 2.1 Write the canonical form and the hash in a new `server/src` module:
-      a recursive key-sort that leaves array order alone, and a hash over the
-      entry's position, previous hash and payload, excluding its own hash —
-      verify two entries whose fields were written in different orders hash
-      identically, that changing any one of position, previous hash or payload
-      changes the hash, and that the same payload at two positions hashes
-      differently.
+- [ ] 2.1 Write the canonical form and the hash in a new `server/src` module: a
+      recursive key-sort that leaves array order alone, and a hash over the
+      entry's position, previous hash, source and payload, excluding its own
+      hash — verify two entries whose fields were written in different orders
+      hash identically, that changing any one of position, previous hash,
+      source or payload changes the hash, and that the same payload at two
+      positions hashes differently.
 
 - [ ] 2.2 Write the verification over a list of entries, answering intact with
-      a count or the first break with its position and problem, with a fixed
-      starting value for the first entry's previous hash — verify an unedited
-      chain is intact, an empty list is intact and holds none, and that when two
-      entries are broken the earlier one is reported.
+      a count or the first break with its position and problem, anchoring the
+      first entry against a fixed starting value — verify an unedited chain is
+      intact, an empty list is intact and holds none, and that when two entries
+      are broken the earlier one is reported.
 
 - [ ] 2.3 Probe every tamper shape in the failing direction — an edited
-      payload, a deleted entry, two entries swapped, a re-pointed previous
-      hash, a deleted first entry, and a suffix rehashed after an edit. Verify
-      each is caught at the right position with the right problem, and record
-      in the test what the last one proves and does not: a fully rehashed
-      suffix reads as intact, which is the limit `log-anchor` closes.
+      payload, a forged source, a deleted entry, two entries swapped, a
+      re-pointed previous hash, a deleted first entry, and a suffix rehashed
+      after an edit. Verify each is caught at the right position with the right
+      problem, and record in the test what the last one proves and does not: a
+      fully rehashed suffix reads as intact, which is the limit `log-anchor`
+      closes.
 
 ## 3. The log file
 
 - [ ] 3.1 Write the log file module beside the ledger, one JSON object per
       line, appending only, with its path derived from the module's own
-      location — verify an append lands in the file next to the installed
-      server whatever directory it was started from, and that appending twice
-      leaves two lines with the second carrying the first's hash.
+      location and the source stamped by the log rather than passed in —
+      verify an append lands in the file next to the installed server whatever
+      directory it was started from, that appending twice leaves two lines with
+      the second carrying the first's hash, and that every entry it writes says
+      it was observed by the server.
 
 - [ ] 3.2 Read the log back, treating an absent file as an empty chain and an
       unreadable one as an outage — verify a missing file answers no entries
@@ -64,84 +133,91 @@ it does require the server and the harness running together.
       chain, and a file whose last line is a partial write is reported as a
       break rather than skipped.
 
-- [ ] 3.3 Refuse a payload carrying a URL or a value shaped like a machine
+- [ ] 3.3 Serialise appends so that two recorded at once cannot be given the
+      same position or the same previous hash — verify by firing concurrent
+      appends that every position from the first to the last appears exactly
+      once and the resulting chain verifies intact, and that the probe fails
+      against an unserialised append, so it is proven to be testing the thing
+      it claims.
+
+- [ ] 3.4 Refuse a payload carrying a URL or a value shaped like a machine
       account address, naming the kind of thing found and never the value —
       verify each is refused and nothing is appended, that the refusal text
-      contains no part of the offending value, and that every payload a full
-      round produces passes the guard.
+      contains no part of the offending value, and that a payment's transaction
+      hash is **accepted**, since the guard has to tell a 64-character
+      transaction from a base58 account address in both directions.
 
-## 4. The routes
+## 4. The server's own entries
 
-- [ ] 4.1 Add the route that appends a payload, reading it with the strictness
-      the other readers use — only a payload, unknown fields refused rather
-      than dropped, and a request supplying a position, previous hash or hash
-      refused rather than having them ignored — verify each refusal, and that
-      an accepted payload answers the entry the server assigned.
+- [ ] 4.1 Record a verification when `/verify` answers, carrying the claimed
+      token, the outcome and the checks behind it — or the reason when there
+      was no verdict — verify an entry is written for a pass, a fail and an
+      outage, that no entry names a role, and that a refused malformed claim
+      records nothing because no verification happened.
 
-- [ ] 4.2 Add the route that reads the log with its verdict, and wire the log
+- [ ] 4.2 Record a payment when it reaches an outcome, carrying the order, the
+      outcome, the amount and the transaction when there is one — verify an
+      entry is written for paid, pending, failed and refused, that the
+      transaction is present where the outcome has one and absent where it does
+      not, and that resolving a pending payment later records its own entry.
+
+- [ ] 4.3 Record a delivery when a report is kept, served or refused, carrying
+      the order and which form was served — verify each of the three is
+      recorded, that a view and a download are distinguishable, and that no
+      entry carries the delivery's own reference.
+
+- [ ] 4.4 Make a failing record harmless to the work — verify a verification is
+      still answered, a payment still settles and a delivery is still served
+      when the log cannot be written; that the failure is reported in the
+      server's output and never to the caller as a failure of the work; and
+      that the output names no value from the payload.
+
+## 5. Reading the log
+
+- [ ] 5.1 Add the route that answers the log with its verdict, wire the log
       into `server/src/index.ts` and the request handler alongside the other
-      collaborators — verify the answer carries entries and a verdict, that a
-      tampered file is answered with entries and a break naming the first bad
-      entry, that the paths are in the POST-only list where they should be, and
-      that the wrong method answers 405 and an unknown path 404.
-
-## 5. The recorder
-
-- [ ] 5.1 Write the recorder in `web/src/services`: it subscribes to a runtime,
-      composes a payload per accepted event and posts it — verify it records
-      accepted events and records nothing for a rejection, a refusal or a bare
-      state change, and that unsubscribing stops it recording.
-
-- [ ] 5.2 Attach the recorder where the runtime is built, so the dev harness
-      gets it through `round-session.ts` and nothing in `web/src/dev` imports
-      `services` — verify `npm run lint` passes, since that boundary is a lint
-      rule and not a convention, and that a restart unsubscribes the old
-      recorder before the new one is attached.
-
-- [ ] 5.3 Record a verification's checks as a finding entry immediately after
-      the event it belongs to, reading the agent's finding when the event is
-      accepted — verify the finding is readable by the time the event is
-      announced, against the real runtime and not a stand-in. If it is not,
-      post it on the next notice rather than inventing one, and say so in a
-      comment at the site.
-
-- [ ] 5.4 Make a failing recorder harmless — verify a round completes
-      unchanged when every post fails, when the server is not running, and when
-      a post never answers; and that the recorder gives up on an entry rather
-      than retrying it into a duplicate.
+      collaborators, and put its path in the method lists where it belongs —
+      verify the answer carries entries and a verdict, a tampered file is
+      answered with entries and a break naming the first bad entry, the wrong
+      method answers 405 and an unknown path 404, and that a whole round's
+      worth of server work end to end produces a chain that verifies intact.
 
 ## 6. The readout
 
 - [ ] 6.1 Hand the page a log reader beside the runtime, and show the entries
-      with their positions and what each payload says, read from the server
-      rather than from anything the page kept — verify a played round lists an
-      entry per accepted event in order, a finished verification shows its
-      checks in the following entry, and an empty log says nothing has been
-      recorded.
+      with their positions, their sources and what each payload says, read from
+      the server rather than from anything the page kept — verify a played
+      round lists the server's entries in order, a verification shows its
+      checks or its reason, each entry shows its source, and an empty log says
+      nothing has been recorded.
 
 - [ ] 6.2 Show the verdict beside the entries, naming the first broken entry
       and what is wrong with it, and say in the readout itself that intact
       means consistent-with-itself and not untampered — verify the intact line
-      carries the count, a tampered file names the right entry and problem, and
-      a server that is not running says the log could not be read rather than
-      reporting a verdict.
+      carries the count and the caveat, a tampered file names the right entry
+      and problem, and a server that is not running says the log could not be
+      read rather than reporting a verdict.
 
 ## 7. The round by hand, and the tamper
 
-- [ ] 7.0 **STOP HERE AND WAIT FOR AN OK.**
+- [ ] 7.0 **STOP HERE AND WAIT FOR AN OK.** The round below spends real
+      EUDemo and is gated behind `VG_ALLOW_LIVE_PAYMENT=yes`.
 
 - [ ] 7.1 Play a round in the browser from request to collected delivery, with
-      the server and the agent running — verify the readout lists the round's
-      events in the order they happened, that a verification's checks appear in
-      the entry after it, that no entry names a role, and that no entry
-      contains a URL or an address. Record the entry count and the last hash.
+      the server and the agent running — verify the readout lists the
+      verification with its checks, the payment with its transaction, and the
+      delivery, each marked observed by the server; that no entry names a role,
+      a URL, an address or a delivery reference; and that the verdict reads
+      intact. Record the entry count, the order, the transaction and the last
+      hash.
 
 - [ ] 7.2 Tamper by hand and watch it be caught: stop the server, edit one
       entry's payload in `.log.jsonl` in an editor, restart and refresh the
       readout — verify it names that entry as the first broken link with its
-      contents not matching its hash. Then delete a different line and verify
-      the gap is named instead. Restore the file and verify it reads intact
-      again. Record which entry was edited and what the readout said for each.
+      contents not matching its hash. Then change a source and verify the same.
+      Then delete a different line and verify a gap is named instead. Restore
+      the file and verify it reads intact again. Record what the readout said
+      for each.
 
 ## 8. Closing up
 
@@ -150,25 +226,26 @@ it does require the server and the harness running together.
       does not appear in `git status` after a round, and that the note says
       plainly what an intact verdict does and does not prove.
 
-- [ ] 8.2 Update the handoff: `status.md` for the new capability and the test
-      counts, `decisions.md` for the checks decision and for the chain hashing
-      payloads it does not interpret, and `obligations.md` to retire the
-      deferred checks question and record the two things `design.md` leaves
-      open — whether rejections and refusals are recorded, and what an outside
-      reader needs in order to verify a chain. Add `log-anchor` to `next.md` as
-      the change that follows, with what it closes.
-
-- [ ] 8.3 `npm run check`, commit, push, then `openspec validate --strict`,
-      archive the change and promote its specs.
+- [ ] 8.2 Update the handoff — `status.md` for the new capability and the test
+      counts; `decisions.md` for the writer split, the checks decision, the
+      hashed source, and the delivery reference deliberately left out;
+      `obligations.md` to retire the deferred checks question and record what
+      `design.md` leaves open, including the gap an unrecorded answer leaves
+      that the chain cannot see; and `next.md` for the two changes that follow
+      and what each closes. Then `npm run check`, commit, push,
+      `openspec validate --strict`, archive the change and promote its specs.
 
 ## Workflow follow-up
 
 - Commit and push, then archive the change and promote its specs.
 - The limitations named in `design.md` go to `docs/handoff/obligations.md` as
   owed work and deferred questions, not into this change: the log grows without
-  bound, verification re-reads the whole file, a dropped post leaves a gap the
-  chain cannot see, and a rehashed suffix reads as intact until there is an
-  anchor.
-- `log-anchor` is the next change and is not planned yet. It anchors the latest
-  hash on Concordium with `register-data` together with the order reference,
-  and it is what makes an intact verdict mean more than internally consistent.
+  bound, verifying re-reads the whole file, an answer the server could not
+  record leaves a gap the chain cannot see, the log is not yet a narrative of a
+  round, and a rehashed suffix reads as intact until there is an anchor.
+- `browser-reported-log` is next and is not planned yet: the append route that
+  stamps the source and refuses a caller that claims one, the player-action
+  payloads, the recorder, the readout showing both sources, and what ties a
+  browser-reported pick to the server-observed verification that followed it.
+- `log-anchor` follows that, and is what makes an intact verdict mean more than
+  internally consistent.

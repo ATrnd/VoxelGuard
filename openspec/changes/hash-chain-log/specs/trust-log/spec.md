@@ -2,56 +2,74 @@
 
 ## Purpose
 
-The record of what the game did: every accepted event, in order, in a chain
-where each entry carries the hash of the one before it, so that editing or
-removing any entry breaks every link after it and a reader holding nothing but
-the record can say where the break is. It keeps the checks behind a
-verification verdict, so a recorded verdict has its evidence beside it, and it
-keeps nothing else — no machine addresses, no keys, no agent's role.
+The record of what the server witnessed: each verification with the checks
+behind it, each payment, each delivery, written as the work is done rather than
+relayed by anyone, in a chain where every entry carries its own provenance and
+the hash of the entry before it — so that editing or removing any entry breaks
+every link after it and a reader holding nothing but the record can say where
+the break is. It keeps no agent's role, no machine address and no delivery
+reference.
 
 ## ADDED Requirements
 
-### Requirement: Every accepted event is recorded in the order it was accepted
+### Requirement: The server records what it witnessed, as it witnesses it
 
-Each event the game accepts SHALL be appended to the log as one entry, in
-acceptance order. An event that was rejected or an action that was refused
-SHALL NOT be recorded, because the log is a record of what happened and a
-rejected event did not happen.
+Each verification the server performs, each payment it makes or resolves, and
+each delivery it keeps, serves or refuses SHALL be recorded as an entry at the
+time that work is done. An entry SHALL be written by the party that did the
+work and SHALL NOT be relayed by another party, because a record of work
+reported by somebody else is a claim about it rather than an observation of it.
 
-#### Scenario: A round is played
+#### Scenario: A verification is answered
 
-- **GIVEN** an empty log
-- **WHEN** a round is requested, a service chosen, and an agent arrives and is
-  picked
-- **THEN** the log holds one entry per accepted event, in that order
+- **WHEN** the server answers a verification
+- **THEN** an entry is recorded carrying the claimed token, the outcome, and
+  the individual checks behind it
 
-#### Scenario: An event the rules refused
+#### Scenario: A payment ends
 
-- **GIVEN** a round where no agent has been verified
-- **WHEN** a payment is attempted and the rules reject it
-- **THEN** the log is unchanged
+- **WHEN** a payment reaches an outcome
+- **THEN** an entry is recorded carrying the order, the outcome, and the
+  transaction when there is one
 
-#### Scenario: An action the runtime refused before any event existed
+#### Scenario: A delivery is served
 
-- **GIVEN** no round has been requested
-- **WHEN** an agent is picked and the runtime refuses the action
-- **THEN** the log is unchanged
+- **WHEN** the server serves a bought report
+- **THEN** an entry is recorded carrying the order and which form was served
+
+### Requirement: Every entry records its source, and the source is hashed
+
+Every entry SHALL record whether it was observed by the server or reported by
+another party, and that source SHALL be covered by the entry's hash. The source
+SHALL be assigned by the server and SHALL NOT be taken from whoever offered the
+payload, so that provenance can be neither chosen by a caller nor edited
+without breaking the chain.
+
+#### Scenario: The server's own work
+
+- **WHEN** the server records work it did itself
+- **THEN** the entry's source says it was observed by the server
+
+#### Scenario: The source cannot be edited quietly
+
+- **GIVEN** a recorded entry
+- **WHEN** its source is changed and nothing else is
+- **THEN** verifying the log reports that entry's contents as not matching its
+  hash
 
 ### Requirement: Each entry carries the hash of the entry before it
 
 Every entry SHALL carry its position in the chain, the hash of the entry
-immediately before it, its payload, and its own hash computed over that
-position, that previous hash and that payload. The first entry SHALL carry a
-fixed starting value as its previous hash, so that the first entry is as bound
-to its position as every later one.
+immediately before it, its source, its payload, and its own hash computed over
+those. The first entry SHALL carry a fixed starting value as its previous hash,
+so the first entry is as bound to its position as every later one.
 
 #### Scenario: The first entry
 
 - **GIVEN** an empty log
-- **WHEN** the first event is recorded
-- **THEN** the entry's previous hash is the fixed starting value
-- **AND** its own hash is computed over its position, that value and its
-  payload
+- **WHEN** the first entry is recorded
+- **THEN** its previous hash is the fixed starting value, and its own hash is
+  computed over its position, that value, its source and its payload
 
 #### Scenario: A later entry
 
@@ -66,63 +84,53 @@ to its position as every later one.
 - **THEN** their hashes differ, because position and previous hash are hashed
   with the payload
 
-### Requirement: The checks behind a verdict are recorded as their own entry
+### Requirement: The checks behind a verdict are recorded
 
-When a verification reaches a verdict, the individual checks behind it SHALL be
-recorded as an entry of their own, carrying the agent, the round, and each
-check's name and whether it passed. When a verification could not be run, that
-entry SHALL carry the reason instead and no checks. The entry SHALL follow the
-event it belongs to, and no event SHALL be widened to carry checks.
+A recorded verification that reached a verdict SHALL carry each check's name
+and whether it passed. One that reached no verdict SHALL carry the reason
+instead and SHALL carry no checks, so that an outage can never be read as
+evidence about an agent.
 
 #### Scenario: A verdict was reached
 
-- **GIVEN** an agent whose verification finished
-- **WHEN** the log is read
-- **THEN** the entry for the verification event is followed by an entry
-  carrying that agent, that round, and every check with its name and whether it
-  passed
+- **GIVEN** a verification that passed or failed
+- **WHEN** its entry is read
+- **THEN** it carries every check with its name and whether it passed
 
 #### Scenario: The check could not be run
 
-- **GIVEN** an agent whose verification could not be run
-- **WHEN** the log is read
-- **THEN** the following entry carries the reason it could not be run, and
-  carries no checks
-
-#### Scenario: The event itself is unchanged
-
-- **WHEN** a verification event is recorded
-- **THEN** its payload is the event exactly as the game accepted it, carrying
-  only whether the verification passed or failed
+- **GIVEN** a verification that could not be run
+- **WHEN** its entry is read
+- **THEN** it carries the reason it could not be run, and carries no checks
 
 ### Requirement: The record states no agent's role
 
-No entry SHALL state an agent's role. A verdict SHALL be recorded as passed,
-failed, or could-not-be-run, and the checks SHALL be recorded as evidence,
-because a role is a conclusion drawn from that evidence and a record holding
-both invites the two to disagree.
+No entry SHALL state an agent's role. A verification SHALL be recorded as
+passed, failed, or could-not-be-run, and its checks SHALL be recorded as the
+evidence, because a role is a conclusion drawn from that evidence and a record
+holding both invites the two to disagree.
 
 #### Scenario: A failed verification
 
-- **GIVEN** an agent whose verification failed
-- **WHEN** every entry for that round is read
-- **THEN** none of them states that the agent is a villain or a stranger
+- **GIVEN** a verification that failed
+- **WHEN** its entry is read
+- **THEN** it does not state that the agent is a villain or a stranger
 
 #### Scenario: A passed verification
 
-- **GIVEN** an agent whose verification passed
-- **WHEN** every entry for that round is read
-- **THEN** none of them states that the agent is legit
+- **GIVEN** a verification that passed
+- **WHEN** its entry is read
+- **THEN** it does not state that the agent is legit
 
 ### Requirement: An edited entry is found, and the first one is named
 
 Verifying the log SHALL report the earliest entry whose own hash does not match
 a rehash of its contents, and SHALL say that the entry's contents do not match
-its hash. Later breaks SHALL NOT be reported in place of an earlier one.
+its hash. A later break SHALL NOT be reported in place of an earlier one.
 
-#### Scenario: One entry's payload was changed
+#### Scenario: One entry was changed
 
-- **GIVEN** a log of several entries where the payload of the third was edited
+- **GIVEN** a log of several entries where the third entry's payload was edited
 - **WHEN** the log is verified
 - **THEN** it reports a break at the third entry, because its contents no
   longer match its hash
@@ -137,15 +145,15 @@ its hash. Later breaks SHALL NOT be reported in place of an earlier one.
 
 Verifying the log SHALL report the earliest entry whose previous hash is not
 the hash of the entry before it, or whose position does not follow that
-entry's, and SHALL distinguish a link that points at the wrong entry from a gap
-where an entry is missing.
+entry's, and SHALL distinguish a link pointing at the wrong entry from a gap
+where an entry is missing and from a first entry that is not anchored.
 
 #### Scenario: An entry was removed
 
-- **GIVEN** a log of five entries where the third line was deleted
+- **GIVEN** a log of five entries where the third was deleted
 - **WHEN** the log is verified
-- **THEN** it reports a break where the third entry should be, naming it as a
-  gap in the chain's positions
+- **THEN** it reports a break where the third should be, naming it as a gap in
+  the chain's positions
 
 #### Scenario: Two entries were swapped
 
@@ -156,7 +164,7 @@ where an entry is missing.
 
 #### Scenario: The first entry was removed
 
-- **GIVEN** a log whose first line was deleted
+- **GIVEN** a log whose first entry was deleted
 - **WHEN** the log is verified
 - **THEN** it reports a break at the entry now first, because its previous hash
   is not the fixed starting value
@@ -169,13 +177,13 @@ reported intact, because a record of nothing is a consistent record.
 
 #### Scenario: Nothing has been tampered with
 
-- **GIVEN** a log written by a played round and not since edited
+- **GIVEN** a log written by the server and not since edited
 - **WHEN** the log is verified
 - **THEN** it is reported intact, with the number of entries it holds
 
 #### Scenario: An empty log
 
-- **GIVEN** no event has been recorded
+- **GIVEN** nothing has been recorded
 - **WHEN** the log is verified
 - **THEN** it is reported intact and holding no entries
 
@@ -187,12 +195,14 @@ reported intact, because a record of nothing is a consistent record.
 - **THEN** it is still reported intact, because an entry is hashed by its
   contents and not by the bytes it was stored as
 
-### Requirement: The log records nothing but the game's own plain data
+### Requirement: The log records nothing but the server's own plain data
 
-An entry's payload SHALL be an accepted event or a verification's checks, and
-nothing else. A payload containing a network address, a URL, or a value shaped
-like a machine account address SHALL be refused and SHALL NOT be recorded, and
-the refusal SHALL name what kind of thing was found and never the value itself.
+An entry's payload SHALL be a verification, a payment or a delivery, and
+nothing else. A payload containing a URL, or a value shaped like a machine
+account address, SHALL be refused and SHALL NOT be recorded, and the refusal
+SHALL name what kind of thing was found and never the value itself. A payment's
+transaction SHALL be recorded, because it is a public pointer to something that
+happened rather than a machine identity.
 
 #### Scenario: A payload carrying a URL
 
@@ -206,27 +216,58 @@ the refusal SHALL name what kind of thing was found and never the value itself.
   is offered to the log
 - **THEN** it is refused and the log is unchanged
 
-#### Scenario: A whole round holds none of them
+#### Scenario: A payment's transaction is not mistaken for an address
 
-- **GIVEN** a round played from request to collected delivery
-- **WHEN** every entry is read
-- **THEN** none of them contains a URL or an account address
+- **WHEN** a payment entry carrying a transaction is recorded
+- **THEN** it is accepted, and the transaction is in the entry
+
+### Requirement: A delivery is recorded without its reference
+
+A recorded delivery SHALL identify the order and which form was served, and
+SHALL NOT carry the delivery's own reference. The reference is required to
+become unguessable before the server faces anyone but one local player, and an
+append-only record cannot give back a value that later becomes a secret.
+
+#### Scenario: A served delivery
+
+- **GIVEN** a report served for an order
+- **WHEN** its entry is read
+- **THEN** it names the order and which form was served, and carries no
+  delivery reference
 
 ### Requirement: The chain is appended to, never rewritten or reset
 
 Recording SHALL only append. An entry once written SHALL NOT be changed or
-removed by the game, and starting a new round SHALL NOT begin a new chain or
+removed by the server, and starting a new round SHALL NOT begin a new chain or
 clear the existing one.
 
 #### Scenario: A new round continues the chain
 
-- **GIVEN** a log holding the entries of a finished round
-- **WHEN** a new round is requested
-- **THEN** its first entry continues the existing chain, carrying the hash of
-  the last entry of the previous round
+- **GIVEN** a log holding entries from earlier work
+- **WHEN** a new round's first verification is recorded
+- **THEN** its entry continues the existing chain, carrying the hash of the
+  last entry already there
 
-#### Scenario: Nothing the game does shortens the log
+#### Scenario: Nothing shortens the log
 
 - **GIVEN** a log holding entries
 - **WHEN** rounds are played, restarted and finished
 - **THEN** the log never holds fewer entries than it did before
+
+### Requirement: Two records written at once do not fork the chain
+
+Appending SHALL take one writer at a time. Two entries recorded concurrently
+SHALL NOT be given the same position or the same previous hash, because a
+forked chain would report a break at an entry nobody tampered with.
+
+#### Scenario: A payment and a verification are recorded at once
+
+- **WHEN** two entries are recorded concurrently
+- **THEN** they are given consecutive positions, the second carries the first's
+  hash, and verifying the log reports it intact
+
+#### Scenario: Many at once
+
+- **WHEN** many entries are recorded concurrently
+- **THEN** every position from the first to the last appears exactly once, and
+  verifying the log reports it intact

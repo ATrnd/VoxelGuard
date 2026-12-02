@@ -8,4 +8,15 @@ export type {
   PaymentResponseHeader,
   PaymentSignatureHeader,
 } from './protocol.js';
+export type {
+  DeliveryPayload,
+  LogEntry,
+  LogPayload,
+  LogProblem,
+  LogSource,
+  LogVerdict,
+  LogView,
+  PaymentPayload,
+  VerificationPayload,
+} from './trust-log.js';
 export type { VerificationCheck, VerificationIssue, VerificationResult } from './verification.js';
