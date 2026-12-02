@@ -12,8 +12,11 @@
  * facilitator or the agent.
  */
 
+import { mkdtemp, rm } from 'node:fs/promises';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { Readable } from 'node:stream';
 
 import type {
@@ -23,14 +26,14 @@ import type {
   PaymentRequest,
   VerificationResult,
 } from '@voxel-guard/shared-types';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { BadgeCheck } from './badge-check.js';
 import type { ChainClient } from './chain.js';
 import type { Settings } from './config.js';
 import { DELIVERY_PARAM, type DeliveryService, type ServedForm } from './delivery.js';
-import { createHttpServer, createRequestHandler, LISTEN_ADDRESS } from './http.js';
-import type { LogOutcome, TrustLog } from './log.js';
+import { createHttpServer, createRequestHandler, LISTEN_ADDRESS, LOG_ROUTE } from './http.js';
+import { createTrustLog, type LogOutcome, type TrustLog } from './log.js';
 import type { PaymentService } from './payment.js';
 import { createKeepReport } from './paying.js';
 import {
@@ -200,8 +203,17 @@ async function serve(
   payments?: PaymentService,
   deliveries?: DeliveryService,
   recorder?: Recorder,
+  trustLog?: Pick<TrustLog, 'read'>,
 ): Promise<string> {
-  const server = createHttpServer(SETTINGS, CHAIN, BADGES, payments, deliveries, recorder);
+  const server = createHttpServer(
+    SETTINGS,
+    CHAIN,
+    BADGES,
+    payments,
+    deliveries,
+    recorder,
+    trustLog,
+  );
   running = server;
   await new Promise<void>((resolve) => {
     server.listen(0, LISTEN_ADDRESS, resolve);
@@ -595,5 +607,105 @@ describe('keeping a report, which happens after the money has moved', () => {
     const keep = createKeepReport(storeThat({ outcome: 'ok', value: undefined }));
 
     await expect(keep('order-1', REPORT_ANSWER)).resolves.toEqual({ outcome: 'kept' });
+  });
+});
+
+describe('a round of server work, end to end, into a real file', () => {
+  let directory: string;
+  let path: string;
+
+  beforeEach(async () => {
+    directory = await mkdtemp(join(tmpdir(), 'voxel-guard-round-'));
+    path = join(directory, '.log.jsonl');
+  });
+
+  afterEach(async () => {
+    await rm(directory, { recursive: true, force: true });
+  });
+
+  /**
+   * Everything the server does in a round, against the real log module and a
+   * real file — only the chain, the registry and the agent are stood in.
+   *
+   * This is the test that would catch a payload the chain refuses, or an order
+   * of entries that does not verify, neither of which the unit tests above can
+   * see because they record into memory.
+   */
+  it('leaves one unbroken chain of what it witnessed', async () => {
+    const trustLog = createTrustLog(path);
+    const said: string[] = [];
+    const recorder = createRecorder(trustLog, (message) => said.push(message));
+    const served: ServedForm = {
+      outcome: 'served',
+      contentType: 'text/markdown; charset=utf-8',
+      body: '# a report',
+      filename: null,
+    };
+    const deliveries: DeliveryService = {
+      answer: () => Promise.resolve({ outcome: 'failed', reason: 'nothing was bought' }),
+      serve: (reference) =>
+        Promise.resolve(
+          reference === 'order-1' ? served : { outcome: 'missing', reason: 'nothing was bought' },
+        ),
+    };
+    const base = await serve(paymentsThatAnswer(PAID), deliveries, recorder, trustLog);
+
+    // A verification, a payment, both forms handed over, and one refusal.
+    await fetch(`${base}/verify`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ claimedToken: LEGIT_ADDRESS }),
+    });
+    await fetch(`${base}/pay`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(PAY_REQUEST),
+    });
+    await fetch(`${base}/delivery/view?${DELIVERY_PARAM}=order-1`);
+    await fetch(`${base}/delivery/download?${DELIVERY_PARAM}=order-1`);
+    await fetch(`${base}/delivery/view?${DELIVERY_PARAM}=order-9`);
+    await recorder.drained();
+
+    const read = await trustLog.read();
+    expect(read.outcome).toBe('ok');
+    if (read.outcome !== 'ok') {
+      return;
+    }
+
+    expect(said).toEqual([]);
+    expect(read.value.verdict).toEqual({ outcome: 'intact', entries: 5 });
+    expect(read.value.entries.map((entry) => entry.payload)).toEqual([
+      verificationRecorded(LEGIT_ADDRESS, PASSED),
+      paymentRecorded(PAY_REQUEST, PAID),
+      deliveryServed('order-1', 'view'),
+      deliveryServed('order-1', 'download'),
+      deliveryRefused('order-9', 'nothing was bought'),
+    ]);
+    expect(read.value.entries.map((entry) => entry.source)).toEqual(
+      Array.from({ length: 5 }, () => 'server-observed'),
+    );
+
+    // Nothing a round produces may carry an address, a URL or a role.
+    const written = JSON.stringify(read.value.entries);
+    expect(written).not.toContain('://');
+    expect(written).not.toContain('legit');
+    expect(written).not.toContain('role');
+  });
+
+  it('answers the record over its own route, verdict included', async () => {
+    const trustLog = createTrustLog(path);
+    const recorder = createRecorder(trustLog, () => undefined);
+    const base = await serve(paymentsThatAnswer(PAID), undefined, recorder, trustLog);
+
+    await fetch(`${base}/pay`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(PAY_REQUEST),
+    });
+    await recorder.drained();
+
+    const answer: unknown = await (await fetch(`${base}${LOG_ROUTE}`)).json();
+
+    expect(answer).toMatchObject({ verdict: { outcome: 'intact', entries: 1 } });
   });
 });

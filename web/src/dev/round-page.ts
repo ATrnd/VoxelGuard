@@ -14,6 +14,8 @@
  * See openspec/specs/dev-round-page.
  */
 
+import type { LogEntry, LogVerdict } from '@voxel-guard/shared-types';
+
 import {
   allOrders,
   ROUND_FINISHED,
@@ -38,6 +40,7 @@ import {
   type Cast,
   type CastMember,
   type CastRole,
+  type LogReading,
   type RoundSession,
 } from './round-session';
 
@@ -144,6 +147,75 @@ function describeFinding(result: VerificationResult | undefined): string {
   return failing.length === 0 ? ' — failed' : ` — failed: ${failing.join(', ')}`;
 }
 
+/**
+ * What an entry is about, in one line.
+ *
+ * Reads the payload as the server wrote it. No rule here reads a record, so
+ * this only has to be legible.
+ */
+function describeEntryPayload(payload: LogEntry['payload']): string {
+  if (payload.kind === 'verification') {
+    const token = payload.claimedToken ?? 'no token';
+    if (payload.outcome === 'unavailable') {
+      return `verification ${token} — could not be checked: ${payload.reason}`;
+    }
+    const failing = payload.checks.filter((check) => !check.passed).map((check) => check.name);
+    const checks =
+      failing.length === 0
+        ? `passed every one of ${String(payload.checks.length)} checks`
+        : `failed: ${failing.join(', ')}`;
+    return `verification ${token} — ${payload.outcome}, ${checks}`;
+  }
+  if (payload.kind === 'payment') {
+    const transaction =
+      payload.outcome === 'paid' || payload.outcome === 'pending'
+        ? `, transaction ${payload.transaction}`
+        : '';
+    return `payment ${payload.order} — ${payload.outcome}${transaction}`;
+  }
+  if (payload.what === 'served') {
+    return `delivery ${payload.order} — served, ${payload.form}`;
+  }
+  if (payload.what === 'kept') {
+    return `delivery ${payload.order} — kept`;
+  }
+  return `delivery ${payload.order} — ${payload.what}: ${payload.reason}`;
+}
+
+/** One line per entry: where it sits, where it came from, what it says. */
+function describeEntry(entry: LogEntry): string {
+  return `${String(entry.seq)}. [${entry.source}] ${describeEntryPayload(entry.payload)}`;
+}
+
+/**
+ * What the verdict means, said so that nobody reads more into it than it says.
+ *
+ * **"Intact" is not "untampered".** A chain in a file its holder can rewrite
+ * proves only that the entries agree with one another: edit one and rehash the
+ * rest and this line still reads intact. Saying so here is the difference
+ * between a readout that informs and one that reassures, and the anchor on
+ * chain is what will close the gap.
+ */
+function describeVerdict(verdict: LogVerdict): string {
+  if (verdict.outcome === 'intact') {
+    return `the chain holds together: ${String(verdict.entries)} entries, each carrying the hash of the one before it. Consistent with itself — not proof it is the record that was written.`;
+  }
+  return `the chain is BROKEN at entry ${String(verdict.at)}: ${verdict.problem}`;
+}
+
+/** What the readout says before anything has been recorded, or read. */
+function describeReading(reading: LogReading | null): string {
+  if (reading === null) {
+    return 'the log has not been read yet';
+  }
+  if (reading.outcome === 'unreachable') {
+    return reading.reason;
+  }
+  return reading.view.entries.length === 0
+    ? 'nothing has been recorded yet'
+    : describeVerdict(reading.view.verdict);
+}
+
 /** The shape `describeOrderStatus` reads. The game layer owns the real type. */
 type OrderStatusLike =
   | { readonly kind: 'paid' }
@@ -200,6 +272,8 @@ export function mountDevRoundPage(host: HTMLElement): void {
   let cast: Cast = defaultCast();
   let session: RoundSession = createRoundSession(cast);
   let unsubscribe: Unsubscribe = () => undefined;
+  /** The last read of the record. `null` until it has been asked for once. */
+  let reading: LogReading | null = null;
 
   const castBox = element('div');
   const actionBox = element('div');
@@ -208,6 +282,8 @@ export function mountDevRoundPage(host: HTMLElement): void {
   const unresolvedBox = element('div');
   const readout = element('pre');
   const reportBox = element('div');
+  const logBox = element('div');
+  const logEntries = element('pre');
   const activity = element('ul');
 
   host.append(
@@ -220,9 +296,40 @@ export function mountDevRoundPage(host: HTMLElement): void {
     unresolvedBox,
     readout,
     reportBox,
+    element('p', 'the log'),
+    logBox,
+    logEntries,
     element('p', 'activity'),
     activity,
   );
+
+  // --- the log -------------------------------------------------------------
+
+  /**
+   * Show the record as the server holds it.
+   *
+   * Nothing is kept between reads: a readout showing a remembered copy could
+   * not show the record being tampered with, which is the one thing it exists
+   * to be able to do.
+   */
+  function renderLog(): void {
+    logBox.dataset.log = 'verdict';
+    logEntries.dataset.log = 'entries';
+    logBox.replaceChildren(
+      control('refresh-log', 'refresh the log', () => {
+        void refreshLog();
+      }),
+      element('p', describeReading(reading)),
+    );
+
+    const entries = reading !== null && reading.outcome === 'read' ? reading.view.entries : [];
+    logEntries.textContent = entries.map(describeEntry).join('\n');
+  }
+
+  async function refreshLog(): Promise<void> {
+    reading = await session.log();
+    renderLog();
+  }
 
   // --- the activity list ---------------------------------------------------
 
@@ -622,6 +729,13 @@ export function mountDevRoundPage(host: HTMLElement): void {
     renderCast();
     renderActions();
     render();
+    // Deliberately **not** read here. `restart` runs on every cast switch, so
+    // reading on arrival would send a request each time somebody toggles one —
+    // and the record is the server's, unaffected by any of them. Asked for by
+    // hand instead, which is also what the tamper demo needs: see
+    // `web/src/dev/README.md`.
+    reading = null;
+    renderLog();
   }
 
   restart();

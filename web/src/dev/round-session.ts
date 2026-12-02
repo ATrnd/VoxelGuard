@@ -24,6 +24,7 @@ import {
 import { createRoundRuntime } from '../services/round-runtime';
 import { createDeliveryPort } from '../services/delivery';
 import { createPaymentPort } from '../services/payment';
+import { createLogReader, type LogReader } from '../services/trust-log';
 import { createVerificationPort } from '../services/verification';
 
 import {
@@ -262,13 +263,31 @@ export function payAmountFor(cast: Cast): PayAmount {
     : { amount: toAmount(STAND_IN_AMOUNT), label: STAND_IN_AMOUNT };
 }
 
-/** A built runtime, and the only other thing the page is allowed to hold. */
+/**
+ * What a read of the server's record came back with.
+ *
+ * Re-exported here rather than imported by the page directly: lint forbids
+ * `round-page.ts` naming anything under `services`, and this module is already
+ * the seam through which the page receives everything it is allowed to hold.
+ */
+export type { LogReading } from '../services/trust-log';
+
+/** A built runtime, and the only other things the page is allowed to hold. */
 export type RoundSession = {
   readonly runtime: RoundRuntime;
   /** Let through whatever answer is waiting now. Does nothing when none is. */
   readonly release: () => void;
   /** The agents this session's cast can send in, in cast order. */
   readonly arrivals: readonly Agent[];
+  /**
+   * Ask the server for its record.
+   *
+   * Always the real server, whatever the cast's switches say: the record is the
+   * server's and there is no stand-in for it. With no server running this
+   * answers that the record could not be read, which is what the harness then
+   * shows.
+   */
+  readonly log: LogReader;
 };
 
 /**
@@ -348,6 +367,7 @@ export function createRoundSession(cast: Cast): RoundSession {
     runtime,
     release: gate.release,
     arrivals: cast.members.map(castAgent),
+    log: createLogReader({ serverUrl: serverUrl(), timeoutMs: SERVER_TIMEOUT_MS }),
   };
 }
 

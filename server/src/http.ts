@@ -23,6 +23,7 @@ import {
   type DeliveryService,
   type ServedForm,
 } from './delivery.js';
+import type { TrustLog } from './log.js';
 import type { PaymentService } from './payment.js';
 import {
   deliveryRefused,
@@ -118,6 +119,15 @@ export function readVerifyRequest(
   }
   return { claimedToken: claimed };
 }
+
+/**
+ * Where the record is read.
+ *
+ * `GET`, because reading the record changes nothing — and because a browser
+ * being able to open it is the point: anybody holding the file can check it,
+ * and the harness is only the first reader.
+ */
+export const LOG_ROUTE = '/log';
 
 /** Paths that exist, but only for POST. Reached by a GET, they are a 405. */
 const POST_ONLY_PATHS: readonly string[] = ['/verify', '/pay', '/payment-status', DELIVERY_PATH];
@@ -324,6 +334,7 @@ export function createRequestHandler(
   payments?: PaymentService,
   deliveries?: DeliveryService,
   recorder?: Recorder,
+  trustLog?: Pick<TrustLog, 'read'>,
 ): (request: IncomingMessage, response: ServerResponse) => void {
   return (request, response) => {
     applyCors(request, response, settings);
@@ -486,6 +497,29 @@ export function createRequestHandler(
       return;
     }
 
+    if (path === LOG_ROUTE) {
+      void (async () => {
+        if (trustLog === undefined) {
+          writeJson(response, 503, { error: 'this server keeps no log' });
+          return;
+        }
+
+        const read = await trustLog.read();
+        if (read.outcome !== 'ok') {
+          // An unreadable record is an outage, and saying so is the whole
+          // point: answering an empty record instead would present a file the
+          // server cannot read as a record of nothing having happened.
+          writeJson(response, 503, { error: read.reason });
+          return;
+        }
+
+        // The entries and the verdict together, never entries alone — see
+        // `LogView`.
+        writeJson(response, 200, read.value);
+      })();
+      return;
+    }
+
     if (path === '/health') {
       writeJson(response, 200, health(settings));
       return;
@@ -528,8 +562,9 @@ export function createHttpServer(
   payments?: PaymentService,
   deliveries?: DeliveryService,
   recorder?: Recorder,
+  trustLog?: Pick<TrustLog, 'read'>,
 ): Server {
   return createServer(
-    createRequestHandler(settings, chain, badges, payments, deliveries, recorder),
+    createRequestHandler(settings, chain, badges, payments, deliveries, recorder, trustLog),
   );
 }

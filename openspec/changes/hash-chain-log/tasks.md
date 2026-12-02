@@ -1,6 +1,6 @@
 # Tasks
 
-**Status: 13/21 — sections 1 to 4 done, 2026-12-02.**
+**Status: 16/21 — sections 1 to 6 done, 2026-12-02.**
 Twenty-one tasks in eight sections, after the writer change was approved with
 the trail split in two. This change is the server's half of it: the chain, the
 file, and the server writing down everything it witnesses. Every entry it
@@ -354,29 +354,80 @@ witnessed by a payment, so it stops first and is gated behind
 
 ## 5. Reading the log
 
-- [ ] 5.1 Add the route that answers the log with its verdict, wire the log
+- [x] 5.1 Add the route that answers the log with its verdict, wire the log
       into `server/src/index.ts` and the request handler alongside the other
       collaborators, and put its path in the method lists where it belongs —
       verify the answer carries entries and a verdict, a tampered file is
       answered with entries and a break naming the first bad entry, the wrong
       method answers 405 and an unknown path 404, and that a whole round's
       worth of server work end to end produces a chain that verifies intact.
+      **Done:** `GET /log` answers `LogView` — entries and verdict together,
+      never entries alone. An unreadable record answers `503` with the outage,
+      because answering an empty record instead would present a file the server
+      cannot read as a record of nothing having happened. `/log` needed no entry
+      in `POST_ONLY_PATHS`: the existing `method !== 'GET'` guard already gives
+      a `POST` a 405, and a path beside it still gives 404.
+
+      `index.ts` builds the log and the recorder and threads both — through
+      `createPaying` so `keepReport` can record, and into the handler. The
+      recorder's sink is `console.error`, the one place an outage already speaks
+      up.
+
+      The end-to-end test runs a verification, a payment, both delivery forms
+      and a refusal through the real handler into a **real file**, then asserts
+      the verdict is intact over five entries, the payloads are exactly right
+      and in order, every source is `server-observed`, nothing reached the sink,
+      and the entries contain no `://`, no `legit` and no `role`. That is the
+      test that would catch a payload the chain refuses or an order that does
+      not verify — neither of which the in-memory unit tests can see.
 
 ## 6. The readout
 
-- [ ] 6.1 Hand the page a log reader beside the runtime, and show the entries
+- [x] 6.1 Hand the page a log reader beside the runtime, and show the entries
       with their positions, their sources and what each payload says, read from
       the server rather than from anything the page kept — verify a played
       round lists the server's entries in order, a verification shows its
       checks or its reason, each entry shows its source, and an empty log says
       nothing has been recorded.
+      **Done:** `web/src/services/trust-log.ts` reads `GET /log` and
+      re-validates it field by field, the way `verification.ts` treats a
+      verdict. One unreadable entry makes the **whole** answer unreadable rather
+      than being dropped — dropping it would silently shorten the record, which
+      is a tamper the reader would then be performing itself.
 
-- [ ] 6.2 Show the verdict beside the entries, naming the first broken entry
+      The page receives the reader from `round-session.ts`, which re-exports
+      `LogReading` so `round-page.ts` can name the type without importing
+      anything under `services` — lint forbids it that, and this is the same
+      seam the page already gets the runtime through. Verified by running
+      `eslint` on the three files rather than assuming.
+
+      **The readout keeps no copy.** Tested by changing the record between two
+      presses and asserting the second answer is shown; a page rendering a
+      remembered copy would still show the first, and could never show a
+      tamper.
+
+      **Reading on mount was removed after it broke two existing tests.**
+      `restart()` runs on every cast switch, so reading there sent a request per
+      toggle and made the log the first `fetch` call the report tests assert on.
+      The fix was the better design: the record is the server's and no cast
+      switch affects it, so it is asked for by hand — which is what the tamper
+      demo needs anyway.
+
+- [x] 6.2 Show the verdict beside the entries, naming the first broken entry
       and what is wrong with it, and say in the readout itself that intact
       means consistent-with-itself and not untampered — verify the intact line
       carries the count and the caveat, a tampered file names the right entry
       and problem, and a server that is not running says the log could not be
       read rather than reporting a verdict.
+      **Done:** an intact verdict reads "Consistent with itself — not proof it
+      is the record that was written", and a test asserts that clause is there.
+      The wording is the task: the difference between a readout that informs and
+      one that reassures. A broken chain names the entry and the problem; an
+      unreachable server says the record could not be read and shows no verdict;
+      an answer not shaped like a record says the same rather than showing an
+      empty one.
+
+      10 new page tests, web 399 → 409.
 
 ## 7. The round by hand, and the tamper
 

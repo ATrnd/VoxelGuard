@@ -40,6 +40,10 @@ type Page = {
   readonly reportShown: () => string | null;
   /** Where the download control points, or `null` when it is not offered. */
   readonly downloadHref: (order: string) => string | null;
+  /** What the log readout says about the record as a whole. */
+  readonly logSays: () => string;
+  /** The log's entries, one per line. */
+  readonly logEntries: () => readonly string[];
 };
 
 function mount(): Page {
@@ -85,6 +89,11 @@ function mount(): Page {
       host
         .querySelector<HTMLAnchorElement>(`a[data-action="download"][data-order="${order}"]`)
         ?.getAttribute('href') ?? null,
+    logSays: () => host.querySelector('[data-log="verdict"] p')?.textContent ?? '',
+    logEntries: () => {
+      const text = host.querySelector('[data-log="entries"]')?.textContent ?? '';
+      return text === '' ? [] : text.split('\n');
+    },
   };
 }
 
@@ -861,5 +870,192 @@ describe('collecting the real report', () => {
 
     expect(page.isOn('real-payment')).toBe(true);
     expect(page.isOn('real-delivery')).toBe(false);
+  });
+});
+
+describe('the log readout', () => {
+  const ANCHOR = '0'.repeat(64);
+
+  /** One well-formed entry, as the server would have written it. */
+  function entry(seq: number, payload: unknown): unknown {
+    return {
+      seq,
+      prev: ANCHOR,
+      source: 'server-observed',
+      payload,
+      hash: 'a'.repeat(64),
+    };
+  }
+
+  function answering(view: unknown): void {
+    vi.stubGlobal('fetch', () => Promise.resolve(new Response(JSON.stringify(view))));
+  }
+
+  it('says it has not been read before anybody asks for it', () => {
+    const page = mount();
+
+    expect(page.logSays()).toBe('the log has not been read yet');
+    expect(page.logEntries()).toEqual([]);
+  });
+
+  it('offers a control to read it', () => {
+    expect(mount().has('refresh-log')).toBe(true);
+  });
+
+  it('says the record could not be read when nothing is listening', async () => {
+    vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')));
+    const page = mount();
+
+    page.press('refresh-log');
+    await settle();
+
+    expect(page.logSays()).toBe('the log could not be read');
+  });
+
+  it('says nothing has been recorded when the record is empty', async () => {
+    answering({ entries: [], verdict: { outcome: 'intact', entries: 0 } });
+    const page = mount();
+
+    page.press('refresh-log');
+    await settle();
+
+    expect(page.logSays()).toBe('nothing has been recorded yet');
+  });
+
+  it('lists the entries with their position and where each came from', async () => {
+    answering({
+      entries: [
+        entry(1, {
+          kind: 'verification',
+          claimedToken: 'JyP9USAPxy4jtXQMrtKT9',
+          outcome: 'failed',
+          checks: [
+            { name: 'on_chain_agent_found', passed: true },
+            { name: 'hash_matches_on_chain', passed: false },
+          ],
+        }),
+        entry(2, {
+          kind: 'payment',
+          order: 'order-1',
+          amountAtomic: '250000',
+          outcome: 'paid',
+          transaction: 'b'.repeat(64),
+        }),
+        entry(3, { kind: 'delivery', order: 'order-1', what: 'served', form: 'download' }),
+      ],
+      verdict: { outcome: 'intact', entries: 3 },
+    });
+    const page = mount();
+
+    page.press('refresh-log');
+    await settle();
+
+    const lines = page.logEntries();
+    expect(lines).toHaveLength(3);
+    expect(lines[0]).toContain('1. [server-observed]');
+    // The checks behind the verdict, which is the whole point of recording them.
+    expect(lines[0]).toContain('failed: hash_matches_on_chain');
+    expect(lines[1]).toContain('payment order-1 — paid');
+    expect(lines[2]).toContain('delivery order-1 — served, download');
+    // No entry may name a role.
+    expect(lines.join(' ')).not.toContain('villain');
+  });
+
+  it('says a passed verification passed every check, with how many', async () => {
+    answering({
+      entries: [
+        entry(1, {
+          kind: 'verification',
+          claimedToken: 'JyP9USAPxy4jtXQMrtKT9',
+          outcome: 'passed',
+          checks: [
+            { name: 'a', passed: true },
+            { name: 'b', passed: true },
+          ],
+        }),
+      ],
+      verdict: { outcome: 'intact', entries: 1 },
+    });
+    const page = mount();
+
+    page.press('refresh-log');
+    await settle();
+
+    expect(page.logEntries()[0]).toContain('passed every one of 2 checks');
+  });
+
+  it('reports an intact chain without claiming it is untampered', async () => {
+    answering({
+      entries: [entry(1, { kind: 'delivery', order: 'order-1', what: 'kept' })],
+      verdict: { outcome: 'intact', entries: 1 },
+    });
+    const page = mount();
+
+    page.press('refresh-log');
+    await settle();
+
+    const said = page.logSays();
+    expect(said).toContain('holds together');
+    expect(said).toContain('1 entries');
+    // The caveat is the point: intact is consistency, not proof.
+    expect(said).toContain('Consistent with itself');
+    expect(said).toContain('not proof');
+  });
+
+  it('names the first broken entry and what is wrong with it', async () => {
+    answering({
+      entries: [entry(1, { kind: 'delivery', order: 'order-1', what: 'kept' })],
+      verdict: { outcome: 'broken', at: 3, problem: 'contents-do-not-match-hash' },
+    });
+    const page = mount();
+
+    page.press('refresh-log');
+    await settle();
+
+    expect(page.logSays()).toContain('BROKEN at entry 3');
+    expect(page.logSays()).toContain('contents-do-not-match-hash');
+  });
+
+  it('says it could not be read when the answer is not shaped like a record', async () => {
+    answering({ entries: [{ seq: 1 }], verdict: { outcome: 'intact', entries: 1 } });
+    const page = mount();
+
+    page.press('refresh-log');
+    await settle();
+
+    // Not shown as an empty record: that would be a claim that nothing
+    // happened.
+    expect(page.logSays()).toBe('the log could not be read');
+  });
+
+  /**
+   * The readout keeps no copy, which is what lets it show a tamper at all.
+   *
+   * Asked twice with the record changed in between, it shows the second answer
+   * — a page rendering a remembered copy would still show the first.
+   */
+  it('shows the record as it is now, not as it was when first read', async () => {
+    let verdict: unknown = { outcome: 'intact', entries: 1 };
+    vi.stubGlobal('fetch', () =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({
+            entries: [entry(1, { kind: 'delivery', order: 'order-1', what: 'kept' })],
+            verdict,
+          }),
+        ),
+      ),
+    );
+    const page = mount();
+
+    page.press('refresh-log');
+    await settle();
+    expect(page.logSays()).toContain('holds together');
+
+    verdict = { outcome: 'broken', at: 1, problem: 'contents-do-not-match-hash' };
+    page.press('refresh-log');
+    await settle();
+
+    expect(page.logSays()).toContain('BROKEN at entry 1');
   });
 });

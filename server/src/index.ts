@@ -11,7 +11,9 @@ import { createChainClient } from './chain.js';
 import { describeProblems, readSettings } from './config.js';
 import { createDeliveryService } from './delivery.js';
 import { createHttpServer, LISTEN_ADDRESS } from './http.js';
+import { createTrustLog, LOG_PATH } from './log.js';
 import { createPaying } from './paying.js';
+import { createRecorder } from './recording.js';
 import { createRegistryClient } from '@voxel-guard/concordium-registry';
 import { startupLine } from './startup.js';
 
@@ -28,7 +30,15 @@ if (result.outcome !== 'ok') {
   const registry = createRegistryClient(settings);
   const badges = createBadgeCheck(registry);
 
-  const paying = await createPaying(settings, chain, badges, registry);
+  // The record, and the one thing allowed to write to it. A failure to record
+  // is reported here and never to a caller, because an entry is worth strictly
+  // less than the work it describes — see `recording.ts`.
+  const trustLog = createTrustLog(LOG_PATH);
+  const recorder = createRecorder(trustLog, (message) => {
+    console.error(message);
+  });
+
+  const paying = await createPaying(settings, chain, badges, registry, recorder);
 
   // Anything a previous run left in flight is settled by reading the chain,
   // never by submitting again. Done before listening, so no new payment can
@@ -43,6 +53,8 @@ if (result.outcome !== 'ok') {
     badges,
     paying.payments,
     createDeliveryService(paying.reports),
+    recorder,
+    trustLog,
   );
 
   server.listen(settings.port, LISTEN_ADDRESS, () => {

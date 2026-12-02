@@ -16,13 +16,17 @@ import type { BadgeCheck } from './badge-check.js';
 import type { ChainClient } from './chain.js';
 import type { Settings } from './config.js';
 import { createDeliveryService, DELIVERY_PARAM, type DeliveryService } from './delivery.js';
+import type { LogEntry, LogView } from '@voxel-guard/shared-types';
+
 import {
   createHttpServer,
   LISTEN_ADDRESS,
+  LOG_ROUTE,
   readDeliveryRequest,
   readPaymentStatusRequest,
   readPayRequest,
 } from './http.js';
+import type { TrustLog } from './log.js';
 import type { PaymentService } from './payment.js';
 import type { Report } from './report.js';
 import type { ReportStore } from './report-store.js';
@@ -97,8 +101,17 @@ async function serve(
   badges: BadgeCheck = badgesThatSay(LEGIT_VERDICT),
   payments?: PaymentService,
   deliveries?: DeliveryService,
+  trustLog?: Pick<TrustLog, 'read'>,
 ): Promise<string> {
-  const server = createHttpServer(SETTINGS, chain, badges, payments, deliveries);
+  const server = createHttpServer(
+    SETTINGS,
+    chain,
+    badges,
+    payments,
+    deliveries,
+    undefined,
+    trustLog,
+  );
   running = server;
   await new Promise<void>((resolve) => {
     // Port 0: the OS picks a free one, so tests never collide.
@@ -1061,5 +1074,90 @@ describe('reading a delivery request on its own', () => {
 
     expect(read.rejected).toContain('markdown');
     expect(read.rejected).not.toContain('SECRETISH');
+  });
+});
+
+describe('reading the record', () => {
+  const ENTRY: LogEntry = {
+    seq: 1,
+    prev: '0'.repeat(64),
+    source: 'server-observed',
+    payload: { kind: 'delivery', order: 'order-1', what: 'kept' },
+    hash: 'a'.repeat(64),
+  };
+
+  it('answers the entries together with their verdict', async () => {
+    const view: LogView = { entries: [ENTRY], verdict: { outcome: 'intact', entries: 1 } };
+    const base = await serve(REACHABLE, badgesThatSay(LEGIT_VERDICT), undefined, undefined, {
+      read: () => Promise.resolve({ outcome: 'ok', value: view }),
+    });
+
+    const response = await fetch(`${base}${LOG_ROUTE}`);
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toContain('application/json');
+    await expect(response.json()).resolves.toEqual(view);
+  });
+
+  it('answers a broken record with its entries and the first bad entry named', async () => {
+    const view: LogView = {
+      entries: [ENTRY],
+      verdict: { outcome: 'broken', at: 3, problem: 'contents-do-not-match-hash' },
+    };
+    const base = await serve(REACHABLE, badgesThatSay(LEGIT_VERDICT), undefined, undefined, {
+      read: () => Promise.resolve({ outcome: 'ok', value: view }),
+    });
+
+    const answer: unknown = await (await fetch(`${base}${LOG_ROUTE}`)).json();
+
+    expect(answer).toEqual(view);
+  });
+
+  it('answers an outage rather than an empty record', async () => {
+    const base = await serve(REACHABLE, badgesThatSay(LEGIT_VERDICT), undefined, undefined, {
+      read: () => Promise.resolve({ outcome: 'unavailable', reason: 'the log could not be read' }),
+    });
+
+    const response = await fetch(`${base}${LOG_ROUTE}`);
+
+    expect(response.status).toBe(503);
+    await expect(response.json()).resolves.toEqual({ error: 'the log could not be read' });
+  });
+
+  it('says plainly when no log is wired, rather than answering nothing', async () => {
+    const base = await serve();
+
+    const response = await fetch(`${base}${LOG_ROUTE}`);
+
+    expect(response.status).toBe(503);
+    await expect(response.json()).resolves.toEqual({ error: 'this server keeps no log' });
+  });
+
+  it('refuses a method it does not answer', async () => {
+    const base = await serve(REACHABLE, badgesThatSay(LEGIT_VERDICT), undefined, undefined, {
+      read: () =>
+        Promise.resolve({
+          outcome: 'ok',
+          value: { entries: [], verdict: { outcome: 'intact', entries: 0 } },
+        }),
+    });
+
+    const response = await fetch(`${base}${LOG_ROUTE}`, { method: 'POST' });
+
+    expect(response.status).toBe(405);
+  });
+
+  it('still answers 404 for a path next to it that does not exist', async () => {
+    const base = await serve(REACHABLE, badgesThatSay(LEGIT_VERDICT), undefined, undefined, {
+      read: () =>
+        Promise.resolve({
+          outcome: 'ok',
+          value: { entries: [], verdict: { outcome: 'intact', entries: 0 } },
+        }),
+    });
+
+    const response = await fetch(`${base}${LOG_ROUTE}/entries`);
+
+    expect(response.status).toBe(404);
   });
 });
