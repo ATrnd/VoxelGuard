@@ -42,6 +42,7 @@ import {
   type CastRole,
   type LogReading,
   type RoundSession,
+  type SessionParts,
 } from './round-session';
 
 /** Unique marker proving the harness never reaches a production build. */
@@ -263,14 +264,22 @@ function describeNotice(notice: RuntimeNotice): string | null {
  * thing that accumulates, and it is a record of what happened rather than a
  * claim about how things stand.
  */
-export function mountDevRoundPage(host: HTMLElement): void {
+/**
+ * Mount the harness.
+ *
+ * `parts` is how a test asks for predictable order references. Nothing a
+ * player reaches passes it, so the page they get mints references unique
+ * across sessions — and a control that chose between the two would be the
+ * demo-only code path `openspec/config.yaml` forbids.
+ */
+export function mountDevRoundPage(host: HTMLElement, parts: SessionParts = {}): void {
   // Logged rather than merely exported, so the sentinel is part of the mount
   // path: a build that contains the harness contains this string, and the grep
   // that looks for it in `dist` is proving something.
   console.info(`[voxel-guard] round harness mounted: ${DEV_ROUND_PAGE_SENTINEL}`);
 
   let cast: Cast = defaultCast();
-  let session: RoundSession = createRoundSession(cast);
+  let session: RoundSession = createRoundSession(cast, parts);
   let unsubscribe: Unsubscribe = () => undefined;
   /** The last read of the record. `null` until it has been asked for once. */
   let reading: LogReading | null = null;
@@ -720,7 +729,7 @@ export function mountDevRoundPage(host: HTMLElement): void {
    */
   function restart(): void {
     unsubscribe();
-    session = createRoundSession(cast);
+    session = createRoundSession(cast, parts);
     unsubscribe = session.runtime.subscribe((notice) => {
       note(notice);
       render();

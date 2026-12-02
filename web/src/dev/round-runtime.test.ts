@@ -22,6 +22,7 @@ import {
   type RoundRuntime,
   type RuntimeNotice,
 } from '../game/index';
+import { createCountingOrderRefs } from '../services/order-ref';
 import { createRoundRuntime } from '../services/round-runtime';
 import {
   createFakeServices,
@@ -52,12 +53,23 @@ function anAgent(id: AgentId, hasToken = true): Agent {
   };
 }
 
+/**
+ * The stand-ins plus a counting reference generator.
+ *
+ * The stand-ins stopped minting references when those became unique across
+ * sessions — a unique one needs a clock and randomness, which would cost them
+ * their determinism. These tests want `order-1`, so they say so here.
+ */
+function partsOf<T extends object>(fakes: T) {
+  return { ...fakes, newOrderRef: createCountingOrderRefs() };
+}
+
 function build(config: FakeServicesConfig = {}, gate?: Gate) {
   const fakes = createFakeServices(
     { roles: { [LEGIT]: 'legit', [VILLAIN]: 'villain' }, ...config },
     gate,
   );
-  const runtime = createRoundRuntime(fakes);
+  const runtime = createRoundRuntime(partsOf(fakes));
   const notices: RuntimeNotice[] = [];
   runtime.subscribe((notice) => notices.push(notice));
   return { fakes, runtime, notices };
@@ -399,7 +411,7 @@ describe('watchers', () => {
 
   it('keep working when one of them fails', () => {
     const { fakes } = build();
-    const runtime = createRoundRuntime(fakes);
+    const runtime = createRoundRuntime(partsOf(fakes));
     const seen: string[] = [];
 
     runtime.subscribe(() => {
@@ -437,7 +449,7 @@ describe('a service that throws rather than answering', () => {
         },
       },
     };
-    const runtime = createRoundRuntime(throwing);
+    const runtime = createRoundRuntime(partsOf(throwing));
     openRound(runtime);
     runtime.pickAgent(LEGIT);
 
@@ -461,7 +473,7 @@ describe('a service that throws rather than answering', () => {
         },
       },
     };
-    const runtime = createRoundRuntime(throwing);
+    const runtime = createRoundRuntime(partsOf(throwing));
     openRound(runtime);
     runtime.pickAgent(LEGIT);
     runtime.verifyAgent(LEGIT);

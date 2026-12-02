@@ -12,7 +12,10 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { createCountingOrderRefs } from '../services/order-ref';
+
 import { mountDevRoundPage, shouldMountRoundPage } from './round-page';
+import type { SessionParts } from './round-session';
 
 /** Let every pending microtask settle. No timers, so this is instant. */
 async function settle(): Promise<void> {
@@ -40,16 +43,30 @@ type Page = {
   readonly reportShown: () => string | null;
   /** Where the download control points, or `null` when it is not offered. */
   readonly downloadHref: (order: string) => string | null;
+  /** Every order reference the page is currently showing, in order. */
+  readonly orders: () => readonly string[];
   /** What the log readout says about the record as a whole. */
   readonly logSays: () => string;
   /** The log's entries, one per line. */
   readonly logEntries: () => readonly string[];
 };
 
-function mount(): Page {
+/**
+ * Mount the harness with a **counting** reference generator.
+ *
+ * Order references are unique across sessions in production, which is
+ * unpredictable by design. These tests are about whether a control is wired to
+ * the right action for the right order, and naming the order says that more
+ * plainly than discovering it would — so they ask for `order-1`.
+ *
+ * The one test that must not do this is at the bottom of this file: it drives
+ * an order through using the real generator, and it is the only thing stopping
+ * the page quietly coming to depend on a reference being short or numbered.
+ */
+function mountWith(parts: SessionParts): Page {
   const host = document.createElement('div');
   document.body.append(host);
-  mountDevRoundPage(host);
+  mountDevRoundPage(host, parts);
 
   function find(action: string, subject?: Subject): HTMLButtonElement | null {
     const agent = subject?.agent === undefined ? '' : `[data-agent="${subject.agent}"]`;
@@ -89,12 +106,32 @@ function mount(): Page {
       host
         .querySelector<HTMLAnchorElement>(`a[data-action="download"][data-order="${order}"]`)
         ?.getAttribute('href') ?? null,
+    orders: () => [
+      ...new Set(
+        [...host.querySelectorAll('[data-order]')].map(
+          (node) => node.getAttribute('data-order') ?? '',
+        ),
+      ),
+    ],
     logSays: () => host.querySelector('[data-log="verdict"] p')?.textContent ?? '',
     logEntries: () => {
       const text = host.querySelector('[data-log="entries"]')?.textContent ?? '';
       return text === '' ? [] : text.split('\n');
     },
   };
+}
+
+/** The harness with a counting generator, so a test may name its orders. */
+function mount(): Page {
+  return mountWith({ newOrderRef: createCountingOrderRefs() });
+}
+
+/**
+ * The harness exactly as a player gets it: nothing injected, so the session
+ * builds the real generator and references are unpredictable.
+ */
+function mountAsPlayed(): Page {
+  return mountWith({});
 }
 
 /** Request, choose the service, send the legit agent in and pick it. */
@@ -1057,5 +1094,47 @@ describe('the log readout', () => {
     await settle();
 
     expect(page.logSays()).toContain('BROKEN at entry 1');
+  });
+});
+
+describe('an order whose reference the page never gets to predict', () => {
+  /**
+   * The guard. Every other test in this file names `order-1`, because an
+   * injected counter lets them — which means none of them would notice the page
+   * coming to depend on a reference being short, numbered, or starting with
+   * `order-`.
+   *
+   * This one uses the **real** generator and finds the reference on screen, so
+   * the page has to carry whatever it was handed, untouched, from the control
+   * that pays to the link that downloads.
+   */
+  it('drives a whole order through by discovering its reference', async () => {
+    vi.stubGlobal('fetch', () => Promise.resolve(new Response('# a report')));
+    const page = mountAsPlayed();
+    openRound(page);
+    page.press('verify', { agent: 'agent-legit' });
+    await settle();
+
+    expect(page.orders()).toEqual([]);
+    page.press('pay', { agent: 'agent-legit' });
+    await settle();
+
+    const [order] = page.orders();
+    expect(order).toBeDefined();
+    if (order === undefined) {
+      return;
+    }
+
+    // Unpredictable, and unaltered by the page: the reference it addresses its
+    // controls by is the one the generator minted.
+    expect(order).toMatch(/^ord-\d{8}-\d{6}-[a-z2-7]{10}$/);
+    expect(order).toHaveLength(30);
+
+    page.press('collect', { order });
+    await settle();
+
+    expect(page.readout()).toContain(order);
+    expect(page.downloadHref(order)).not.toBeNull();
+    expect(page.has('view', { order })).toBe(true);
   });
 });

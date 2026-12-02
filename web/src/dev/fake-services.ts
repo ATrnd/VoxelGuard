@@ -176,8 +176,6 @@ export type FakeServices = {
   readonly verification: VerificationPort;
   readonly payment: PaymentPort;
   readonly delivery: DeliveryPort;
-  /** A fresh order reference per call: order-1, order-2, and so on. */
-  readonly newOrderRef: () => OrderRef;
   /** How many times each service was asked, for tests about double-clicking. */
   readonly calls: () => {
     readonly verify: number;
@@ -202,7 +200,6 @@ export function createFakeServices(
   let statusCalls = 0;
   const statusAsked: OrderRef[] = [];
   let collectCalls = 0;
-  let orderCount = 0;
   const deliveriesAttempted = new Set<string>();
   const paymentsAsked: PaymentAsked[] = [];
 
@@ -321,10 +318,6 @@ export function createFakeServices(
     verification,
     payment,
     delivery,
-    newOrderRef: (): OrderRef => {
-      orderCount += 1;
-      return `order-${orderCount}` as OrderRef;
-    },
     calls: () => ({
       verify: verifyCalls,
       pay: payCalls,

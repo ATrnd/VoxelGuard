@@ -24,6 +24,7 @@ import {
 import { createRoundRuntime } from '../services/round-runtime';
 import { createDeliveryPort } from '../services/delivery';
 import { createPaymentPort } from '../services/payment';
+import { createOrderRefs, type NewOrderRef } from '../services/order-ref';
 import { createLogReader, type LogReader } from '../services/trust-log';
 import { createVerificationPort } from '../services/verification';
 
@@ -272,6 +273,28 @@ export function payAmountFor(cast: Cast): PayAmount {
  */
 export type { LogReading } from '../services/trust-log';
 
+/**
+ * Minting an order reference.
+ *
+ * Re-exported for the same reason `LogReading` is: lint forbids
+ * `round-page.ts` naming anything under `services`, and this module is the seam
+ * the page receives everything through.
+ */
+export type { NewOrderRef } from '../services/order-ref';
+
+/**
+ * What a caller may put in place of a part the session would otherwise choose.
+ *
+ * Only the reference generator so far. It exists because a reference unique
+ * across sessions is, by design, unpredictable — and a test that drives an
+ * order is clearer naming it than discovering it. Production passes nothing
+ * and gets the unique generator; see `design.md`, "The page tests keep their
+ * literal references, deliberately".
+ */
+export type SessionParts = {
+  readonly newOrderRef?: NewOrderRef;
+};
+
 /** A built runtime, and the only other things the page is allowed to hold. */
 export type RoundSession = {
   readonly runtime: RoundRuntime;
@@ -300,7 +323,7 @@ export type RoundSession = {
  */
 export class ImpossibleCast extends Error {}
 
-export function createRoundSession(cast: Cast): RoundSession {
+export function createRoundSession(cast: Cast, parts: SessionParts = {}): RoundSession {
   if (cast.realPayment && !cast.realVerification) {
     throw new ImpossibleCast(
       'paying for real requires verifying for real: the server establishes the verdict again before it pays',
@@ -333,6 +356,10 @@ export function createRoundSession(cast: Cast): RoundSession {
   // forbids it `services` — which is exactly why the switch lives here.
   const runtime = createRoundRuntime({
     ...fakes,
+    // The stand-ins no longer mint references: a unique one needs a clock and
+    // randomness, which would cost `fake-services` its determinism. So this is
+    // always supplied here, and defaults to the real generator.
+    newOrderRef: parts.newOrderRef ?? createOrderRefs(),
     ...(cast.realVerification
       ? {
           verification: createVerificationPort({

@@ -77,13 +77,26 @@ order** — the first is required, not merely wanted.
 Choices that are sound for one local player and must change before the server
 faces anybody else.
 
-- **A delivery's reference is guessable.** It is the order reference, so anyone
-  who can name an order can fetch the report bought for it from
-  `/delivery/view` and `/delivery/download`. Safe today only because the server
-  listens on loopback, answers one origin and serves one player. **It must
-  become unguessable before the server faces anyone but one local player** —
-  most simply by minting a reference when the report is kept and holding it
-  beside the report, which also removes the need for the order to be the
+- **A delivery's reference is guessable — now only in principle, and the fix
+  still stands.** It is the order reference, so anyone who can name an order can
+  fetch the report bought for it from `/delivery/view` and
+  `/delivery/download`.
+
+  **`unique-order-refs` partly addresses this**, and the boundary is worth
+  stating exactly. What improved: a reference is now
+  `ord-20261202-143055-a7k3m9x2qp` rather than `order-4`, so guessing one is no
+  longer something anybody does by hand or by script. What did **not** change:
+  the reference is still the order reference, so one value both names an order
+  and unlocks its report, and it is still handed to the browser as an ordinary
+  identifier rather than kept as a secret. What is weaker than it looks: the
+  stamp is neither secret nor random, so the strength is the **fifty bits** in
+  the ten random characters and not the thirty characters' length — that is the
+  number to check, not the string.
+
+  So this is downgraded from "trivially enumerable" to "needs a proper
+  capability token before the server faces anyone but one local player", and
+  **the owed fix is unchanged**: mint a reference when the report is kept and
+  hold it beside the report, which also removes the need for the order to be the
   identity. Decided and reasoned in `agent-delivery`'s `design.md`, "The
   delivery's reference is the order, not the transaction".
 

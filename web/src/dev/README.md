@@ -106,19 +106,20 @@ this switch does not touch them.
 An order can only be paid once. The ledger survives a restart, so paying the
 same order again is refused — start a new round for a new order.
 
-**Order references restart at `order-1` every session**, so the first paid
-presses land on names the ledger already holds and are refused as already
-attempted. Each refusal costs nothing — it happens before anything is signed —
-but **you must press Pay once for every order the ledger already holds.** That
-was one press when this was written and is two now, and it grows by one every
-live round anybody plays. Check first rather than guessing:
+**Order references are unique across sessions**, so the first paid press is
+the one that pays. They look like `ord-20261202-143055-a7k3m9x2qp`: a UTC stamp
+so a reference is legible beside a ledger line or a log entry, and ten random
+characters that are what actually make it unique.
 
-```
-node -e "const m=new Map();require('fs').readFileSync('server/.payments.jsonl','utf8').trim().split('\n').filter(Boolean).forEach(l=>{const r=JSON.parse(l);m.set(r.order,r.stage)});console.log([...m.keys()].join(' '))"
-```
+This was not always true. A per-session counter named every session's orders
+`order-1`, `order-2`, `order-3` again, and the ledger — which refuses an order
+it has already settled — refused the first paid press of every round. The waste
+grew by one press per round until `unique-order-refs` fixed it.
 
-Owed work, and the next change after the log: see
-`docs/handoff/obligations.md`.
+The harness tests still name `order-1`, because they are handed a counting
+generator through `mountDevRoundPage`. That is deliberate and is explained in
+that change's `design.md`; one test uses the real generator so the page cannot
+come to depend on a reference being short or numbered.
 
 ### Collecting the real report
 
