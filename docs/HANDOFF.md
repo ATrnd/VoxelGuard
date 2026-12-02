@@ -8,17 +8,21 @@ The game core is complete as pure logic, a runtime drives it, and **a whole
 round has been played by hand, ending in a real report the player viewed and
 downloaded**. The selling agent is its own process: it states its own price and
 establishes its own payment on the chain before parting with a report, and the
-delivery port now runs from the browser through the server to it. No log, no
-player-facing UI.
+delivery port runs from the browser through the server to it. **The server now
+keeps a hash-chained record of everything it witnesses** — each verification
+with its checks, each payment, each delivery — readable in the harness and
+proven breakable by hand. No player-facing UI.
 
-17 capabilities and 200 requirements in `openspec/specs/`, 1162 tests, 17
+18 capabilities and 220 requirements in `openspec/specs/`, 1245 tests, 18
 changes archived, no active change.
 
 ## The next change
 
-**The hash-chained log, and its anchor** — see `handoff/next.md`.
-`agent-delivery` was archived on 2026-12-01 with its ten new requirements
-promoted across five capabilities.
+**Unique order references** — see `handoff/next.md`. Promoted out of owed work
+because it now costs something every time: a live round must press Pay once for
+every order the ledger already holds, which was one wasted press, is two, and
+grows by one per round. `hash-chain-log` was archived on 2026-12-02 with its 20
+new requirements promoted across four capabilities, one of them new.
 
 ## Topic files
 
