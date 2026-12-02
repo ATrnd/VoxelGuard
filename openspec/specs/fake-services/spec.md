@@ -115,6 +115,7 @@ of answers can be watched one at a time.
   nothing waiting
 - **WHEN** it is released
 - **THEN** nothing happens, and the next answer asked for is still held back
+
 ### Requirement: The stand-ins never reach players
 
 The stand-in services SHALL live where the production build cannot include them,
@@ -129,3 +130,22 @@ and nothing outside development and tests SHALL be able to use them.
 
 - **WHEN** any part of the game or the services tries to use a stand-in
 - **THEN** it is not permitted, so a stand-in cannot be wired in by accident
+
+### Requirement: The stand-ins mint no order references
+
+The stand-in services SHALL NOT mint order references. Minting a reference
+unique across sessions requires a clock or a source of randomness, and a
+stand-in that behaved differently each time it ran would contradict the one
+thing the stand-ins exist to guarantee.
+
+#### Scenario: What the stand-ins supply
+
+- **WHEN** the stand-in services are built
+- **THEN** they supply no means of minting an order reference
+
+#### Scenario: The stand-ins stay repeatable
+
+- **GIVEN** the stand-ins configured the same way twice
+- **WHEN** the same actions are taken against each
+- **THEN** every answer they give is the same, and nothing in them varies with
+  the time or with chance
