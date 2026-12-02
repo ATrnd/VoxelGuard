@@ -175,15 +175,28 @@ export type LogEntry = {
 /**
  * How a chain fails.
  *
- * `position-missing` and `link-points-elsewhere` are kept apart because they
- * say different things to whoever is reading: a gap is an entry taken out, a
- * link pointing elsewhere is the order changed or an entry grafted in.
+ * `link-points-elsewhere` is kept apart from `position-missing` because they
+ * say different things: the first is an entry grafted in or re-pointed with its
+ * hash recomputed to match, the second is that the record stops running in
+ * order at all.
+ *
+ * `position-missing` deliberately covers both a removed entry and a reordered
+ * one. At the first break those are the same evidence — an entry whose own hash
+ * is sound sitting in a place that is not its own — because the position is
+ * inside the hashed bytes. Telling them apart would mean reading past the first
+ * break, which is the one thing worth reporting.
+ *
+ * `entry-unreadable` is a different kind of damage: a line that is not an entry
+ * at all, which is what a write interrupted part-way leaves behind. It is kept
+ * separate because, unlike the two above, it genuinely is distinguishable —
+ * a crash mid-append and a deletion are different diagnoses.
  */
 export type LogProblem =
   | 'contents-do-not-match-hash'
   | 'link-points-elsewhere'
   | 'position-missing'
-  | 'first-entry-not-anchored';
+  | 'first-entry-not-anchored'
+  | 'entry-unreadable';
 
 /**
  * Whether a chain holds together, and where it stops if not.

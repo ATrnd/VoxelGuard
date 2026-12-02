@@ -1,6 +1,6 @@
 # Tasks
 
-**Status: 5/21 — sections 1 and 2 done, 2026-12-02.**
+**Status: 9/21 — sections 1 to 3 done, 2026-12-02.**
 Twenty-one tasks in eight sections, after the writer change was approved with
 the trail split in two. This change is the server's half of it: the chain, the
 file, and the server writing down everything it witnesses. Every entry it
@@ -168,33 +168,98 @@ witnessed by a payment, so it stops first and is gated behind
 
 ## 3. The log file
 
-- [ ] 3.1 Write the log file module beside the ledger, one JSON object per
+- [x] 3.1 Write the log file module beside the ledger, one JSON object per
       line, appending only, with its path derived from the module's own
       location and the source stamped by the log rather than passed in —
       verify an append lands in the file next to the installed server whatever
       directory it was started from, that appending twice leaves two lines with
       the second carrying the first's hash, and that every entry it writes says
       it was observed by the server.
+      **Done:** `server/src/log.ts`. `record(payload)` takes a payload and
+      nothing else; position, previous hash, source and hash are all assigned
+      inside. `LOG_PATH` comes from `fileURLToPath(new URL('../.log.jsonl',
+      import.meta.url))`, the ledger's rule, and the test asserts it equals the
+      same expression evaluated from a sibling module — which is the guarantee
+      itself, since a module-relative path cannot be moved by a working
+      directory.
 
-- [ ] 3.2 Read the log back, treating an absent file as an empty chain and an
+      The last entry is re-read from the file on every append rather than
+      remembered, as `design.md` decided: remembering it would make an
+      in-memory value authoritative over the file, which is backwards for a
+      record whose point is that the file is the truth.
+
+- [x] 3.2 Read the log back, treating an absent file as an empty chain and an
       unreadable one as an outage — verify a missing file answers no entries
       and not an error, an unreadable file answers an outage and never an empty
       chain, and a file whose last line is a partial write is reported as a
       break rather than skipped.
+      **Done:** absent file answers an empty intact chain; a file holding
+      nothing likewise; an unreadable one answers `unavailable` and never
+      empty. The unreadable case is provoked with a directory where a file
+      should be, so it cannot go flaky on permissions.
 
-- [ ] 3.3 Serialise appends so that two recorded at once cannot be given the
+      **The plan needed a fifth problem, which §1 did not have.** A line that
+      is not an entry at all — what a write cut short leaves behind — is not
+      "contents do not match their hash", because there are no contents to
+      hash. `entry-unreadable` was added to `LogProblem`. It earns its place by
+      the test the removal-versus-swap lesson set: unlike those two, a damaged
+      line genuinely *is* distinguishable from a deletion, so the distinction
+      is real rather than invented.
+
+      Reading **stops** at the first unreadable line rather than skipping it.
+      Skipping would shift every later position and turn one damaged line into
+      a record quietly disagreeing with itself. An earlier break outranks the
+      damaged line, and `record` refuses to append onto damage at all, because
+      chaining a sound entry to an unsound one buries the break under later
+      entries that all verify.
+
+- [x] 3.3 Serialise appends so that two recorded at once cannot be given the
       same position or the same previous hash — verify by firing concurrent
       appends that every position from the first to the last appears exactly
       once and the resulting chain verifies intact, and that the probe fails
       against an unserialised append, so it is proven to be testing the thing
       it claims.
+      **Done:** appends go through a promise queue inside `log.ts`, following
+      the tail on both settlements so one failure cannot stall the work behind
+      it. Eight concurrent records take positions 1 to 8 exactly once and
+      verify intact; twenty-five concurrent ones stay one unbroken chain.
 
-- [ ] 3.4 Refuse a payload carrying a URL or a value shaped like a machine
+      **Proven to have teeth, twice over.** A naive appender written inside the
+      test — read the last entry, then write, with no queue — reliably forks and
+      fails verification, kept as a passing test so the concurrency probes are
+      not vacuous. That appender lives in the test and not behind a flag on the
+      real log, because a code path existing only to be broken is the demo-only
+      code `openspec/config.yaml` forbids. Then the real module was weakened by
+      taking `record` out of the queue: **exactly the two concurrency tests
+      failed and the other twenty passed**, so the queue is load-bearing and
+      those two tests are what guard it. Restored from a copy and re-run
+      green.
+
+- [x] 3.4 Refuse a payload carrying a URL or a value shaped like a machine
       account address, naming the kind of thing found and never the value —
       verify each is refused and nothing is appended, that the refusal text
       contains no part of the offending value, and that a payment's transaction
       hash is **accepted**, since the guard has to tell a 64-character
       transaction from a base58 account address in both directions.
+      **Done:** the guard walks the payload's string values rather than
+      regexing the serialised blob, which is what makes the transaction case
+      safe: an account address is matched as a *whole* fifty-character base58
+      value, so a sixty-four-character transaction hash cannot trip it. Both
+      directions tested — the address refused, the transaction recorded. URLs
+      are caught by any scheme, not just http, since `file://` has no business
+      here either. A refusal names the kind found, and the test asserts the
+      reason contains no part of the value.
+
+      Also added, as `design.md` named but this task did not: a size bound, and
+      the runtime `PAYLOAD_KINDS` list with a compile-time assertion that it
+      and `LogPayload` cover each other, so adding a kind to the type without
+      adding it to the list stops the file compiling. The list cannot live in
+      `shared-types` because that package ships no JavaScript. Strictly ahead
+      of this task, and worth it because `record` is the single door and
+      guarding one door once beats guarding two later.
+
+      A whole round of eight real payloads passes the guard and verifies
+      intact, with nothing containing `://`.
 
 ## 4. The server's own entries
 
