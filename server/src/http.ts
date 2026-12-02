@@ -24,6 +24,13 @@ import {
   type ServedForm,
 } from './delivery.js';
 import type { PaymentService } from './payment.js';
+import {
+  deliveryRefused,
+  deliveryServed,
+  paymentRecorded,
+  type Recorder,
+  verificationRecorded,
+} from './recording.js';
 
 /**
  * The only address this server is ever offered on.
@@ -316,6 +323,7 @@ export function createRequestHandler(
   badges: BadgeCheck,
   payments?: PaymentService,
   deliveries?: DeliveryService,
+  recorder?: Recorder,
 ): (request: IncomingMessage, response: ServerResponse) => void {
   return (request, response) => {
     applyCors(request, response, settings);
@@ -350,7 +358,10 @@ export function createRequestHandler(
 
         // The verdict is the server's own. The badge check answers with a
         // value whatever happens, so there is nothing here to catch.
-        writeJson(response, 200, await badges.check(read.claimedToken));
+        const verdict = await badges.check(read.claimedToken);
+        writeJson(response, 200, verdict);
+        // After the answer, never in front of it. `note` returns at once.
+        recorder?.note(verificationRecorded(read.claimedToken, verdict));
       })();
       return;
     }
@@ -380,7 +391,11 @@ export function createRequestHandler(
 
         // The outcome is the server's own, established from the registry, the
         // ledger and the chain. Paying answers with a value whatever happens.
-        writeJson(response, 200, await payments.pay(read));
+        const paid = await payments.pay(read);
+        // The answer goes out first. Recording a payment must never be able to
+        // delay, change or fail one — see `recording.ts`.
+        writeJson(response, 200, paid);
+        recorder?.note(paymentRecorded(read, paid));
       })();
       return;
     }
@@ -455,12 +470,17 @@ export function createRequestHandler(
         // A `GET` so a browser can simply open it: the readable form is shown
         // and the keepable form is saved, neither needing the page to fetch
         // and reassemble bytes it was already handed a handle to.
-        writeForm(
-          response,
-          await deliveries.serve(
-            paramOf(request, DELIVERY_PARAM),
-            path === VIEW_PATH ? 'view' : 'download',
-          ),
+        const reference = paramOf(request, DELIVERY_PARAM);
+        const form = path === VIEW_PATH ? 'view' : 'download';
+        const served = await deliveries.serve(reference, form);
+        writeForm(response, served);
+        // Handing the bytes over is the delivery; the question before it is
+        // not. The reference is the order today — see `recording.ts` for what
+        // has to change when it stops being.
+        recorder?.note(
+          served.outcome === 'served'
+            ? deliveryServed(reference, form)
+            : deliveryRefused(reference, served.reason),
         );
       })();
       return;
@@ -507,6 +527,9 @@ export function createHttpServer(
   badges: BadgeCheck,
   payments?: PaymentService,
   deliveries?: DeliveryService,
+  recorder?: Recorder,
 ): Server {
-  return createServer(createRequestHandler(settings, chain, badges, payments, deliveries));
+  return createServer(
+    createRequestHandler(settings, chain, badges, payments, deliveries, recorder),
+  );
 }

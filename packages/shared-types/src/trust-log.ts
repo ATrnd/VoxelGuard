@@ -69,14 +69,15 @@ export type LogSource = 'server-observed' | 'browser-reported';
 export type VerificationPayload =
   | {
       readonly kind: 'verification';
-      readonly claimedToken: string;
+      /** `null` when the claim named no token, which is a thing that happens. */
+      readonly claimedToken: string | null;
       readonly outcome: 'passed' | 'failed';
       /** What was examined, and which part of it held. Never a role. */
       readonly checks: readonly VerificationCheck[];
     }
   | {
       readonly kind: 'verification';
-      readonly claimedToken: string;
+      readonly claimedToken: string | null;
       readonly outcome: 'unavailable';
       /** Why no verdict was reached. There is nowhere here to put checks. */
       readonly reason: string;
@@ -130,6 +131,20 @@ export type DeliveryPayload =
       readonly kind: 'delivery';
       readonly order: string;
       readonly what: 'kept';
+    }
+  | {
+      /**
+       * Paid for, and not kept.
+       *
+       * The worst outcome the server has: the money moved and what it bought
+       * was not held onto. Recorded as its own thing rather than left out,
+       * because a record that goes quiet exactly when the expensive failure
+       * happens is worse than no record.
+       */
+      readonly kind: 'delivery';
+      readonly order: string;
+      readonly what: 'not-kept';
+      readonly reason: string;
     }
   | {
       readonly kind: 'delivery';

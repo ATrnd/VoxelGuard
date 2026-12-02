@@ -27,6 +27,7 @@ import { createPaymentService, type PaymentParts, type PaymentService } from './
 import { MARKET_DATA_REPORT_ATOMIC } from './price.js';
 import { readReport } from './report.js';
 import { createReportStore, type ReportStore } from './report-store.js';
+import { deliveryKept, deliveryNotKept, type Recorder } from './recording.js';
 import type { RegistryClient } from '@voxel-guard/concordium-registry';
 
 /**
@@ -93,10 +94,14 @@ export const LEDGER_PATH = fileURLToPath(new URL('../.payments.jsonl', import.me
  * written — have to be answers rather than exceptions. The caller has just
  * moved real money and cannot be handed a throw.
  */
-export function createKeepReport(reports: ReportStore): PaymentParts['keepReport'] {
+export function createKeepReport(
+  reports: ReportStore,
+  recorder?: Recorder,
+): PaymentParts['keepReport'] {
   return async (order, answer) => {
     const read = readReport(order, answer);
     if (read.outcome === 'unusable') {
+      recorder?.note(deliveryNotKept(order, read.reason));
       return { outcome: 'not-kept' };
     }
 
@@ -104,10 +109,20 @@ export function createKeepReport(reports: ReportStore): PaymentParts['keepReport
     // runs *after* the money has moved — so an exception escaping here would
     // turn a payment that succeeded into a `500` for the browser. The guard is
     // cheap and the failure it covers is the expensive one.
+    //
+    // Recording follows the same rule and is why `note` returns `void`: this is
+    // the last place in the server that may spend anything, and a record must
+    // never be able to cost it.
     try {
       const kept = await reports.keep(order, read.report);
-      return kept.outcome === 'ok' ? { outcome: 'kept' } : { outcome: 'not-kept' };
+      if (kept.outcome === 'ok') {
+        recorder?.note(deliveryKept(order));
+        return { outcome: 'kept' };
+      }
+      recorder?.note(deliveryNotKept(order, kept.reason));
+      return { outcome: 'not-kept' };
     } catch {
+      recorder?.note(deliveryNotKept(order, 'the report store failed'));
       return { outcome: 'not-kept' };
     }
   };
@@ -124,6 +139,7 @@ export async function createPaying(
   chain: ChainClient,
   badges: BadgeCheck,
   registry: RegistryClient,
+  recorder?: Recorder,
 ): Promise<{
   readonly payments: PaymentService;
   /**
@@ -209,7 +225,7 @@ export async function createPaying(
           return { outcome: 'refused', reason: bought.reason } as const;
       }
     },
-    keepReport: createKeepReport(reports),
+    keepReport: createKeepReport(reports, recorder),
     settings: {
       playerAccount: settings.playerAccount,
       paymentCapAtomic: settings.paymentCapAtomic,

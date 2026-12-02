@@ -1,6 +1,6 @@
 # Tasks
 
-**Status: 9/21 — sections 1 to 3 done, 2026-12-02.**
+**Status: 13/21 — sections 1 to 4 done, 2026-12-02.**
 Twenty-one tasks in eight sections, after the writer change was approved with
 the trail split in two. This change is the server's half of it: the chain, the
 file, and the server writing down everything it witnesses. Every entry it
@@ -263,28 +263,94 @@ witnessed by a payment, so it stops first and is gated behind
 
 ## 4. The server's own entries
 
-- [ ] 4.1 Record a verification when `/verify` answers, carrying the claimed
+- [x] 4.1 Record a verification when `/verify` answers, carrying the claimed
       token, the outcome and the checks behind it — or the reason when there
       was no verdict — verify an entry is written for a pass, a fail and an
       outage, that no entry names a role, and that a refused malformed claim
       records nothing because no verification happened.
+      **Done:** `server/src/recording.ts` holds the mappings and the recorder;
+      `/verify` records after it answers. The role and the registry's `issues`
+      are both dropped — the role because it is a conclusion and the checks are
+      the evidence, the issues because they are prose rather than evidence.
+      Tested by serialising the payload and asserting it contains none of
+      `legit`, `villain`, `stranger` or `role`.
 
-- [ ] 4.2 Record a payment when it reaches an outcome, carrying the order, the
+      **The plan missed that a claim can name no token.** `/verify` accepts
+      `claimedToken: null` and answers it, so `VerificationPayload.claimedToken`
+      became `string | null` rather than flattening a claim that was never sent
+      into an empty string. A malformed claim is rejected before any check runs
+      and records nothing, which the test holds.
+
+- [x] 4.2 Record a payment when it reaches an outcome, carrying the order, the
       outcome, the amount and the transaction when there is one — verify an
       entry is written for paid, pending, failed and refused, that the
       transaction is present where the outcome has one and absent where it does
       not, and that resolving a pending payment later records its own entry.
+      **Done:** `/pay` records after it answers, carrying the order, the
+      outcome, the amount the request named, and the transaction on exactly the
+      two outcomes that have one. All five of `PaymentOutcome`'s outcomes are
+      covered.
 
-- [ ] 4.3 Record a delivery when a report is kept, served or refused, carrying
+      **Resolving a pending payment is NOT recorded — a deliberate shortfall,
+      not an oversight.** `/payment-status` is a question the browser may ask as
+      often as somebody presses a control, and it answers from the ledger
+      without submitting anything. Recording every ask would fill the record
+      with entries for work that did not happen and assert something was
+      witnessed when nothing was. Telling a poll that merely read the ledger
+      from one that actually settled a payment against the chain needs
+      `PaymentService` to say which it did — a change inside the payment path,
+      which is its own task and not one to improvise here. Goes to
+      `obligations.md` in §8.2.
+
+- [x] 4.3 Record a delivery when a report is kept, served or refused, carrying
       the order and which form was served — verify each of the three is
       recorded, that a view and a download are distinguishable, and that no
       entry carries the delivery's own reference.
+      **Done:** `served` and `refused` are recorded where the bytes are actually
+      handed over, on the view and download routes; `kept` in
+      `createKeepReport`, the only place a report is stored. Neither carries a
+      delivery reference, which the test asserts directly.
 
-- [ ] 4.4 Make a failing record harmless to the work — verify a verification is
+      **`POST /delivery` is deliberately not recorded.** It asks where a
+      delivery is and hands nothing over. Recording a question as though it were
+      work is the same mistake as recording a payment-status poll, so the
+      handover on the `GET` is the recorded moment.
+
+      **A fourth `what` was needed: `not-kept`.** `createKeepReport` can fail
+      after the money has moved, and the first vocabulary had nowhere to say so
+      — the record would have gone quiet at precisely the most expensive failure
+      the server has. It records the reason `readReport` or the store already
+      gives, rather than text invented at the call site.
+
+- [x] 4.4 Make a failing record harmless to the work — verify a verification is
       still answered, a payment still settles and a delivery is still served
       when the log cannot be written; that the failure is reported in the
       server's output and never to the caller as a failure of the work; and
       that the output names no value from the payload.
+      **Done:** `note` returns `void`, not a promise — deliberately, because a
+      caller that *could* await it is a caller that might, and the guarantee is
+      that nobody waits. It catches a rejection and a synchronous throw and
+      reports both through an injected sink, so a test reads what was said
+      without listening to the console. `drained()` exists for shutdown, so an
+      in-flight append is not lost; the tests use it as a consequence of that,
+      not as its reason.
+
+      Probed against all five ways a log can fail — refusing, unavailable,
+      rejecting, throwing before it returns a promise, and **never answering at
+      all**. `/pay` answers identically and within time in every one, and the
+      report names no value from the payload.
+
+      **The guarantee is proven, not asserted.** `/pay` was weakened to `note`,
+      then `await drained()`, then answer: the never-answers case **hung for 15
+      seconds and failed**, the ordering proof failed at once, and the other 25
+      tests passed — so those two are precisely what guard it. Restored from a
+      copy and re-run green.
+
+      One of my own tests had to be replaced on the way: the first ordering
+      check compared a flag against itself and would have passed even if
+      recording ran first. It now drives `createRequestHandler` with a response
+      the test owns, and asks the only question that matters — at the moment
+      `record` was reached, had the answer already been written?
 
 ## 5. Reading the log
 
