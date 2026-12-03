@@ -220,34 +220,47 @@ Use the Node in `.nvmrc` (26.13.1) for every command.
 
 ## 6. The gate
 
-- [ ] 6.0 Carry over §4.5: the gate remembers the request each session was
-  begun with, so a proof answering a request the server did not issue has
-  something to be refused against. Verify a presentation submitted for a session
-  the gate never began is refused with nothing asked of the chain.
-- [ ] 6.1 Add `server/src/age-session-ref.ts` minting
+- [x] 6.0 Carry over §4.5: `server/src/age-gate.ts` remembers the request each
+  session was begun with, so a proof answering a request the server did not
+  issue has something to be refused against. Verify a session the gate never
+  began looks up `unknown`; that recording a judgement for one is refused rather
+  than silently creating it; that the request handed back names the session it
+  was begun with and not another session's; and that an unknown reference is
+  answered **identically** to a begun-but-unjudged one, so nothing leaks which
+  references exist. (The route-level refusal with nothing asked of the chain is
+  §7.4, which is where the chain is reachable.)
+- [x] 6.1 Add `server/src/age-session-ref.ts` minting
   `age-<UTC stamp>-<ten random base32>`, shaped as a factory as
   `web/src/services/order-ref.ts` is, with the clock and the randomness
   injected. Verify `server/src/age-session-ref.test.ts` asserts the format, ten
   random characters from the base32 alphabet, that two mints differ, and the
   unbiased `byte & 31` distribution the order-reference tests already assert.
-- [ ] 6.2 Add `server/src/age-gate.ts` holding sessions in memory: a session
+- [x] 6.2 Add `server/src/age-gate.ts` holding sessions in memory: a session
   begun, a session judged once, and the lock state. Verify in
   `server/src/age-gate.test.ts` that an unjudged session is locked, a passed
   one unlocked, a failed one locked, an `unavailable` one locked, and a
   reference never minted locked rather than refused.
-- [ ] 6.3 Probe the gate in the failing direction: a second proof for a judged
+- [x] 6.3 Probe the gate in the failing direction: a second proof for a judged
   session is refused and the outcome already reached stands, in both directions
   — a failing proof cannot undo a pass and a passing proof cannot undo a
   failure; and one session's pass does not unlock another. Verify each as its
   own test.
-- [ ] 6.4 Add the in-flight cap: refuse to begin while `AGE_MAX_CHECKS_IN_FLIGHT`
+- [x] 6.4 Add the in-flight cap: refuse to begin while `AGE_MAX_CHECKS_IN_FLIGHT`
   begun checks are unjudged, saying too many are in flight and submitting
   nothing. Verify three cases — at the cap it is refused with nothing
   submitted, judging one frees room, and a fresh gate begins.
-- [ ] 6.5 Probe that an unlock is never written down: a test asserting that
-  after a pass, nothing the server persists contains the session reference or
-  any unlock, and that a freshly built gate reports that same reference locked.
-  Verify both halves.
+- [x] 6.5 Probe that an unlock is never written down: a freshly built gate — a
+  restart — reports a passed session `locked` and `unknown`, and a source
+  assertion over `age-gate.ts` shows no file handling and no reach for the
+  record at all, so there is no path by which an unlock could be persisted.
+  Probed by violation against a backed-up copy: adding `node:fs`, reaching for
+  `./log.js`, holding a node client and reading a nonce all fire.
+- [x] 6.6 Carry over the deferred half of §5.2: **an audit anchor that fails or
+  throws leaves the session unlocked.** Three cases, wiring the real gate to the
+  real judging and the real anchoring — a submitter that rejects, one that throws
+  outright, and nothing wired to anchor with at all. Each ends `unlocked`, with
+  the failure reported through the sink. The player proved their age; a
+  notarisation that did not go out is the server's problem, not theirs.
 
 ## 7. The settings, the routes, and the wiring
 
