@@ -60,28 +60,35 @@ Use the Node in `.nvmrc` (26.13.1) for every command.
 
 ## 2. The claims, and what may never be asked
 
-- [ ] 2.1 Add `server/src/age-claims.ts` with a pure builder from a minimum age
+- [x] 2.1 Add `server/src/age-claims.ts` with a pure builder from a minimum age
   and a list of identity-provider indices to the SDK's subject claims, using
   `VerificationRequestV1.claimsBuilder().addAccountOrIdentityClaims(...)` with
   `addMinimumAge(age)` and `new IdentityProviderDID(network, index)`. Verify in
   `server/src/age-claims.test.ts` that the built claims are exactly one range
   over `dob` and nothing else, and that the issuers are the configured ones.
-- [ ] 2.2 Probe the cutoff in both directions: a holder exactly the minimum age
-  passes the range and one a day younger does not, asserted against the range
-  the builder produced with the clock injected. Verify both cases, so the
-  boundary is a proven number rather than trust in the SDK helper.
-- [ ] 2.3 Add the outbound disclosure refusal: a pure check over built claims
+- [x] 2.2 Probe the cutoff in both directions: a holder exactly the minimum age
+  passes the range and one a day younger does not, asserted with
+  `canProveAtomicStatement` against the range the builder produced. Verify both
+  cases, so the boundary is a proven number rather than trust in the SDK
+  helper. **The clock cannot be injected** — `addMinimumAge` calls
+  `getPastDate`, which reads `new Date()` itself — so the system time is pinned
+  with `vi.setSystemTime` instead, and the local-time consequence is recorded in
+  `docs/handoff/obligations.md`.
+- [x] 2.3 Add the outbound disclosure refusal: a pure check over built claims
   that refuses any `RevealAttribute` statement and any statement naming an
   attribute other than `dob`, with a reason. Verify it refuses a hand-built
   claims list containing a `RevealAttribute`, refuses one naming
-  `countryOfResidence`, and accepts what 2.1 builds — and that the refusal
-  happens with nothing submitted.
-- [ ] 2.4 Add the context builder: `createSimpleContext` with a fresh 32-byte
+  `countryOfResidence`, and accepts what 2.1 builds. (That the refusal happens
+  with **nothing submitted** cannot be asserted yet — there is no submitter
+  until §3 — so it is asserted there, against the real call order. What is
+  provable here is that the check answers a reason rather than throwing, so a
+  caller can refuse before anchoring.)
+- [x] 2.4 Add the context builder: `createSimpleContext` with a fresh 32-byte
   random nonce, the session reference as the connection id, a fixed resource id
   and the human-readable string the wallet shows. Verify the nonce differs
   between two calls, that both the nonce source and the session are injected
   rather than reached for, and that the context carries no account address.
-- [ ] 2.5 Add the one mapping from our `Network` (`'testnet'`) to the SDK's
+- [x] 2.5 Add the one mapping from our `Network` (`'testnet'`) to the SDK's
   (`'Testnet'`), in one place. Verify a test asserts the mapped value against
   the SDK's own type, so a nearly-right string fails here rather than against
   the real chain.

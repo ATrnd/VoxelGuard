@@ -41,6 +41,19 @@
   shortens or rewrites the record makes every anchor over the removed part read
   `contradicted`, so a remedy has to say what it does to the anchors as well as
   to the file. That is a constraint the question did not have before.
+- **The age cutoff is computed in local time, inside the SDK.**
+  `addMinimumAge` calls `getPastDate`, which reads `new Date()` and takes the
+  local year, month and day. So the day a holder becomes old enough follows the
+  server's timezone, and two servers either side of midnight UTC can disagree
+  about somebody whose birthday is today. Found while building
+  `age-proof-unlock` §2 and left alone deliberately: the arithmetic is inside
+  the library the wallet also uses, and replacing it with our own would mean
+  keeping two implementations of an age boundary in agreement forever. One day
+  of skew at one boundary for one local player is the better bargain. **What
+  would change the calculation** is the server facing players in more than one
+  timezone, at which point the cutoff wants to be computed once, in UTC, and
+  passed as an explicit range instead of asked for by age.
+
 - **The EUDemo price lives in two places** — `server/src/price.ts` and the
   harness's `payAmountFor` — because the browser cannot import the server. Safe
   only because `/pay` refuses a mismatch loudly. Removing the duplicate means

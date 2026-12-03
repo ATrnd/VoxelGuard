@@ -132,6 +132,47 @@ reasoning `log-anchor` settled: a hash commits to a value without publishing
 it, and publishing a reference that unlocks something on a permanent public
 chain is the thing to avoid.
 
+### The cutoff is the SDK's, reads the clock itself, and reads it in local time
+
+`addMinimumAge(age)` becomes `addRange(dob, MIN_DATE, getPastDate(age, 1))`, and
+`getPastDate` builds its bound from `new Date()`. Two things follow that are
+worth stating rather than discovering.
+
+**There is no clock to inject**, so `ageClaims` is pure in everything but the
+day it runs on, and a test that pins the boundary has to pin the system time.
+That is what `age-claims.test.ts` does, and asserting the boundary is worth
+more than keeping the test clock-free: it is the one number in the change that
+decides whether a real person is let through.
+
+**The range is `[lower, upper[`** — `isStringAttributeInRange` returns
+`upCmp < 0`, and its own doc comment says so. The `+1 day` inside
+`getPastDate(age, 1)` is exactly what makes a holder who turns the minimum age
+*today* fall inside an exclusive bound. Checked against
+`canProveAtomicStatement` in both directions rather than reasoned about, because
+an off-by-one here is a person wrongly refused.
+
+**The bound is built from local time, not UTC.** `order-ref.ts` went out of its
+way to stamp in UTC and said why; this cannot, because the arithmetic is inside
+the library. The day the cutoff lands on therefore follows the server's
+timezone. Recorded in `docs/handoff/obligations.md` rather than worked around:
+computing our own cutoff would mean our arithmetic having to agree with the
+wallet's forever, which is a worse bargain than one day of skew at one boundary
+for one local player.
+
+### The request says what it is for, and that is a protocol field
+
+`createSimpleContext` takes a context string, and the wallet shows it to the
+player beside the statement. Leaving it out is allowed and would show the player
+a bare range over a date with nothing saying who asked or why.
+
+So there is one sentence, built from the configured minimum age rather than
+hardcoded: *"Voxel Guard asks you to prove you are N or older"*. It is **not** an
+invented screen or a layout — `CLAUDE.md`'s rule is about those, and the
+unwritten UI specs still are. But it *is* text a player reads, so it is called
+out here rather than buried: the plainest true sentence, naming who is asking
+and what for, and the obvious thing to change if the wording should be
+different.
+
 ### Refusing disclosure in both directions, with our own check
 
 Two separate guards, because they stop different things:
