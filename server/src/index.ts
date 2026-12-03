@@ -6,6 +6,10 @@
  * env file itself via `--env-file`, so nothing here opens a file.
  */
 
+import { ANCHOR_INDEX_PATH, createAnchorIndex } from './anchor-index.js';
+import { createAnchorSubmitter } from './anchor-node.js';
+import { createAnchorWriter } from './anchor.js';
+import { createAnchoring, createStandingReader } from './anchoring.js';
 import { createBadgeCheck } from './badge-check.js';
 import { createChainClient } from './chain.js';
 import { describeProblems, readSettings } from './config.js';
@@ -40,6 +44,37 @@ if (result.outcome !== 'ok') {
 
   const paying = await createPaying(settings, chain, badges, registry, recorder);
 
+  // Anchoring the record on the chain, where its holder cannot rewrite it.
+  //
+  // The submitter and the index are built once; the writer shares the *very
+  // same* signing queue the facilitator uses, because two transactions signed
+  // at once from the fee-paying account would claim one nonce and a payment
+  // must never be the one that loses.
+  //
+  // A failure to anchor is reported here and never to a caller, for the reason
+  // a failure to record is: an anchor is worth strictly less than the payment
+  // it attests to — see `anchoring.ts`.
+  const anchorIndex = createAnchorIndex(ANCHOR_INDEX_PATH);
+  const anchorSubmitter = createAnchorSubmitter(settings);
+  const anchorWriter = createAnchorWriter({
+    log: trustLog,
+    index: anchorIndex,
+    submitter: anchorSubmitter,
+    queue: paying.signingQueue,
+    finalizationTimeoutMs: settings.anchorFinalizationTimeoutMs,
+  });
+  const anchors = {
+    writer: anchorWriter,
+    standing: createStandingReader({
+      index: anchorIndex,
+      submitter: anchorSubmitter,
+      timeoutMs: settings.nodeTimeoutMs,
+    }),
+    afterPayment: createAnchoring(anchorWriter, (message) => {
+      console.error(message);
+    }),
+  };
+
   // Anything a previous run left in flight is settled by reading the chain,
   // never by submitting again. Done before listening, so no new payment can
   // race a record that is still being resolved.
@@ -55,6 +90,7 @@ if (result.outcome !== 'ok') {
     createDeliveryService(paying.reports),
     recorder,
     trustLog,
+    anchors,
   );
 
   server.listen(settings.port, LISTEN_ADDRESS, () => {

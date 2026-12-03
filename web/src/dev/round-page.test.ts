@@ -47,6 +47,8 @@ type Page = {
   readonly orders: () => readonly string[];
   /** What the log readout says about the record as a whole. */
   readonly logSays: () => string;
+  /** What the anchor readout says: the standing, then the last press. */
+  readonly anchorSays: () => string;
   /** The log's entries, one per line. */
   readonly logEntries: () => readonly string[];
 };
@@ -114,6 +116,10 @@ function mountWith(parts: SessionParts): Page {
       ),
     ],
     logSays: () => host.querySelector('[data-log="verdict"] p')?.textContent ?? '',
+    anchorSays: () =>
+      [...host.querySelectorAll('[data-log="anchor"] p')]
+        .map((node) => node.textContent ?? '')
+        .join(' | '),
     logEntries: () => {
       const text = host.querySelector('[data-log="entries"]')?.textContent ?? '';
       return text === '' ? [] : text.split('\n');
@@ -924,8 +930,19 @@ describe('the log readout', () => {
     };
   }
 
+  /**
+   * Answer with this view, defaulting the standing to "nothing anchored".
+   *
+   * Every real answer carries one, and the reader requires it. Defaulting it
+   * here keeps a case about entries or about a verdict saying only that; a case
+   * about the standing passes its own.
+   */
   function answering(view: unknown): void {
-    vi.stubGlobal('fetch', () => Promise.resolve(new Response(JSON.stringify(view))));
+    const body =
+      typeof view === 'object' && view !== null && !Array.isArray(view) && !('anchor' in view)
+        ? { ...view, anchor: { outcome: 'none' } }
+        : view;
+    vi.stubGlobal('fetch', () => Promise.resolve(new Response(JSON.stringify(body))));
   }
 
   it('says it has not been read before anybody asks for it', () => {
@@ -1079,6 +1096,7 @@ describe('the log readout', () => {
           JSON.stringify({
             entries: [entry(1, { kind: 'delivery', order: 'order-1', what: 'kept' })],
             verdict,
+            anchor: { outcome: 'none' },
           }),
         ),
       ),
@@ -1136,5 +1154,183 @@ describe('an order whose reference the page never gets to predict', () => {
     expect(page.readout()).toContain(order);
     expect(page.downloadHref(order)).not.toBeNull();
     expect(page.has('view', { order })).toBe(true);
+  });
+});
+
+describe('the anchor readout', () => {
+  const ANCHOR = '0'.repeat(64);
+  const TRANSACTION = 'b'.repeat(64);
+
+  function entry(seq: number): unknown {
+    return {
+      seq,
+      prev: ANCHOR,
+      source: 'server-observed',
+      payload: { kind: 'delivery', order: 'order-1', what: 'kept' },
+      hash: 'a'.repeat(64),
+    };
+  }
+
+  /** Answer the log with this standing, and the anchor ask with that writing. */
+  function answering(anchor: unknown, writing: unknown = { outcome: 'nothing-to-anchor' }): void {
+    vi.stubGlobal('fetch', (_input: unknown, init?: { readonly method?: string }) =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify(
+            init?.method === 'POST'
+              ? writing
+              : {
+                  entries: [entry(1), entry(2)],
+                  verdict: { outcome: 'intact', entries: 2 },
+                  anchor,
+                },
+          ),
+        ),
+      ),
+    );
+  }
+
+  it('says nothing is anchored when nothing is', async () => {
+    answering({ outcome: 'none' });
+    const page = mount();
+
+    page.press('refresh-log');
+    await settle();
+
+    expect(page.anchorSays()).toContain('nothing is anchored');
+    // And the verdict keeps its caveat, because the chain alone still proves
+    // only consistency.
+    expect(page.logSays()).toContain('not proof it is the record that was written');
+  });
+
+  it('names the position proven, what lies beyond it, and the transaction', async () => {
+    answering({
+      outcome: 'anchored',
+      seq: 1,
+      hash: 'a'.repeat(64),
+      transaction: TRANSACTION,
+      beyond: 1,
+    });
+    const page = mount();
+
+    page.press('refresh-log');
+    await settle();
+
+    const said = page.anchorSays();
+    expect(said).toContain('anchored up to entry 1');
+    expect(said).toContain('1 entry recorded since');
+    expect(said).toContain(TRANSACTION);
+  });
+
+  it('drops the caveat from an intact verdict only when an anchor confirms it', async () => {
+    answering({
+      outcome: 'anchored',
+      seq: 2,
+      hash: 'a'.repeat(64),
+      transaction: TRANSACTION,
+      beyond: 0,
+    });
+    const page = mount();
+
+    page.press('refresh-log');
+    await settle();
+
+    expect(page.logSays()).toContain('The anchor on chain confirms it up to entry 2');
+    expect(page.logSays()).not.toContain('not proof');
+    expect(page.anchorSays()).toContain('nothing has been recorded since');
+  });
+
+  it('says CONTRADICTED beside an intact verdict, which is what a rewrite looks like', async () => {
+    answering({ outcome: 'contradicted', seq: 2, transaction: TRANSACTION });
+    const page = mount();
+
+    page.press('refresh-log');
+    await settle();
+
+    expect(page.anchorSays()).toContain('CONTRADICTED at entry 2');
+    expect(page.anchorSays()).toContain('NOT the record that was written');
+    // Both are shown: the entries agree with each other and are still not the
+    // entries that were written.
+    expect(page.logSays()).toContain('holds together');
+    // And an intact chain that is contradicted must not be read as confirmed.
+    expect(page.logSays()).not.toContain('The anchor on chain confirms');
+  });
+
+  it('says an unconfirmed anchor claims nothing either way', async () => {
+    answering({
+      outcome: 'unconfirmed',
+      reason: 'the chain could not be asked about the anchor',
+    });
+    const page = mount();
+
+    page.press('refresh-log');
+    await settle();
+
+    expect(page.anchorSays()).toContain('could not be confirmed');
+    expect(page.anchorSays()).toContain('says nothing either way');
+    expect(page.logSays()).toContain('not proof it is the record that was written');
+  });
+
+  it('offers the anchor control before anything has been read', async () => {
+    // Stubbed so the press cannot reach the real port: an unstubbed fetch here
+    // attempts 127.0.0.1:8787 for real and is aborted at teardown, which is
+    // noise in the output and a test touching the network either way.
+    vi.stubGlobal('fetch', () => Promise.reject(new Error('nothing listening')));
+    const page = mount();
+
+    // Present and pressable from the start, like every other control.
+    expect(() => page.press('anchor')).not.toThrow();
+    await settle();
+  });
+
+  it('shows what the server answered when the record was anchored', async () => {
+    answering(
+      { outcome: 'none' },
+      { outcome: 'anchored', anchor: { seq: 2, hash: 'a'.repeat(64), transaction: TRANSACTION } },
+    );
+    const page = mount();
+
+    page.press('anchor');
+    await settle();
+
+    expect(page.anchorSays()).toContain('anchored entry 2');
+    expect(page.anchorSays()).toContain(TRANSACTION);
+  });
+
+  it('shows why the record was not anchored', async () => {
+    answering(
+      { outcome: 'none' },
+      { outcome: 'failed', reason: 'the anchor did not finalise in time' },
+    );
+    const page = mount();
+
+    page.press('anchor');
+    await settle();
+
+    expect(page.anchorSays()).toContain('the record was not anchored');
+    expect(page.anchorSays()).toContain('did not finalise in time');
+  });
+
+  it('says there was nothing to anchor for an empty record', async () => {
+    answering({ outcome: 'none' }, { outcome: 'nothing-to-anchor' });
+    const page = mount();
+
+    page.press('anchor');
+    await settle();
+
+    expect(page.anchorSays()).toContain('nothing to anchor');
+  });
+
+  it('says the server could not be asked, and shows no standing it did not get', async () => {
+    vi.stubGlobal('fetch', () => Promise.reject(new Error('nothing listening')));
+    const page = mount();
+
+    page.press('anchor');
+    await settle();
+
+    const said = page.anchorSays();
+    expect(said).toContain('could not be asked to anchor');
+    expect(said).not.toContain('anchored up to');
+    expect(said).not.toContain('CONTRADICTED');
   });
 });

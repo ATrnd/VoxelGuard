@@ -207,6 +207,56 @@ appears before the payment that bought it.** Keeping the report happens inside
 `/pay`, and the payment's own entry is written after the answer has gone out —
 so that is the order the server genuinely witnessed them in.
 
+## The anchor
+
+Beside the log readout is **anchor the record now**, and a line saying what the
+chain says about the record. Anchoring writes the record's latest hash to
+Concordium in a `register-data` transaction, signed by the facilitator account
+— so it **spends a real CCD fee** each time. An anchor is also written on its
+own after every paid order.
+
+The standing is one of four, and they say different things:
+
+| it says                             | it means                                                                             |
+| ----------------------------------- | ------------------------------------------------------------------------------------ |
+| `nothing is anchored`               | the record has never been written to the chain, so it is only as good as the file    |
+| `anchored up to entry N`            | the entries up to N are the ones that were written; it also counts what came after   |
+| `CONTRADICTED at entry N`           | the chain holds a different hash there — this is **not** the record that was written |
+| `the anchor could not be confirmed` | the node could not be asked; nothing either way is claimed                           |
+
+Two things worth knowing:
+
+- **An anchor only covers its own prefix.** The standing counts the entries
+  written since, and those are not covered. A paid order's `served` entry is
+  written _after_ the automatic anchor, so pressing the control is what pins
+  the tail.
+- **`intact` and `CONTRADICTED` appear together** when a record has been
+  rewritten and rehashed throughout. That pairing is the whole point of the
+  anchor: the entries agree with each other and are still not the entries that
+  were written. While nothing is anchored, the verdict keeps saying so in those
+  words.
+
+### Reading an anchor back by hand
+
+The anchored bytes are UTF-8 JSON, 167 bytes at most, and carry **no order
+reference and no address** — a version, a position and two hashes:
+
+```json
+{ "v": 1, "seq": 42, "hash": "<the entry's hash>", "prev": "<the previous anchor's transaction>" }
+```
+
+To check one yourself, take the transaction the readout names and open
+`https://ccdexplorer.io/testnet/transaction/<transaction>`. The registered data
+is shown as hex; decode it and compare `hash` with the `hash` field of entry
+`seq` in `server/.log.jsonl`. They must be equal — that equality is the whole
+claim.
+
+`prev` is what makes the anchors findable. The server keeps an index at
+`server/.anchors.jsonl`, but that file is a convenience its holder could edit or
+delete; each anchor naming the one before it means **any single transaction
+hash walks a reader back to the first anchor with nothing but a node**. Delete
+the index and you lose the index, not the anchors.
+
 ### What it is not
 
 It is a developer harness, not the game. It is deliberately not the roadmap bar,

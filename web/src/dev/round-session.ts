@@ -25,7 +25,12 @@ import { createRoundRuntime } from '../services/round-runtime';
 import { createDeliveryPort } from '../services/delivery';
 import { createPaymentPort } from '../services/payment';
 import { createOrderRefs, type NewOrderRef } from '../services/order-ref';
-import { createLogReader, type LogReader } from '../services/trust-log';
+import {
+  createAnchorAsk,
+  createLogReader,
+  type AnchorAsk,
+  type LogReader,
+} from '../services/trust-log';
 import { createVerificationPort } from '../services/verification';
 
 import {
@@ -271,7 +276,7 @@ export function payAmountFor(cast: Cast): PayAmount {
  * `round-page.ts` naming anything under `services`, and this module is already
  * the seam through which the page receives everything it is allowed to hold.
  */
-export type { LogReading } from '../services/trust-log';
+export type { AnchorWriting, LogReading } from '../services/trust-log';
 
 /**
  * Minting an order reference.
@@ -311,6 +316,18 @@ export type RoundSession = {
    * shows.
    */
   readonly log: LogReader;
+  /**
+   * Asking the server to anchor the record now.
+   *
+   * The real server too, for the same reason: anchoring spends a fee from the
+   * server's own account and there is no stand-in for a chain. The page sends
+   * nothing with it — what gets anchored is the server's record, never the
+   * page's idea of it.
+   *
+   * Its own, longer deadline, because anchoring waits for the chain to
+   * finalise where reading the record only waits for a file.
+   */
+  readonly anchor: AnchorAsk;
 };
 
 /**
@@ -395,6 +412,7 @@ export function createRoundSession(cast: Cast, parts: SessionParts = {}): RoundS
     release: gate.release,
     arrivals: cast.members.map(castAgent),
     log: createLogReader({ serverUrl: serverUrl(), timeoutMs: SERVER_TIMEOUT_MS }),
+    anchor: createAnchorAsk({ serverUrl: serverUrl(), timeoutMs: PAYMENT_TIMEOUT_MS }),
   };
 }
 

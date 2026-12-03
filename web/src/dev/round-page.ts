@@ -14,7 +14,7 @@
  * See openspec/specs/dev-round-page.
  */
 
-import type { LogEntry, LogVerdict } from '@voxel-guard/shared-types';
+import type { AnchorStanding, LogEntry, LogVerdict } from '@voxel-guard/shared-types';
 
 import {
   allOrders,
@@ -40,6 +40,7 @@ import {
   type Cast,
   type CastMember,
   type CastRole,
+  type AnchorWriting,
   type LogReading,
   type RoundSession,
   type SessionParts,
@@ -197,11 +198,61 @@ function describeEntry(entry: LogEntry): string {
  * between a readout that informs and one that reassures, and the anchor on
  * chain is what will close the gap.
  */
-function describeVerdict(verdict: LogVerdict): string {
+function describeVerdict(verdict: LogVerdict, anchor: AnchorStanding): string {
   if (verdict.outcome === 'intact') {
-    return `the chain holds together: ${String(verdict.entries)} entries, each carrying the hash of the one before it. Consistent with itself — not proof it is the record that was written.`;
+    // The caveat is dropped only when an anchor actually confirms the record.
+    // With no anchor, or an unconfirmed one, or a contradicted one, the chain
+    // alone still means no more than it ever did — and saying otherwise would
+    // be the exact reassurance this line exists to refuse.
+    const held = `the chain holds together: ${String(verdict.entries)} entries, each carrying the hash of the one before it.`;
+    return anchor.outcome === 'anchored'
+      ? `${held} The anchor on chain confirms it up to entry ${String(anchor.seq)}.`
+      : `${held} Consistent with itself — not proof it is the record that was written.`;
   }
   return `the chain is BROKEN at entry ${String(verdict.at)}: ${verdict.problem}`;
+}
+
+/**
+ * What the chain says about the record.
+ *
+ * Four sentences for four outcomes, and the differences between them are the
+ * point: `anchored` says how far it reaches *and* what it does not cover,
+ * `contradicted` is the one accusation this page can make, and `unconfirmed`
+ * says plainly that nothing was learned either way.
+ */
+function describeStanding(anchor: AnchorStanding): string {
+  switch (anchor.outcome) {
+    case 'none':
+      return 'nothing is anchored: the record has never been written to the chain, so it is only as good as this file.';
+    case 'anchored': {
+      const beyond =
+        anchor.beyond === 0
+          ? 'nothing has been recorded since'
+          : `${String(anchor.beyond)} ${anchor.beyond === 1 ? 'entry' : 'entries'} recorded since, which the anchor does not cover`;
+      return `anchored up to entry ${String(anchor.seq)} — ${beyond}. Transaction ${anchor.transaction}`;
+    }
+    case 'contradicted':
+      return `CONTRADICTED at entry ${String(anchor.seq)}: the chain holds a different hash for that position, so this is NOT the record that was written. Transaction ${anchor.transaction}`;
+    case 'unconfirmed':
+      return `the anchor could not be confirmed: ${anchor.reason}. This says nothing either way about the record.`;
+  }
+}
+
+/** What the readout says after the anchor control was pressed. */
+function describeAnchoring(writing: AnchorWriting | null): string {
+  if (writing === null) {
+    return '';
+  }
+  switch (writing.outcome) {
+    case 'anchored':
+      return `anchored entry ${String(writing.anchor.seq)} as transaction ${writing.anchor.transaction}`;
+    case 'nothing-to-anchor':
+      return 'there was nothing to anchor: the record is empty';
+    case 'failed':
+      return `the record was not anchored: ${writing.reason}`;
+    case 'unreachable':
+      return writing.reason;
+  }
 }
 
 /** What the readout says before anything has been recorded, or read. */
@@ -214,7 +265,14 @@ function describeReading(reading: LogReading | null): string {
   }
   return reading.view.entries.length === 0
     ? 'nothing has been recorded yet'
-    : describeVerdict(reading.view.verdict);
+    : describeVerdict(reading.view.verdict, reading.view.anchor);
+}
+
+/** The standing line, or nothing when the record could not be read at all. */
+function describeReadingStanding(reading: LogReading | null): string {
+  return reading === null || reading.outcome !== 'read'
+    ? ''
+    : describeStanding(reading.view.anchor);
 }
 
 /** The shape `describeOrderStatus` reads. The game layer owns the real type. */
@@ -283,6 +341,8 @@ export function mountDevRoundPage(host: HTMLElement, parts: SessionParts = {}): 
   let unsubscribe: Unsubscribe = () => undefined;
   /** The last read of the record. `null` until it has been asked for once. */
   let reading: LogReading | null = null;
+  /** What the last press of the anchor control answered, if there has been one. */
+  let anchoring: AnchorWriting | null = null;
 
   const castBox = element('div');
   const actionBox = element('div');
@@ -292,6 +352,7 @@ export function mountDevRoundPage(host: HTMLElement, parts: SessionParts = {}): 
   const readout = element('pre');
   const reportBox = element('div');
   const logBox = element('div');
+  const anchorBox = element('div');
   const logEntries = element('pre');
   const activity = element('ul');
 
@@ -307,6 +368,7 @@ export function mountDevRoundPage(host: HTMLElement, parts: SessionParts = {}): 
     reportBox,
     element('p', 'the log'),
     logBox,
+    anchorBox,
     logEntries,
     element('p', 'activity'),
     activity,
@@ -323,6 +385,7 @@ export function mountDevRoundPage(host: HTMLElement, parts: SessionParts = {}): 
    */
   function renderLog(): void {
     logBox.dataset.log = 'verdict';
+    anchorBox.dataset.log = 'anchor';
     logEntries.dataset.log = 'entries';
     logBox.replaceChildren(
       control('refresh-log', 'refresh the log', () => {
@@ -331,11 +394,35 @@ export function mountDevRoundPage(host: HTMLElement, parts: SessionParts = {}): 
       element('p', describeReading(reading)),
     );
 
+    // The standing sits beside the verdict, never instead of it: an intact
+    // chain and a contradicted anchor are both true at once, and that pairing
+    // is exactly what a rewritten record looks like.
+    anchorBox.replaceChildren(
+      control('anchor', 'anchor the record now', () => {
+        void anchorNow();
+      }),
+      element('p', describeReadingStanding(reading)),
+      element('p', describeAnchoring(anchoring)),
+    );
+
     const entries = reading !== null && reading.outcome === 'read' ? reading.view.entries : [];
     logEntries.textContent = entries.map(describeEntry).join('\n');
   }
 
   async function refreshLog(): Promise<void> {
+    reading = await session.log();
+    renderLog();
+  }
+
+  /**
+   * Ask the server to anchor, then read the record again.
+   *
+   * Nothing is sent and nothing is decided here: the page shows what the server
+   * answered, and the standing it shows afterwards comes from reading the
+   * record again rather than from assuming the press worked.
+   */
+  async function anchorNow(): Promise<void> {
+    anchoring = await session.anchor();
     reading = await session.log();
     renderLog();
   }

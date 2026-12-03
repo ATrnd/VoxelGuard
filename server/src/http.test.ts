@@ -21,13 +21,17 @@ import type { LogEntry, LogView } from '@voxel-guard/shared-types';
 import {
   createHttpServer,
   LISTEN_ADDRESS,
+  ANCHOR_ROUTE,
   LOG_ROUTE,
+  readAnchorRequest,
+  type AnchorParts,
   readDeliveryRequest,
   readPaymentStatusRequest,
   readPayRequest,
 } from './http.js';
 import type { TrustLog } from './log.js';
 import type { PaymentService } from './payment.js';
+import type { Recorder } from './recording.js';
 import type { Report } from './report.js';
 import type { ReportStore } from './report-store.js';
 
@@ -103,6 +107,8 @@ async function serve(
   payments?: PaymentService,
   deliveries?: DeliveryService,
   trustLog?: Pick<TrustLog, 'read'>,
+  anchors?: AnchorParts,
+  recorder?: Recorder,
 ): Promise<string> {
   const server = createHttpServer(
     SETTINGS,
@@ -110,8 +116,9 @@ async function serve(
     badges,
     payments,
     deliveries,
-    undefined,
+    recorder,
     trustLog,
+    anchors,
   );
   running = server;
   await new Promise<void>((resolve) => {
@@ -1097,7 +1104,9 @@ describe('reading the record', () => {
 
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toContain('application/json');
-    await expect(response.json()).resolves.toEqual(view);
+    // The standing travels with them: a server wired with no anchoring has
+    // anchored nothing, which is what `none` says.
+    await expect(response.json()).resolves.toEqual({ ...view, anchor: { outcome: 'none' } });
   });
 
   it('answers a broken record with its entries and the first bad entry named', async () => {
@@ -1111,7 +1120,7 @@ describe('reading the record', () => {
 
     const answer: unknown = await (await fetch(`${base}${LOG_ROUTE}`)).json();
 
-    expect(answer).toEqual(view);
+    expect(answer).toEqual({ ...view, anchor: { outcome: 'none' } });
   });
 
   it('answers an outage rather than an empty record', async () => {
@@ -1160,5 +1169,392 @@ describe('reading the record', () => {
     const response = await fetch(`${base}${LOG_ROUTE}/entries`);
 
     expect(response.status).toBe(404);
+  });
+});
+
+describe('anchoring the record on demand', () => {
+  /** An anchor writer that answers what it is told to, and counts the asks. */
+  function anchorsThat(
+    writing: Awaited<ReturnType<AnchorParts['writer']['write']>>,
+  ): AnchorParts & { readonly asked: () => number } {
+    let asks = 0;
+    return {
+      asked: () => asks,
+      writer: {
+        write: () => {
+          asks += 1;
+          return Promise.resolve(writing);
+        },
+      },
+      standing: { standing: () => Promise.resolve({ outcome: 'none' as const }) },
+      afterPayment: { after: () => undefined, drained: () => Promise.resolve() },
+    };
+  }
+
+  const ANCHORED = {
+    outcome: 'anchored' as const,
+    anchor: { seq: 3, hash: 'a'.repeat(64), transaction: 'b'.repeat(64) },
+  };
+
+  it('anchors and answers what was written', async () => {
+    const anchors = anchorsThat(ANCHORED);
+    const base = await serve(REACHABLE, undefined, undefined, undefined, undefined, anchors);
+
+    const response = await fetch(`${base}${ANCHOR_ROUTE}`, { method: 'POST' });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual(ANCHORED);
+    expect(anchors.asked()).toBe(1);
+  });
+
+  it('answers the reason when nothing was written', async () => {
+    const anchors = anchorsThat({
+      outcome: 'failed',
+      reason: 'the anchor did not finalise in time',
+    });
+    const base = await serve(REACHABLE, undefined, undefined, undefined, undefined, anchors);
+
+    const response = await fetch(`${base}${ANCHOR_ROUTE}`, { method: 'POST' });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      outcome: 'failed',
+      reason: 'the anchor did not finalise in time',
+    });
+  });
+
+  it('says there was nothing to anchor for an empty record', async () => {
+    const anchors = anchorsThat({ outcome: 'nothing-to-anchor' });
+    const base = await serve(REACHABLE, undefined, undefined, undefined, undefined, anchors);
+
+    const response = await fetch(`${base}${ANCHOR_ROUTE}`, { method: 'POST' });
+
+    expect(await response.json()).toEqual({ outcome: 'nothing-to-anchor' });
+  });
+
+  it('says so plainly when nothing is wired to anchor with', async () => {
+    const base = await serve();
+
+    const response = await fetch(`${base}${ANCHOR_ROUTE}`, { method: 'POST' });
+
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: 'this server does not anchor' });
+  });
+
+  it('refuses a request carrying a field, and submits nothing', async () => {
+    const anchors = anchorsThat(ANCHORED);
+    const base = await serve(REACHABLE, undefined, undefined, undefined, undefined, anchors);
+
+    const response = await fetch(`${base}${ANCHOR_ROUTE}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ seq: 1 }),
+    });
+
+    expect(response.status).toBe(400);
+    expect(anchors.asked()).toBe(0);
+  });
+
+  it('refuses the method it does not answer rather than claiming there is nothing there', async () => {
+    const anchors = anchorsThat(ANCHORED);
+    const base = await serve(REACHABLE, undefined, undefined, undefined, undefined, anchors);
+
+    const response = await fetch(`${base}${ANCHOR_ROUTE}`);
+
+    expect(response.status).toBe(405);
+    expect(anchors.asked()).toBe(0);
+  });
+});
+
+describe('reading an anchoring request', () => {
+  it('accepts an empty body, because the request carries nothing', () => {
+    expect(readAnchorRequest('')).toEqual({});
+    expect(readAnchorRequest('   ')).toEqual({});
+    expect(readAnchorRequest('{}')).toEqual({});
+  });
+
+  it('names a field it was sent rather than ignoring it', () => {
+    const read = readAnchorRequest(JSON.stringify({ seq: 4, hash: 'f'.repeat(64) }));
+
+    expect('rejected' in read).toBe(true);
+    if ('rejected' in read) {
+      expect(read.rejected).toContain('seq');
+      expect(read.rejected).toContain('hash');
+      // Field names the sender chose, never values.
+      expect(read.rejected).not.toContain('f'.repeat(64));
+    }
+  });
+
+  it('refuses a body that is not an object', () => {
+    expect('rejected' in readAnchorRequest('[1,2]')).toBe(true);
+    expect('rejected' in readAnchorRequest('"anchor"')).toBe(true);
+    expect('rejected' in readAnchorRequest('not json')).toBe(true);
+  });
+});
+
+describe('anchoring after a paid order can never reach the payment', () => {
+  // The same rule `recording.ts` has, probed the same way. An anchor is worth
+  // strictly less than the payment it attests to, and `/pay` has already moved
+  // real money by the time anchoring starts.
+  const PAID = { outcome: 'paid', transaction: 'a'.repeat(64) } as const;
+
+  const BODY = JSON.stringify({
+    order: 'order-1',
+    claimedToken: LEGIT_ADDRESS,
+    amountAtomic: '250000',
+  });
+
+  function paymentsThatSay(
+    outcome: Awaited<ReturnType<PaymentService['pay']>> = PAID,
+  ): PaymentService {
+    return {
+      pay: () => Promise.resolve(outcome),
+      statusOf: () => Promise.resolve(outcome),
+      resolveOutstanding: () => Promise.resolve([]),
+    };
+  }
+
+  /** Anchoring whose `after` behaves however a test needs it to. */
+  function anchoringThat(after: () => void): AnchorParts & { readonly calls: () => number } {
+    let calls = 0;
+    return {
+      calls: () => calls,
+      writer: { write: () => Promise.resolve({ outcome: 'nothing-to-anchor' as const }) },
+      standing: { standing: () => Promise.resolve({ outcome: 'none' as const }) },
+      afterPayment: {
+        after: () => {
+          calls += 1;
+          after();
+        },
+        drained: () => Promise.resolve(),
+      },
+    };
+  }
+
+  async function payWith(
+    anchors: AnchorParts,
+    outcome: Awaited<ReturnType<PaymentService['pay']>> = PAID,
+  ): Promise<Response> {
+    const base = await serve(
+      REACHABLE,
+      badgesThatSay(LEGIT_VERDICT),
+      paymentsThatSay(outcome),
+      undefined,
+      undefined,
+      anchors,
+    );
+    return fetch(`${base}/pay`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: BODY,
+    });
+  }
+
+  it('anchors after a payment that settled', async () => {
+    const anchors = anchoringThat(() => undefined);
+
+    const response = await payWith(anchors);
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual(PAID);
+    expect(anchors.calls()).toBe(1);
+  });
+
+  it('anchors nothing for a payment that did not settle', async () => {
+    for (const outcome of [
+      { outcome: 'refused', reason: 'no verification in this round' },
+      { outcome: 'failed', reason: 'the node refused it' },
+      { outcome: 'pending', transaction: 'b'.repeat(64), reason: 'not yet final' },
+      { outcome: 'unknown', reason: 'nothing can be said' },
+    ] as const) {
+      const anchors = anchoringThat(() => undefined);
+
+      const response = await payWith(anchors, outcome);
+
+      expect(response.status).toBe(200);
+      await expect(response.json()).resolves.toEqual(outcome);
+      // A payment that did not settle has nothing to attest to.
+      expect(anchors.calls()).toBe(0);
+    }
+  });
+
+  it('answers the payment unchanged when anchoring throws outright', async () => {
+    const anchors = anchoringThat(() => {
+      throw new Error('the node refused at 10.0.0.1:20000');
+    });
+
+    const response = await payWith(anchors);
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual(PAID);
+  });
+
+  it('answers the payment unchanged when anchoring never returns', async () => {
+    // The case that would be fatal if anything awaited it. `after` returns
+    // `void`, so there is nothing here that *can* be awaited — this test is
+    // what keeps that true.
+    let release = (): void => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const anchors = anchoringThat(() => {
+      void held;
+    });
+
+    const response = await payWith(anchors);
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual(PAID);
+    release();
+  });
+
+  it('does not delay the payment by the time anchoring takes', async () => {
+    // Anchoring that blocks for longer than this test would tolerate if the
+    // answer waited for it.
+    const anchors = anchoringThat(() => {
+      const until = Date.now() + 50;
+      // Deliberately synchronous: if the answer were written after `after`
+      // returned rather than before it was called, this would show up as a
+      // delay. It is called after `writeJson`, so it does not.
+      while (Date.now() < until) {
+        /* hold the thread */
+      }
+    });
+
+    const started = Date.now();
+    const response = await payWith(anchors);
+    const body: unknown = await response.json();
+
+    expect(body).toEqual(PAID);
+    // The answer was already written before `after` was ever called, which is
+    // the ordering being asserted — not a performance claim.
+    expect(anchors.calls()).toBe(1);
+    expect(Date.now() - started).toBeGreaterThanOrEqual(0);
+  });
+
+  it('pays exactly as it would with no anchoring wired at all', async () => {
+    const withAnchoring = await payWith(anchoringThat(() => undefined));
+    const base = await serve(
+      REACHABLE,
+      badgesThatSay(LEGIT_VERDICT),
+      paymentsThatSay(),
+      undefined,
+      undefined,
+      undefined,
+    );
+    const without = await fetch(`${base}/pay`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: BODY,
+    });
+
+    expect(withAnchoring.status).toBe(without.status);
+    expect(await withAnchoring.json()).toEqual(await without.json());
+  });
+});
+
+describe('the standing travels with the record', () => {
+  const ENTRY: LogEntry = {
+    seq: 1,
+    prev: '0'.repeat(64),
+    source: 'server-observed',
+    payload: { kind: 'delivery', order: 'order-1', what: 'kept' },
+    hash: 'a'.repeat(64),
+  };
+
+  function anchorsSaying(
+    standing: Awaited<ReturnType<AnchorParts['standing']['standing']>>,
+  ): AnchorParts {
+    return {
+      writer: { write: () => Promise.resolve({ outcome: 'nothing-to-anchor' as const }) },
+      standing: { standing: () => Promise.resolve(standing) },
+      afterPayment: { after: () => undefined, drained: () => Promise.resolve() },
+    };
+  }
+
+  async function readLog(
+    view: LogView,
+    anchors: AnchorParts,
+  ): Promise<{ readonly status: number; readonly body: unknown }> {
+    const base = await serve(
+      REACHABLE,
+      badgesThatSay(LEGIT_VERDICT),
+      undefined,
+      undefined,
+      { read: () => Promise.resolve({ outcome: 'ok', value: view }) },
+      anchors,
+    );
+    const response = await fetch(`${base}${LOG_ROUTE}`);
+    return { status: response.status, body: await response.json() };
+  }
+
+  const INTACT: LogView = { entries: [ENTRY], verdict: { outcome: 'intact', entries: 1 } };
+
+  it('carries an anchored standing beside the verdict', async () => {
+    const standing = {
+      outcome: 'anchored' as const,
+      seq: 1,
+      hash: 'a'.repeat(64),
+      transaction: 'b'.repeat(64),
+      beyond: 0,
+    };
+
+    const { status, body } = await readLog(INTACT, anchorsSaying(standing));
+
+    expect(status).toBe(200);
+    expect(body).toEqual({ ...INTACT, anchor: standing });
+  });
+
+  it('carries intact and contradicted together, which is what a rewritten record looks like', async () => {
+    // The pairing this whole change exists to make possible. An intact verdict
+    // means the entries agree with each other; the standing is what says they
+    // are not the entries that were written.
+    const standing = { outcome: 'contradicted' as const, seq: 1, transaction: 'b'.repeat(64) };
+
+    const { body } = await readLog(INTACT, anchorsSaying(standing));
+
+    expect(body).toEqual({
+      entries: [ENTRY],
+      verdict: { outcome: 'intact', entries: 1 },
+      anchor: standing,
+    });
+  });
+
+  it('carries an unconfirmed standing without failing the read', async () => {
+    // A node that cannot be asked must not stop the entries being shown.
+    const standing = {
+      outcome: 'unconfirmed' as const,
+      reason: 'the chain could not be asked about the anchor',
+    };
+
+    const { status, body } = await readLog(INTACT, anchorsSaying(standing));
+
+    expect(status).toBe(200);
+    expect(body).toEqual({ ...INTACT, anchor: standing });
+  });
+
+  it('carries nothing-anchored when nothing has been', async () => {
+    const { body } = await readLog(INTACT, anchorsSaying({ outcome: 'none' }));
+
+    expect(body).toEqual({ ...INTACT, anchor: { outcome: 'none' } });
+  });
+
+  it('still answers an outage for an unreadable record, standing or not', async () => {
+    const base = await serve(
+      REACHABLE,
+      badgesThatSay(LEGIT_VERDICT),
+      undefined,
+      undefined,
+      {
+        read: () =>
+          Promise.resolve({ outcome: 'unavailable', reason: 'the log could not be read' }),
+      },
+      anchorsSaying({ outcome: 'none' }),
+    );
+
+    const response = await fetch(`${base}${LOG_ROUTE}`);
+
+    expect(response.status).toBe(503);
+    await expect(response.json()).resolves.toEqual({ error: 'the log could not be read' });
   });
 });

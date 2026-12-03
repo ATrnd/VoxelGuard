@@ -11,6 +11,8 @@
 import type { PaymentRequest } from '@voxel-guard/shared-types';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 
+import type { AnchorWriter } from './anchor.js';
+import type { Anchoring, AnchorStandingReader } from './anchoring.js';
 import { health, status } from './answers.js';
 import { claimProblemOf, type BadgeCheck } from './badge-check.js';
 import type { ChainClient } from './chain.js';
@@ -129,8 +131,22 @@ export function readVerifyRequest(
  */
 export const LOG_ROUTE = '/log';
 
+/**
+ * Where the record is anchored on demand.
+ *
+ * `POST`, because it signs and submits a transaction and spends a fee — the
+ * opposite of {@link LOG_ROUTE}, which only reads.
+ */
+export const ANCHOR_ROUTE = '/anchor';
+
 /** Paths that exist, but only for POST. Reached by a GET, they are a 405. */
-const POST_ONLY_PATHS: readonly string[] = ['/verify', '/pay', '/payment-status', DELIVERY_PATH];
+const POST_ONLY_PATHS: readonly string[] = [
+  '/verify',
+  '/pay',
+  '/payment-status',
+  DELIVERY_PATH,
+  ANCHOR_ROUTE,
+];
 
 /** The only fields a paying request may carry. */
 const PAY_FIELDS = ['order', 'claimedToken', 'amountAtomic'] as const;
@@ -322,6 +338,59 @@ function writeForm(response: ServerResponse, served: ServedForm): void {
 }
 
 /**
+ * Read an anchoring request, or say what was wrong with it.
+ *
+ * **It carries nothing.** Everything that gets anchored comes from the record
+ * the server holds, so there is no field a caller could usefully send — and a
+ * caller sending one is trying to decide something that is not theirs to
+ * decide. An empty body and `{}` are both accepted; anything with a field in it
+ * is rejected rather than ignored, as `readPayRequest` rejects rather than
+ * drops.
+ */
+export function readAnchorRequest(
+  body: string,
+): Record<string, never> | { readonly rejected: string } {
+  if (body.trim() === '') {
+    return {};
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    return { rejected: 'the request body is not JSON' };
+  }
+
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    return { rejected: 'the request body is not an object' };
+  }
+  const extra = Object.keys(parsed);
+  if (extra.length > 0) {
+    return {
+      rejected: `an anchoring request carries nothing, and this one carries ${extra.join(', ')}`,
+    };
+  }
+  return {};
+}
+
+/**
+ * What the server needs in order to anchor and to say where it stands.
+ *
+ * One object rather than three more positional parameters: the handler already
+ * takes seven, and three more would make the call site unreadable. They arrive
+ * together because they are one capability — a server either anchors or it does
+ * not.
+ */
+export type AnchorParts = {
+  /** Anchors on demand, for `POST /anchor`. */
+  readonly writer: AnchorWriter;
+  /** What the chain says about the record, for `GET /log`. */
+  readonly standing: AnchorStandingReader;
+  /** Anchors after a paid order, and never in front of its answer. */
+  readonly afterPayment: Anchoring;
+};
+
+/**
  * Handle one request.
  *
  * Exported so the tests can drive it without a socket, and so the routing is
@@ -335,6 +404,7 @@ export function createRequestHandler(
   deliveries?: DeliveryService,
   recorder?: Recorder,
   trustLog?: Pick<TrustLog, 'read'>,
+  anchors?: AnchorParts,
 ): (request: IncomingMessage, response: ServerResponse) => void {
   return (request, response) => {
     applyCors(request, response, settings);
@@ -407,6 +477,29 @@ export function createRequestHandler(
         // delay, change or fail one — see `recording.ts`.
         writeJson(response, 200, paid);
         recorder?.note(paymentRecorded(read, paid));
+        if (paid.outcome === 'paid') {
+          // After the answer, and only for an order that actually settled.
+          // `after` returns at once, so a node that is slow, unreachable, or
+          // that never answers at all cannot reach this payment — see
+          // `anchoring.ts`. A payment that did not settle has nothing to
+          // attest to.
+          //
+          // Caught as well, although `after` promises not to throw. The
+          // promise belongs to `createAnchoring`, and this is an interface
+          // somebody else can implement; a throw escaping here would become an
+          // unhandled rejection inside this block and could end the process
+          // *after* a payment had succeeded. The guard is one line and the
+          // failure it covers is the expensive one — the same reasoning as
+          // `createKeepReport`'s catch in `paying.ts`.
+          try {
+            anchors?.afterPayment.after();
+          } catch {
+            // Nothing to say to the caller, who has already been answered.
+            // `createAnchoring` reports its own failures to the server's
+            // output; a collaborator that throws instead has nowhere to report
+            // and nothing worth saying about a payment that went through.
+          }
+        }
       })();
       return;
     }
@@ -466,6 +559,34 @@ export function createRequestHandler(
       return;
     }
 
+    if (request.method === 'POST' && path === ANCHOR_ROUTE) {
+      void (async () => {
+        if (anchors === undefined) {
+          // Nothing is wired to anchor with. Said plainly rather than answered
+          // with a failure, which would read as a decision about the record.
+          writeJson(response, 503, { error: 'this server does not anchor' });
+          return;
+        }
+
+        const body = await readBody(request);
+        if (body === null) {
+          writeJson(response, 413, { error: 'the request body is too large' });
+          return;
+        }
+
+        const read = readAnchorRequest(body);
+        if ('rejected' in read) {
+          writeJson(response, 400, { error: read.rejected });
+          return;
+        }
+
+        // Answers with a value whatever happens: a node that will not take the
+        // transaction is part of the answer, not an exception.
+        writeJson(response, 200, await anchors.writer.write());
+      })();
+      return;
+    }
+
     if (request.method !== 'GET') {
       writeJson(response, 405, { error: 'method not allowed' });
       return;
@@ -513,9 +634,16 @@ export function createRequestHandler(
           return;
         }
 
-        // The entries and the verdict together, never entries alone — see
-        // `LogView`.
-        writeJson(response, 200, read.value);
+        // The entries, the verdict and the standing together, never any of
+        // them alone — see `LogReadout`. A server with no anchoring wired has
+        // anchored nothing, which `none` says exactly.
+        //
+        // Asking the chain cannot fail this read: the standing degrades to
+        // `unconfirmed` and the entries are shown regardless.
+        const anchor = (await anchors?.standing.standing(read.value.entries)) ?? {
+          outcome: 'none' as const,
+        };
+        writeJson(response, 200, { ...read.value, anchor });
       })();
       return;
     }
@@ -563,8 +691,18 @@ export function createHttpServer(
   deliveries?: DeliveryService,
   recorder?: Recorder,
   trustLog?: Pick<TrustLog, 'read'>,
+  anchors?: AnchorParts,
 ): Server {
   return createServer(
-    createRequestHandler(settings, chain, badges, payments, deliveries, recorder, trustLog),
+    createRequestHandler(
+      settings,
+      chain,
+      badges,
+      payments,
+      deliveries,
+      recorder,
+      trustLog,
+      anchors,
+    ),
   );
 }

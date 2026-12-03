@@ -24,6 +24,8 @@
  * one place in the project that writes to a public ledger.
  */
 
+import type { LogView } from './trust-log.js';
+
 /**
  * Plain data, as a transaction and a file can hold it.
  *
@@ -132,8 +134,24 @@ export type AnchorStanding =
       readonly reason: string;
     };
 
+/**
+ * The record as it is handed to a reader, with what the chain says about it.
+ *
+ * The three travel together deliberately, for the reason {@link LogView}'s two
+ * already do: entries shown without a verdict invite being read as
+ * trustworthy, and a verdict shown without a standing invites `intact` being
+ * read as "this is the record that was written" — which is the one thing an
+ * intact chain cannot say by itself.
+ */
+export type LogReadout = LogView & {
+  readonly anchor: AnchorStanding;
+};
+
 /** Compile-time proof that the facts survive the round trip through bytes. */
 export type AnchorFactsAreRecordable = AssertRecordable<AnchorFacts>;
+
+/** And that the readout does, so the harness can be handed it as JSON. */
+export type LogReadoutIsRecordable = AssertRecordable<LogReadout>;
 
 /** Compile-time proof that an anchor and a standing survive JSON. */
 export type AnchorIsRecordable = AssertRecordable<Anchor>;

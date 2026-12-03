@@ -20,7 +20,9 @@ import type {
   LogProblem,
   LogSource,
   LogVerdict,
-  LogView,
+  Anchor,
+  AnchorStanding,
+  LogReadout,
 } from '@voxel-guard/shared-types';
 
 /** Where the server is, and how long to wait for it. */
@@ -38,7 +40,7 @@ export type LogReaderSettings = {
  * cannot be shown — and none of them may be mistaken for a record of nothing.
  */
 export type LogReading =
-  | { readonly outcome: 'read'; readonly view: LogView }
+  | { readonly outcome: 'read'; readonly view: LogReadout }
   | { readonly outcome: 'unreachable'; readonly reason: string };
 
 /** Asking the server for its record. */
@@ -120,8 +122,54 @@ function readVerdict(value: unknown): LogVerdict | null {
   return null;
 }
 
+/**
+ * A standing, or `null` when what came back is not one.
+ *
+ * Re-validated like everything else here, and for a sharper reason than
+ * usual: `contradicted` is an accusation, and `anchored` is the one thing in
+ * this page that claims a record is genuine. Neither may be arrived at by
+ * trusting a field that happened to be shaped roughly right.
+ */
+function readStanding(value: unknown): AnchorStanding | null {
+  const held = record(value);
+  if (held === null) {
+    return null;
+  }
+
+  const hash = held['hash'];
+  const transaction = held['transaction'];
+  const seq = held['seq'];
+  const place = typeof seq === 'number' && Number.isInteger(seq) && seq >= 1;
+
+  if (held['outcome'] === 'none') {
+    return { outcome: 'none' };
+  }
+  if (held['outcome'] === 'anchored') {
+    const beyond = held['beyond'];
+    if (!place || typeof hash !== 'string' || typeof transaction !== 'string') {
+      return null;
+    }
+    // `beyond` is not optional on purpose: a reader must not be able to show an
+    // anchored record without showing how much of it the anchor misses.
+    if (typeof beyond !== 'number' || !Number.isInteger(beyond) || beyond < 0) {
+      return null;
+    }
+    return { outcome: 'anchored', seq, hash, transaction, beyond };
+  }
+  if (held['outcome'] === 'contradicted') {
+    return place && typeof transaction === 'string'
+      ? { outcome: 'contradicted', seq, transaction }
+      : null;
+  }
+  if (held['outcome'] === 'unconfirmed') {
+    const reason = held['reason'];
+    return typeof reason === 'string' && reason !== '' ? { outcome: 'unconfirmed', reason } : null;
+  }
+  return null;
+}
+
 /** The whole answer, or `null` when it is not shaped like one. */
-function readView(value: unknown): LogView | null {
+function readView(value: unknown): LogReadout | null {
   const held = record(value);
   if (held === null) {
     return null;
@@ -142,7 +190,14 @@ function readView(value: unknown): LogView | null {
     read.push(entry);
   }
   const verdict = readVerdict(held['verdict']);
-  return verdict === null ? null : { entries: read, verdict };
+  if (verdict === null) {
+    return null;
+  }
+  // The standing is required, not optional. A server that answered without one
+  // is not one this page understands, and defaulting it to "nothing anchored"
+  // would invent reassurance nobody sent.
+  const anchor = readStanding(held['anchor']);
+  return anchor === null ? null : { entries: read, verdict, anchor };
 }
 
 export function createLogReader(settings: LogReaderSettings): LogReader {
@@ -175,5 +230,99 @@ export function createLogReader(settings: LogReaderSettings): LogReader {
     return view === null
       ? { outcome: 'unreachable', reason: UNREACHABLE }
       : { outcome: 'read', view };
+  };
+}
+
+/**
+ * What asking the server to anchor came back with.
+ *
+ * The three outcomes the server can answer, plus `unreachable` for every way
+ * the asking itself failed. They are kept apart because they say different
+ * things to whoever pressed: `failed` means the server tried and the chain did
+ * not take it; `unreachable` means we do not know whether it tried.
+ */
+export type AnchorWriting =
+  | { readonly outcome: 'anchored'; readonly anchor: Anchor }
+  | { readonly outcome: 'nothing-to-anchor' }
+  | { readonly outcome: 'failed'; readonly reason: string }
+  | { readonly outcome: 'unreachable'; readonly reason: string };
+
+/** Asking the server to anchor the record now. */
+export type AnchorAsk = () => Promise<AnchorWriting>;
+
+/** Short, written by us. Never built from a server message. */
+const NOT_ASKED = 'the server could not be asked to anchor';
+
+/** An anchor, or `null` when what came back is not one. */
+function readAnchor(value: unknown): Anchor | null {
+  const held = record(value);
+  if (held === null) {
+    return null;
+  }
+  const { seq, hash, transaction } = held;
+  if (typeof seq !== 'number' || !Number.isInteger(seq) || seq < 1) {
+    return null;
+  }
+  return typeof hash === 'string' && typeof transaction === 'string'
+    ? { seq, hash, transaction }
+    : null;
+}
+
+/**
+ * Ask the server to anchor.
+ *
+ * **Sends no body at all.** Everything anchored comes from the record the
+ * server holds, so there is nothing for the page to send — and the server
+ * rejects a request carrying a field rather than ignoring it, so inventing one
+ * here would be refused rather than quietly tolerated.
+ *
+ * The timeout is longer than a read's, because anchoring waits for the chain.
+ */
+export function createAnchorAsk(settings: LogReaderSettings): AnchorAsk {
+  return async (): Promise<AnchorWriting> => {
+    let response: Response;
+    try {
+      response = await fetch(`${settings.serverUrl}/anchor`, {
+        method: 'POST',
+        headers: { accept: 'application/json' },
+        signal: AbortSignal.timeout(settings.timeoutMs),
+      });
+    } catch {
+      return { outcome: 'unreachable', reason: NOT_ASKED };
+    }
+
+    if (!response.ok) {
+      return { outcome: 'unreachable', reason: NOT_ASKED };
+    }
+
+    let body: unknown;
+    try {
+      body = await response.json();
+    } catch {
+      return { outcome: 'unreachable', reason: NOT_ASKED };
+    }
+
+    const held = record(body);
+    if (held === null) {
+      return { outcome: 'unreachable', reason: NOT_ASKED };
+    }
+    if (held['outcome'] === 'nothing-to-anchor') {
+      return { outcome: 'nothing-to-anchor' };
+    }
+    if (held['outcome'] === 'anchored') {
+      const anchor = readAnchor(held['anchor']);
+      return anchor === null
+        ? { outcome: 'unreachable', reason: NOT_ASKED }
+        : { outcome: 'anchored', anchor };
+    }
+    if (held['outcome'] === 'failed') {
+      const reason = held['reason'];
+      // The server's reason is shown, because it is the server's own short text
+      // and it is the only thing that says *why* the anchor did not happen.
+      return typeof reason === 'string' && reason !== ''
+        ? { outcome: 'failed', reason }
+        : { outcome: 'unreachable', reason: NOT_ASKED };
+    }
+    return { outcome: 'unreachable', reason: NOT_ASKED };
   };
 }

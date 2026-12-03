@@ -130,36 +130,36 @@ key; section 5 spends real CCD and is gated.
 
 ## 5. Through the server and onto the page
 
-- [ ] 5.1 Add `POST /anchor` to `server/src/http.ts`: an empty body, a body
+- [x] 5.1 Add `POST /anchor` to `server/src/http.ts`: an empty body, a body
   carrying any field rejected rather than ignored, `405` for a wrong method
   via the existing `POST_ONLY_PATHS`, `503` when no anchor writer is wired,
   and an answer carrying the anchor written or the reason none was. Verify new
   cases in `server/src/http.test.ts`.
-- [ ] 5.2 Grow the `GET /log` answer with an `anchor` standing, computed from
+- [x] 5.2 Grow the `GET /log` answer with an `anchor` standing, computed from
   the index and the bytes the chain holds under the deadline, degrading to
   `unconfirmed` when the node cannot be asked. Verify `server/src/http.test.ts`
   covers `none`, `anchored`, `unconfirmed`, and `intact` paired with
   `contradicted`.
-- [ ] 5.3 Fire the automatic anchor after `/pay` has answered and the payment
+- [x] 5.3 Fire the automatic anchor after `/pay` has answered and the payment
   entry has been noted, only when the payment settled: fire-and-forget,
   failures to the server's own output, the payment never waiting on it or
   failing because of it. Verify tests that a payment is answered before the
   anchor runs, that a node refusing the transaction changes the payment's
   answer not at all, and that a refused payment anchors nothing.
-- [ ] 5.4 Read and re-validate the `anchor` field in
+- [x] 5.4 Read and re-validate the `anchor` field in
   `web/src/services/trust-log.ts`, collapsing anything malformed to a reason
   the browser wrote, and add a writer for `POST /anchor` with
   `AbortSignal.timeout`. Expose both through `web/src/dev/round-session.ts`
   and re-export the types the page needs. Verify the web tests cover each
   malformed answer.
-- [ ] 5.5 Show the standing in `web/src/dev/round-page.ts` beside the verdict —
+- [x] 5.5 Show the standing in `web/src/dev/round-page.ts` beside the verdict —
   plain text, no layout invented — naming the position proven, the count
   beyond it and the transaction, and reword the intact line so it only calls
   itself mere self-consistency when nothing is anchored. Add a
   `data-action="anchor"` control that anchors now and re-reads. Verify
   `web/src/dev/round-page.test.ts` covers all four standings, the reworded
   intact line, and the control being present and pressable on an empty record.
-- [ ] 5.6 Document the anchor in `web/src/dev/README.md`: the control, the four
+- [x] 5.6 Document the anchor in `web/src/dev/README.md`: the control, the four
   standings in the words the page uses, the byte format, and how to read an
   anchor back from a block explorer by hand. Verify the documented by-hand
   steps run as written.
