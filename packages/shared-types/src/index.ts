@@ -8,6 +8,7 @@ export type {
   PaymentResponseHeader,
   PaymentSignatureHeader,
 } from './protocol.js';
+export type { Anchor, AnchorFacts, AnchorStanding } from './trust-anchor.js';
 export type {
   DeliveryPayload,
   LogEntry,

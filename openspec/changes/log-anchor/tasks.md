@@ -6,7 +6,7 @@ key; section 5 spends real CCD and is gated.
 
 ## 1. The vocabulary and the record's head
 
-- [ ] 1.1 Add `packages/shared-types/src/trust-anchor.ts` declaring
+- [x] 1.1 Add `packages/shared-types/src/trust-anchor.ts` declaring
   `AnchorFacts` (`version`, `seq`, `hash`, optional `previous` — and **no
   order reference**), `Anchor` (an indexed, confirmed anchor: `seq`, `hash`,
   `transaction`) and `AnchorStanding` as the four-outcome union
@@ -14,11 +14,15 @@ key; section 5 spends real CCD and is gated.
   `contradicted` with `seq`/`transaction` | `unconfirmed` with `reason`), data
   only, exported from the package index. Verify `npm run typecheck` passes and
   the package's existing plain-data compile-time proof covers the new shapes.
-- [ ] 1.2 Add a compile-time proof that an `unconfirmed` standing has nowhere
-  to put a position or hash, and that reading a standing without handling all
-  four outcomes fails to compile. Verify by a `// @ts-expect-error` case in the
-  package's proof file that fails the build if it ever compiles.
-- [ ] 1.3 Add `head()` to `TrustLog` in `server/src/log.ts`, answering
+- [x] 1.2 Add a compile-time proof that an `unconfirmed` standing has nowhere
+  to put a position or hash, and that the standing names exactly its four
+  outcomes so a fifth cannot be added without every reader's switch being
+  revisited. Written as failing type aliases over an `AssertTrue` helper —
+  the package's existing `AssertRecordable` idiom — rather than
+  `// @ts-expect-error`, because the package ships no JavaScript and so has no
+  value-level assertion available. Verify by violating both and confirming
+  `tsc --noEmit` fails on each.
+- [x] 1.3 Add `head()` to `TrustLog` in `server/src/log.ts`, answering
   `{seq, hash}` from the last entry's **stored** hash — never a rehash — with
   `{seq: 0, hash: CHAIN_ANCHOR}` for an empty record and the existing
   `LogOutcome` shape for an unreadable one. Verify new cases in

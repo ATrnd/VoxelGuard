@@ -56,6 +56,26 @@ export type LogOutcome<T> =
   /** The file could not be read or written. Never means "empty". */
   | { readonly outcome: 'unavailable'; readonly reason: string };
 
+/**
+ * Where the record has got to: the position of its latest entry and that
+ * entry's own hash.
+ *
+ * This is the thing an anchor pins. It is deliberately not a `LogEntry` — an
+ * anchor has no business carrying a payload, and a head that carried one would
+ * invite anchoring the contents rather than the hash of them.
+ *
+ * An empty record has a head: position `0` and the chain's fixed starting
+ * value. Asking an empty record where it has got to is a fair question with a
+ * true answer, and refusing it would push the special case out into every
+ * caller.
+ */
+export type LogHead = {
+  /** `0` when nothing has been recorded. The first entry is at `1`. */
+  readonly seq: number;
+  /** The hash **stored on** the latest entry, or {@link CHAIN_ANCHOR}. */
+  readonly hash: string;
+};
+
 export type TrustLog = {
   /**
    * Append one payload. The log assigns everything else, and answers the entry
@@ -64,6 +84,15 @@ export type TrustLog = {
   readonly record: (payload: LogPayload) => Promise<LogOutcome<LogEntry>>;
   /** Every entry, together with the verdict of verifying them. */
   readonly read: () => Promise<LogOutcome<LogView>>;
+  /**
+   * Where the record has got to, for something outside it to pin.
+   *
+   * **The hash is read, never recomputed.** The head is what the record
+   * *claims* about itself; testing that claim is `verifyChain`'s job, and a
+   * head that quietly rehashed would launder an edited entry into an anchor and
+   * make the anchor agree with the tampering it exists to catch.
+   */
+  readonly head: () => Promise<LogOutcome<LogHead>>;
 };
 
 /** Short, written by us. Never built from a path or a system message. */
@@ -271,6 +300,37 @@ export function createTrustLog(path: string): TrustLog {
     return { outcome: 'ok', value: { entries, verdict } };
   };
 
+  /**
+   * Not queued, for the same reason {@link read} is not: it writes nothing.
+   *
+   * Racing an append can only answer a head one entry behind, which anchors an
+   * earlier position than it might have. That costs an anchor a little reach
+   * and claims nothing untrue — whereas taking the queue would let a reader
+   * hold up a writer, which is the wrong way round for a record whose appends
+   * sit behind answers the server has already given.
+   */
+  const head = async (): Promise<LogOutcome<LogHead>> => {
+    const file = await readFileEntries(path);
+    if (file.outcome !== 'ok') {
+      return file;
+    }
+
+    const { entries, firstUnreadable } = file.value;
+    if (firstUnreadable !== null) {
+      // The entries before the damage are a prefix, not a record. Answering a
+      // head from them would offer an earlier position as the latest one, and
+      // anchoring that would pin a record that reads broken to a hash that
+      // reads sound. There is no honest head here.
+      return { outcome: 'unavailable', reason: UNREADABLE };
+    }
+
+    const last = entries.at(-1);
+    if (last === undefined) {
+      return { outcome: 'ok', value: { seq: 0, hash: CHAIN_ANCHOR } };
+    }
+    return { outcome: 'ok', value: { seq: last.seq, hash: last.hash } };
+  };
+
   const record = async (payload: LogPayload): Promise<LogOutcome<LogEntry>> => {
     const refusal = refusalFor(payload);
     if (refusal !== null) {
@@ -309,5 +369,5 @@ export function createTrustLog(path: string): TrustLog {
     });
   };
 
-  return { record, read };
+  return { record, read, head };
 }

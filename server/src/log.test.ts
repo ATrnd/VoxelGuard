@@ -169,6 +169,84 @@ describe('reading', () => {
   });
 });
 
+describe('where the record has got to', () => {
+  it('answers the latest entry position and its stored hash', async () => {
+    const log = createTrustLog(path);
+    let last: LogEntry | undefined;
+    for (const token of ['a', 'b', 'c', 'd', 'e']) {
+      last = await recorded(log, verification(token));
+    }
+
+    const outcome = await log.head();
+    expect(outcome).toEqual({ outcome: 'ok', value: { seq: 5, hash: last?.hash } });
+  });
+
+  it('answers position zero and the fixed starting value for an empty record', async () => {
+    const outcome = await createTrustLog(path).head();
+
+    expect(outcome).toEqual({ outcome: 'ok', value: { seq: 0, hash: CHAIN_ANCHOR } });
+  });
+
+  it('moves on when a further entry is recorded', async () => {
+    const log = createTrustLog(path);
+    await recorded(log, verification('a'));
+    const before = await log.head();
+
+    const second = await recorded(log, verification('b'));
+    const after = await log.head();
+
+    expect(before).toEqual({ outcome: 'ok', value: { seq: 1, hash: second.prev } });
+    expect(after).toEqual({ outcome: 'ok', value: { seq: 2, hash: second.hash } });
+  });
+
+  it('answers an outage for a record it cannot read, and never a head', async () => {
+    const unreadable = join(directory, 'in-the-way');
+    await mkdir(unreadable);
+
+    const outcome = await createTrustLog(unreadable).head();
+
+    expect(outcome).toEqual({ outcome: 'unavailable', reason: 'the log could not be read' });
+  });
+
+  it('answers an outage rather than a head taken from a damaged prefix', async () => {
+    // The entries before the damage are a prefix and not a record. Offering the
+    // second as the latest would invite anchoring a position that is not the
+    // end, pinning a record that reads broken to a hash that reads sound.
+    const log = createTrustLog(path);
+    await recorded(log, verification('a'));
+    await recorded(log, verification('b'));
+    await appendFile(path, '{"seq":3,"prev":"abc","sour', 'utf8');
+
+    expect(await log.head()).toEqual({
+      outcome: 'unavailable',
+      reason: 'the log could not be read',
+    });
+  });
+
+  it('answers the stored hash of an edited latest entry, and does not rehash it', async () => {
+    // The head is what the record *claims*; testing the claim is verification's
+    // job. A head that rehashed would launder the edit into an anchor and make
+    // the anchor agree with the tampering it exists to catch.
+    const log = createTrustLog(path);
+    await recorded(log, verification('a'));
+    const second = await recorded(log, verification('b'));
+
+    const lines = (await readFile(path, 'utf8')).trim().split('\n');
+    const edited: LogEntry = { ...second, payload: verification('tampered') };
+    await writeFile(path, `${lines[0] ?? ''}\n${JSON.stringify(edited)}\n`, 'utf8');
+
+    const outcome = await log.head();
+
+    expect(outcome).toEqual({ outcome: 'ok', value: { seq: 2, hash: second.hash } });
+    expect(hashEntry(edited)).not.toBe(second.hash);
+    expect((await viewed(log)).verdict).toEqual({
+      outcome: 'broken',
+      at: 2,
+      problem: 'contents-do-not-match-hash',
+    });
+  });
+});
+
 describe('a line that is not an entry', () => {
   it('is reported as a break, not skipped, when a write was cut short', async () => {
     const log = createTrustLog(path);
