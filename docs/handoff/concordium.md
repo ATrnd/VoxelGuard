@@ -67,8 +67,28 @@ ever.**
   to the end, because the library will not let that call be divided. Moving
   anchors to their own account is owed before production — see
   `handoff/obligations.md`.
-- The anchored bytes are 167 of the 256 a transaction may carry: a version, a
-  position and two hashes. **No order reference and no address.**
+- The anchored bytes are at most 167 of the 256 a transaction may carry: a
+  version, a position and two hashes. **No order reference and no address.**
+- **An anchor costs about 5.8 CCD.** Measured by hand on 2026-12-03: the fee
+  account went 19966.644427 → 19936.742820 CCD over four anchors and one
+  settlement. Not sponsored, so it is the facilitator's own fee.
+
+## Anchors written for real
+
+All on 2026-12-03, by hand, from the harness. Each `prev` is the one above it,
+which is the chain of anchors read from the chain alone.
+
+- `986c98fc…feeb9` — the first, at entry 12. Names no predecessor.
+- `1d6d90f1…4bbb3` — at entry 13, `prev` = `986c98fc…feeb9`. Decoded on
+  ccdexplorer to confirm it.
+- `7f16efdd…2e326` — **written with nobody pressing anything**, after the paid
+  round below settled.
+- `293c9345…b3f49` — at entry 18, pressed after the report was viewed and
+  downloaded, to pin the three entries the automatic anchor could not reach.
+
+The paid round that triggered the third: order
+`ord-20261203-105006-yuzfgjujcz`, payment `f0476a73…20059`, 250000 EUDemo to
+agent 1309's wallet.
 
 ## Payments made for real
 

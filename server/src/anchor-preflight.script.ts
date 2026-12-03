@@ -33,7 +33,7 @@
  * `scripts.test.ts` for the test that holds that true.
  */
 
-import { stat } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 
 import { AccountAddress } from '@concordium/web-sdk';
 import { ConcordiumGRPCNodeClient } from '@concordium/web-sdk/nodejs';
@@ -166,16 +166,27 @@ if (result.outcome !== 'ok') {
   // A leftover backup is the one thing that stops the tamper demo before it
   // starts: the script refuses to overwrite it, on purpose, because the second
   // run would back up an already-tampered file and lose the good copy.
-  const leftover = await stat(`${LOG_PATH}.bak`).then(
-    () => true,
-    () => false,
+  // Its **entry count** is reported rather than a command to run. This once
+  // said "restore or remove it" about a backup eleven entries shorter than the
+  // record, and the restore half of that advice would have lost them. Which way
+  // to resolve it depends on which file is ahead, so that is what gets shown.
+  const backup = await readFile(`${LOG_PATH}.bak`, 'utf8').then(
+    (text) => text.split('\n').filter((line) => line.trim() !== '').length,
+    () => null,
   );
-  say(
-    'record backup',
-    leftover ? 'ALREADY EXISTS — restore or remove it' : 'none, as it should be',
-  );
-  if (leftover) {
-    problems.push('a record backup is in the way of the tamper demonstration');
+  if (backup === null) {
+    say('record backup', 'none, as it should be');
+  } else {
+    const held = view.outcome === 'ok' ? view.value.entries.length : 0;
+    say(
+      'record backup',
+      `IN THE WAY — ${String(backup)} entries against the record's ${String(held)}`,
+    );
+    problems.push(
+      backup >= held
+        ? 'a record backup is in the way; it is not shorter, so restoring it is safe'
+        : 'a record backup is in the way and is SHORTER than the record — move it aside, never restore it',
+    );
   }
 
   // The round cannot be played without the merchant, and finding that out at

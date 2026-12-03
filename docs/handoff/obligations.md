@@ -37,7 +37,10 @@
   whole file on every read. Years from mattering for one local player, and every
   remedy — rotation, pruning, compaction, incremental verification — is in
   tension with an append-only chain or with a verdict that must never be stale.
-  Wants the anchor decided first.
+  **The anchor has now settled the shape of that problem**: anything which
+  shortens or rewrites the record makes every anchor over the removed part read
+  `contradicted`, so a remedy has to say what it does to the anchors as well as
+  to the file. That is a constraint the question did not have before.
 - **The EUDemo price lives in two places** — `server/src/price.ts` and the
   harness's `payAmountFor` — because the browser cannot import the server. Safe
   only because `/pay` refuses a mismatch loudly. Removing the duplicate means
@@ -92,14 +95,14 @@ faces anybody else.
   identity. Decided and reasoned in `agent-delivery`'s `design.md`, "The
   delivery's reference is the order, not the transaction".
 
-- **Anchors share a signing account with payments, and should not.** The
-  proposed `log-anchor` signs its `register-data` transactions with the
-  facilitator account, which also settles payments — so two transactions can be
-  built against the same next nonce and one would be rejected. That is handled
-  there by one queue over everything that account signs, held for build, sign
-  and submit and released before any wait on the chain, which is correct and is
-  also a thing that has to keep being true: every future signer added to that
-  account has to find the queue and use it.
+- **Anchors share a signing account with payments, and should not.**
+  `log-anchor` signs its `register-data` transactions with the facilitator
+  account, which also settles payments — so two transactions could be built
+  against the same next nonce and one would be rejected. That is handled by one
+  queue over everything that account signs, held for build, sign and submit and
+  released before any wait on the chain, which is correct and is also a thing
+  that has to keep being true: every future signer added to that account has to
+  find the queue and use it.
 
   **The owed fix is a dedicated anchor account**, chosen by an optional setting
   that falls back to the facilitator, so the sharing stops rather than being
@@ -113,15 +116,30 @@ faces anybody else.
 
 ## Known gap in what has been proven
 
-- **An intact chain is not a proof that the record was not rewritten.** The
-  record proves internal consistency only: anybody who can edit one entry can
-  rehash every entry after it and present a chain that reads intact. This is
-  not a defect to be fixed in the log — it is exactly what `log-anchor` closes,
-  by putting the latest hash somewhere its holder cannot rewrite. Until then an
-  intact verdict means "nothing careless has happened to this file", and the
-  harness says so in those words. Kept as a passing test in
-  `server/src/log-chain.test.ts` so the limit is recorded rather than
-  discovered.
+- **Closed, for the prefix an anchor covers.** An intact chain still proves
+  only internal consistency — anybody who can edit one entry can rehash every
+  entry after it — but `log-anchor` put the latest hash where its holder cannot
+  rewrite it, and that pairing is now reported. Proved by hand on 2026-12-03: a
+  record of 18 entries, rewritten at entry 1 and rehashed throughout, read
+  `intact` and `CONTRADICTED at entry 18` at the same time. The harness drops
+  its "not proof it is the record that was written" caveat only when an anchor
+  confirms the record.
+
+  **What is still not covered, and is worth being exact about:**
+
+  - **The tail.** An anchor is evidence about the entries up to its position and
+    nothing after it. The standing counts those entries out loud rather than
+    letting a reader assume otherwise, and pressing the control pins them — but
+    between an entry being written and the next anchor, that entry rests on the
+    file alone. Anchoring on a timer or at shutdown would narrow the window and
+    is a deferred question in the change's `design.md`.
+  - **A reader outside this repo.** Verifying a chain is still a function in
+    `server/src`. What an outsider now has is enough to check by hand — a
+    transaction hash, bytes readable from any node or explorer, and a documented
+    format — and not a verifier they can run. Still deferred; see below.
+  - **A record with no anchor at all** is exactly where it was. The limit is
+    kept as a passing test in `server/src/log-chain.test.ts`, because it is
+    still the truth about a file on its own.
 
 - **A payment that _genuinely timed out_ has never been resolved against the
   real chain.** A testnet cannot be made to time out on request, so the timeout
@@ -145,8 +163,13 @@ faces anybody else.
   narrative of a round**. `browser-reported-log` has to answer it.
 - **What a reader outside this repo needs in order to verify a chain.** The
   verification is a function in `server/src`, which is right for today and
-  wrong for a third party. `log-anchor` is what makes the question real; until a
-  hash is on chain there is nobody to verify for.
+  wrong for a third party. `log-anchor` has made the question real rather than
+  answered it: there are now four anchors on testnet, so there is somebody to
+  verify _for_, and what they have is a transaction hash, bytes readable from
+  any node, a documented format and the back-link to walk — enough to check by
+  hand, which `web/src/dev/README.md` sets out step by step. What they do not
+  have is a verifier they can run, or any way to find an anchor without being
+  given one transaction hash to start from.
 
 **Settled:** whether the checks go in the hash-chained log. They do — in the
 server's own verification entry, with no event changed. See

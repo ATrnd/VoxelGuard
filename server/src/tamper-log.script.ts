@@ -22,7 +22,12 @@
  * **It backs the record up first and refuses to overwrite that backup.** Run it
  * twice without restoring and the second run would back up the already-tampered
  * file, destroying the only good copy; the record is gitignored, so git cannot
- * give it back. Restoring is `cp server/.log.jsonl.bak server/.log.jsonl`.
+ * give it back.
+ *
+ * When a backup is already there it reports **both files' entry counts and
+ * times** and only suggests restoring when the backup is not shorter than the
+ * record. A stale backup from a previous day once sat beside a record eleven
+ * entries longer, and "restore the record first" would have thrown those away.
  *
  * Run it with:
  *
@@ -33,7 +38,7 @@
  * It needs no settings and no network: it opens one file and does arithmetic.
  */
 
-import { copyFile, readFile, writeFile } from 'node:fs/promises';
+import { copyFile, readFile, stat, writeFile } from 'node:fs/promises';
 
 import type { LogEntry, LogPayload } from '@voxel-guard/shared-types';
 
@@ -104,6 +109,38 @@ function tampered(payload: LogPayload): { readonly payload: LogPayload; readonly
   }
 }
 
+/** When a file was last written, to the minute. Local time, for a person. */
+async function modifiedAt(path: string): Promise<string> {
+  try {
+    const when = (await stat(path)).mtime;
+    return when.toISOString().slice(0, 16).replace('T', ' ');
+  } catch {
+    return 'unknown';
+  }
+}
+
+/**
+ * How many entries a backup holds, and when it was written.
+ *
+ * Counted rather than assumed: the only question worth asking about a backup
+ * is whether restoring it would lose anything, and that is a number.
+ */
+async function describeBackup(): Promise<{
+  readonly entries: number | 'unreadable';
+  readonly modified: string;
+}> {
+  const modified = await modifiedAt(BACKUP_PATH);
+  try {
+    const text = await readFile(BACKUP_PATH, 'utf8');
+    const lines = text.split('\n').filter((line) => line.trim() !== '');
+    return lines.every((line) => entryFrom(line) !== null)
+      ? { entries: lines.length, modified }
+      : { entries: 'unreadable', modified };
+  } catch {
+    return { entries: 'unreadable', modified };
+  }
+}
+
 const at = requestedPosition(process.argv);
 if (at === 0) {
   console.error('--at takes a whole entry position, 1 or greater');
@@ -147,10 +184,30 @@ if (at === 0) {
         await copyFile(LOG_PATH, BACKUP_PATH, 1 /* COPYFILE_EXCL */);
         backedUp = true;
       } catch {
+        // **Never advise a restore that would lose entries.** This nearly went
+        // wrong on the first real round: a backup left from the day before held
+        // 7 entries, the record held 18, and the advice this printed — "restore
+        // the record first" — would have thrown 11 away. It was spotted rather
+        // than paid for, so the two are compared and only the safe suggestion
+        // is made.
+        const older = await describeBackup();
+        console.error('\na backup already exists, so the record was not touched.\n');
+        console.error(`  backup   ${older.entries} entries, modified ${older.modified}`);
         console.error(
-          'a backup already exists. Restore the record first:\n' +
-            '  cp server/.log.jsonl.bak server/.log.jsonl && rm server/.log.jsonl.bak',
+          `  record   ${String(entries.length)} entries, modified ${await modifiedAt(LOG_PATH)}\n`,
         );
+
+        if (older.entries !== 'unreadable' && older.entries >= entries.length) {
+          console.error('the backup is not shorter than the record, so restoring is safe:');
+          console.error('  cp server/.log.jsonl.bak server/.log.jsonl && rm server/.log.jsonl.bak');
+        } else {
+          console.error(
+            'the backup is SHORTER than the record — restoring it would lose entries.\n' +
+              'Move it out of the way instead:',
+          );
+          console.error('  mv server/.log.jsonl.bak server/.log.jsonl.old.bak');
+        }
+        console.error('');
         process.exitCode = 1;
       }
 

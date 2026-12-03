@@ -203,33 +203,52 @@ spending section safe to run once rather than twice.
 The tools and the written sequence for 6.3, 6.4 and 6.6 are in §6.0 and
 `web/src/dev/README.md`. **Nothing below runs without the go-ahead: it spends.**
 
-- [ ] 6.1 Add `server/src/anchor.network.test.ts`, excluded from
+- [x] 6.7 Fix what the round found: the automatic anchor read the record's head
+  before the payment's own entry had been appended, so it covered the delivery
+  and missed the payment it was meant to notarise. Wait for the recorder to
+  drain before anchoring — still after the answer has been sent, still nothing
+  the caller waits on. Verify with a test using a real record, a real recorder
+  and a real `createAnchoring`, asserting the anchored position is the payment
+  entry's; and by reverting the fix and confirming the test reports `seq 0`.
+- [x] 6.8 Fix the second thing the round found: the tamper script advised
+  restoring a backup without comparing it to the record, and a 7-entry backup
+  from the day before sat beside an 18-entry record. Report both entry counts
+  and times, suggest restoring only when the backup is not shorter, and suggest
+  moving it aside otherwise. Do the same in the pre-flight, which gave the same
+  advice. Verify both branches by planting each kind of backup and confirming
+  the record is byte-identical afterwards.
+
+- [x] 6.1 Add `server/src/anchor.network.test.ts`, excluded from
   `npm run check` by the existing `*.network.test.ts` pattern and gated behind
   `VG_ALLOW_LIVE_PAYMENT === 'yes'` with the gate itself asserted as
   `payment.network.test.ts` does: anchor for real, wait to finalisation, read
   the bytes back from the node and assert them byte-for-byte equal. Verify the
   gate test passes with the opt-in unset and the excluded-by-config assertion
   holds.
-- [ ] 6.2 Run it live once with the opt-in set and record the transaction in
-  `docs/handoff/concordium.md` beside the two payments already there. Verify
-  the recorded transaction reads back as a finalised data registration.
-- [ ] 6.3 Prove the back-chain and the loss of the index by hand: write two
+- [x] 6.2 Record the real anchors in `docs/handoff/concordium.md` beside the
+  two payments already there, with the measured fee. **The live evidence is the
+  by-hand round, not the gated test:** four anchors were written from the
+  harness on 2026-12-03 and `1d6d90f1…` was decoded on ccdexplorer to confirm
+  its `prev`. The network test was verified gated *off* — three live cases
+  skipped, nothing spent — and deliberately not run live, because the round had
+  already proved the path and a fifth anchor would have spent for nothing.
+- [x] 6.3 Prove the back-chain and the loss of the index by hand: write two
   anchors, confirm the second names the first, then move `.anchors.jsonl`
   aside and confirm the second anchor's bytes still reach the first from the
   chain alone. Verify by reading both transactions back from the node, and
   record what was done.
-- [ ] 6.4 Prove `contradicted` by hand in the browser: play a paid order so an
+- [x] 6.4 Prove `contradicted` by hand in the browser: play a paid order so an
   anchor is written, stop the server, edit an entry and rehash every entry
   after it so the chain reads intact, restart, and confirm the page reports
   intact-and-contradicted. **Commit or stash first** — this edits files the
   record owns. Verify by the page's own readout.
-- [ ] 6.5 Update `docs/handoff/obligations.md`: strike the known gap "an intact
+- [x] 6.5 Update `docs/handoff/obligations.md`: strike the known gap "an intact
   chain is not a proof that the record was not rewritten" as closed for the
   prefix an anchor covers, and state what remains uncovered — the tail beyond
   the anchor, and a reader outside this repo. Then update `docs/HANDOFF.md`
   and `docs/handoff/next.md` to put age verification first. Verify by reading
   the three files for anything the change has made untrue.
-- [ ] 6.6 Run `npm run check` on the `.nvmrc` Node and the by-hand browser
+- [x] 6.6 Run `npm run check` on the `.nvmrc` Node and the by-hand browser
   step end to end: a round played to a paid delivery, the anchor appearing on
   its own, the control pressed, the standing moving to cover the served
   delivery, and the transaction opened in an explorer. Verify every check

@@ -288,6 +288,13 @@ copy would be gone, and the record is gitignored so git cannot give it back. It
 checks its own work and refuses to claim success if the rewrite did not come out
 intact.
 
+When a backup is already there it prints **both files' entry counts and times**
+and only suggests restoring when the backup is not shorter than the record. On
+the first real round a backup from the day before held 7 entries beside a
+record of 18, and the advice it printed then — "restore the record first" —
+would have thrown 11 away. Where the backup is shorter it now says to move it
+aside instead.
+
 Restore with:
 
 ```

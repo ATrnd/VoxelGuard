@@ -7,7 +7,10 @@
  * nothing reaches the network.
  */
 
+import { mkdtemp, rm } from 'node:fs/promises';
 import type { Server } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
 
 import { afterEach, describe, expect, it } from 'vitest';
@@ -15,6 +18,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { BadgeCheck } from './badge-check.js';
 import type { ChainClient } from './chain.js';
 import type { Settings } from './config.js';
+import { createAnchoring } from './anchoring.js';
 import { createDeliveryService, DELIVERY_PARAM, type DeliveryService } from './delivery.js';
 import type { LogEntry, LogView } from '@voxel-guard/shared-types';
 
@@ -29,9 +33,9 @@ import {
   readPaymentStatusRequest,
   readPayRequest,
 } from './http.js';
-import type { TrustLog } from './log.js';
+import { createTrustLog, type TrustLog } from './log.js';
 import type { PaymentService } from './payment.js';
-import type { Recorder } from './recording.js';
+import { createRecorder, type Recorder } from './recording.js';
 import type { Report } from './report.js';
 import type { ReportStore } from './report-store.js';
 
@@ -1556,5 +1560,101 @@ describe('the standing travels with the record', () => {
 
     expect(response.status).toBe(503);
     await expect(response.json()).resolves.toEqual({ error: 'the log could not be read' });
+  });
+});
+
+describe('the automatic anchor pins the payment it attests to', () => {
+  /**
+   * A real record, a real recorder and a real `createAnchoring` over a writer
+   * that reports the head it saw.
+   *
+   * Stand-ins would not catch this: the bug was a race between a fire-and-
+   * forget append and a read of the head, and only the real pair has the race
+   * in it. Found by hand on the first paid round against the chain, which
+   * anchored the delivery and missed the payment.
+   */
+  const PAID = { outcome: 'paid', transaction: 'a'.repeat(64) } as const;
+
+  const BODY = JSON.stringify({
+    order: 'order-1',
+    claimedToken: LEGIT_ADDRESS,
+    amountAtomic: '250000',
+  });
+
+  function paymentsThatSettle(): PaymentService {
+    return {
+      pay: () => Promise.resolve(PAID),
+      statusOf: () => Promise.resolve(PAID),
+      resolveOutstanding: () => Promise.resolve([]),
+    };
+  }
+
+  it('reads a head that already holds the payment entry', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'voxel-guard-pay-anchor-'));
+    try {
+      const log = createTrustLog(join(directory, '.log.jsonl'));
+      const recorder = createRecorder(log, () => undefined);
+
+      // What the writer saw when it was asked to anchor.
+      const seen: Array<{ readonly seq: number }> = [];
+      const anchoring = createAnchoring(
+        {
+          write: async () => {
+            const head = await log.head();
+            if (head.outcome === 'ok') {
+              seen.push({ seq: head.value.seq });
+            }
+            return { outcome: 'nothing-to-anchor' };
+          },
+        },
+        () => undefined,
+      );
+
+      const base = await serve(
+        REACHABLE,
+        badgesThatSay(LEGIT_VERDICT),
+        paymentsThatSettle(),
+        undefined,
+        undefined,
+        {
+          writer: { write: () => Promise.resolve({ outcome: 'nothing-to-anchor' as const }) },
+          standing: { standing: () => Promise.resolve({ outcome: 'none' as const }) },
+          afterPayment: anchoring,
+        },
+        recorder,
+      );
+
+      const response = await fetch(`${base}/pay`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: BODY,
+      });
+
+      expect(response.status).toBe(200);
+      await expect(response.json()).resolves.toEqual(PAID);
+
+      await recorder.drained();
+      await anchoring.drained();
+
+      // The payment is the only entry this test records, so the head the
+      // anchor saw must be 1. Before the fix it was 0 — the append had not
+      // happened yet and the anchor answered "nothing to anchor".
+      expect(seen).toEqual([{ seq: 1 }]);
+
+      const view = await log.read();
+      expect(view.outcome).toBe('ok');
+      if (view.outcome === 'ok') {
+        expect(view.value.entries).toHaveLength(1);
+        expect(view.value.entries[0]?.payload).toMatchObject({
+          kind: 'payment',
+          outcome: 'paid',
+        });
+        // What the anchor pinned and what the record holds are the same
+        // position, which is the whole point.
+        expect(seen[0]?.seq).toBe(view.value.entries[0]?.seq);
+      }
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
   });
 });

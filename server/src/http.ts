@@ -478,27 +478,38 @@ export function createRequestHandler(
         writeJson(response, 200, paid);
         recorder?.note(paymentRecorded(read, paid));
         if (paid.outcome === 'paid') {
-          // After the answer, and only for an order that actually settled.
-          // `after` returns at once, so a node that is slow, unreachable, or
-          // that never answers at all cannot reach this payment — see
-          // `anchoring.ts`. A payment that did not settle has nothing to
-          // attest to.
+          // After the answer, and only for an order that actually settled. A
+          // payment that did not settle has nothing to attest to.
           //
-          // Caught as well, although `after` promises not to throw. The
-          // promise belongs to `createAnchoring`, and this is an interface
-          // somebody else can implement; a throw escaping here would become an
-          // unhandled rejection inside this block and could end the process
-          // *after* a payment had succeeded. The guard is one line and the
-          // failure it covers is the expensive one — the same reasoning as
+          // **And after the record has caught up.** `note` starts an append and
+          // deliberately does not wait for it, so anchoring on the next line
+          // read a head that was one entry short: the first real round anchored
+          // the delivery and missed the payment it was meant to notarise. The
+          // anchor must pin the payment's own entry, so it waits for the append
+          // it depends on.
+          //
+          // Still nothing the caller waits on. The response was written two
+          // lines above; this chain is never awaited and both halves swallow
+          // their failures, because a payment that succeeded must not be able
+          // to become an unhandled rejection — see the same reasoning in
           // `createKeepReport`'s catch in `paying.ts`.
-          try {
-            anchors?.afterPayment.after();
-          } catch {
-            // Nothing to say to the caller, who has already been answered.
-            // `createAnchoring` reports its own failures to the server's
-            // output; a collaborator that throws instead has nowhere to report
-            // and nothing worth saying about a payment that went through.
-          }
+          void (async () => {
+            try {
+              // Includes the entry noted above: `note` extends the pending
+              // promise synchronously before it returns.
+              await recorder?.drained();
+            } catch {
+              // `drained` does not reject. Caught so that a future recorder
+              // which does cannot end the process after a payment went through.
+            }
+            try {
+              anchors?.afterPayment.after();
+            } catch {
+              // `after` promises not to throw and `createAnchoring` keeps that
+              // promise, but this is an interface somebody else can implement.
+              // Nothing to say to a caller who has already been answered.
+            }
+          })();
         }
       })();
       return;
