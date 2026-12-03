@@ -84,12 +84,18 @@ const NOT_INDEXED = 'the anchor was written but could not be indexed';
 /**
  * Our own deadline, and never a timer left behind.
  *
- * Copied rather than imported, as `agent/src/chain.ts` and
- * `packages/concordium-registry` each copy it: the reasons a wait failed are
- * written locally, in words we chose. `unref` so that waiting for a block can
- * never be what keeps the process alive.
+ * Copied rather than imported *across packages*, as `agent/src/chain.ts` and
+ * `packages/concordium-registry` each do: the reasons a wait failed are written
+ * locally, in words we chose. `unref` so that waiting for a block can never be
+ * what keeps the process alive.
+ *
+ * **Exported, because `age-proof.ts` waits for a finalisation too.** That is the
+ * same wait on the same chain from the same process, so a third copy inside one
+ * workspace would be two implementations of one deadline that could drift. What
+ * stays local to each caller is the *reason* a wait ended, which is the part the
+ * note above is actually about.
  */
-function giveUpAfter(ms: number): {
+export function giveUpAfter(ms: number): {
   readonly expired: Promise<'timeout'>;
   readonly stop: () => void;
 } {
@@ -111,7 +117,7 @@ function giveUpAfter(ms: number): {
 }
 
 /** A pause between asks, which also must not hold the process open. */
-function pause(ms: number): Promise<'waited'> {
+export function pause(ms: number): Promise<'waited'> {
   return new Promise<'waited'>((resolve) => {
     const timer = setTimeout(() => {
       resolve('waited');

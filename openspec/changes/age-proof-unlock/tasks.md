@@ -95,37 +95,44 @@ Use the Node in `.nvmrc` (26.13.1) for every command.
 
 ## 3. The request, anchored through the queue
 
-- [ ] 3.1 Add `server/src/age-proof.ts` declaring the port: `begin` answering a
+- [x] 3.1 Add `server/src/age-proof.ts` declaring the port: `begin` answering a
   session reference and the request to put to the wallet, and `judge` answering
   an `AgeOutcome`. Data and types only at this stage. Verify `npm run
   typecheck` passes and that `http.ts` could depend on this file without
   reaching anything that knows a node exists.
-- [ ] 3.2 Build the request anchor as bytes — `VerificationRequestV1.createAnchor(context, claims)` —
+- [x] 3.2 Build the request anchor as bytes — `VerificationRequestV1.createAnchor(context, claims)` —
   and submit them through the existing `AnchorSubmitter` from
   `server/src/anchor-node.ts`, unchanged. Verify in
   `server/src/age-proof.test.ts` with a stood-in submitter that the bytes
   submitted decode with `VerificationRequestV1.decodeAnchor` to type `CCDVRA`,
   version 1, and a hash equal to `computeAnchorHash` of the same context and
   claims.
-- [ ] 3.3 Probe that the anchored bytes carry nothing personal and nothing that
+- [x] 3.3 Probe that the anchored bytes carry nothing personal and nothing that
   unlocks anything: a test reading the submitted bytes as bytes and asserting
   the session reference, the resource id and any account address are absent,
   even though the request they hash does carry the session. Verify the test
   asserts absence over the actual submitted bytes, not over a rebuilt copy.
-- [ ] 3.4 Probe that **nothing signs outside the queue**: a test asserting the
-  module never calls `VerificationRequestV1.createAndAnchor` or
-  `VerificationAuditRecordV1.registerAnchor`, written as a source-level
-  assertion over `server/src/age-proof*.ts` so the prohibition in the
-  `trust-anchor` delta is enforced rather than remembered. Verify it fails when
-  either name is reintroduced.
-- [ ] 3.5 Add the wait for finalization: poll the submitted transaction under
+- [x] 3.4 Probe that **nothing signs outside the queue**:
+  `server/src/age-proof.source.test.ts` reads every `age-*.ts` as text — with
+  comments stripped, so `age-proof.ts` naming the calls to explain why it
+  declines them is not read as calling them — and asserts it calls neither
+  `createAndAnchor` nor `registerAnchor`, signs nothing itself, reads no nonce,
+  and holds no node client. The positive half is asserted too, because absence
+  alone would also pass for a module that signed by hand. Verified by
+  reintroducing each in turn against a backed-up copy: all four fire, and the
+  file was restored and checksummed afterwards.
+- [x] 3.5 Add the wait for finalization: poll the submitted transaction under
   `AGE_ANCHOR_TIMEOUT_MS`, following the shape `server/src/anchoring.ts`
   already uses, and build the request with
   `VerificationRequestV1.create(context, claims, transactionHash)` only once
-  finalized. Verify three cases with a stood-in chain — finalizes then the
-  request is handed out naming that transaction; accepted but not finalized and
-  no request has been handed out; deadline passed and the answer says the check
-  could not be begun with no request handed out.
+  finalized. Verify with a stood-in chain — finalizes then the request is
+  handed out naming that transaction; accepted but not finalized and no request
+  has been handed out; deadline passed and the answer says the check could not
+  be begun with no request handed out; a transaction that is final but not a
+  data registration refused; a node that blinks once retried rather than losing
+  an anchor already paid for; and a node that always throws given up on. Plus
+  the queue's two properties: it is released before the wait, and two checks are
+  never submitted at once.
 
 ## 4. The judgement
 
