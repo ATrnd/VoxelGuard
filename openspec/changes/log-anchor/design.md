@@ -80,21 +80,44 @@ is paid in CCD. No new secret, nothing to fund, nothing to paste.
 
 *Alternative considered:* a dedicated `CCD_ANCHOR_ACCOUNT`. It buys an address
 whose every transaction is an anchor, which would make discovery easier, and it
-removes nonce contention entirely. It costs a key pasted by hand and a second
-account to keep funded before a demo. Rejected for now; the back-chain below
-makes discovery workable without it, and the format is versioned so moving the
-signer later changes no bytes.
+removes the shared-nonce problem rather than managing it. It costs a key pasted
+by hand and a second account to keep funded before a demo. Rejected for now;
+the queue below handles the sharing, the back-chain makes discovery workable,
+and the format is versioned so moving the signer later changes no bytes. It is
+recorded in `docs/handoff/obligations.md` as owed before production, behind an
+optional setting, because "nothing else signs from this account" is a much
+simpler thing to hold true than a queue.
 
-*The nonce, honestly.* The facilitator also signs x402 settlements, and those
-go through the `@x402/concordium` library which fetches its own nonce. We
-cannot serialise against the library. What we can do, and do: put every anchor
-through one `createQueue()` of our own — the same pattern `log.ts:236` uses for
-appends — so two anchors never race each other, and fire the automatic anchor
-only once the payment has finalised, which is the point at which the
-library's nonce has already been consumed. With one local player and one order
-at a time, the remaining window is two concurrent orders, and the loss in that
-window is one failed anchor reported in the server's output — never a failed
-payment.
+### One queue over everything that account signs
+
+The facilitator also signs x402 settlements, and two transactions signed at
+once from one account are built against the same next nonce — one of them gets
+rejected. A payment must never be the one that loses.
+
+The settlement's nonce is fetched inside `@x402/concordium`, which we do not
+control. But we do control **our own call into it**: `server/src/facilitator.ts`
+is the module that calls `facilitator.settle(...)` from its `POST /settle`
+handler, and wrapping that call serialises the whole settlement including
+whatever nonce fetch happens inside it. So one `createQueue()` — the same
+pattern `log.ts:236` uses for appends — is created once beside the facilitator
+and shared by two callers: the settle handler and the anchor writer. `/verify`
+is not queued; it signs nothing.
+
+**The queue is held for submission only.** Build, sign and submit inside it;
+release before anything waits on the chain. The nonce is consumed at
+submission, so the finalisation wait does not need the queue — and if it held
+it, an anchor waiting up to the 60 s deadline would block a payment for that
+whole time, which would be a worse bug than the one being fixed. So the longest
+a payment can wait behind an anchor is one submission.
+
+This replaces the narrower approach of queueing anchors only and relying on the
+automatic anchor firing after the payment had finalised. That left a real
+window — two concurrent orders — and traded a possible failed anchor for
+nothing, when the fix turned out to be one wrapped call.
+
+*Alternative considered:* driving the anchor's nonce ourselves from a counter
+rather than `getNextAccountNonce`. Rejected: it only works if nothing else ever
+signs from that account, which is exactly the assumption that fails here.
 
 ### Anchoring lives in its own module and does not touch `chain.ts`
 
@@ -114,32 +137,43 @@ are written by us, locally, and never a library's message.
 ### The bytes: UTF-8 JSON, fixed key order, back-link, measured against 256
 
 ```
-{"v":1,"seq":42,"hash":"<64 hex>","order":"ord-20261202-143055-a7k3m9x2qp","prev":"<64 hex>"}
+{"v":1,"seq":42,"hash":"<64 hex>","prev":"<64 hex>"}
 ```
 
-Keys always in that order; `order` and `prev` omitted rather than null when
-absent. Worst case measures ≈208 of the 256 bytes, which a test pins against a
-maximal order reference so the cap is a proven fact and not an estimate. 48
-bytes of slack is thin, which is exactly why `v` is there and why the builder
-refuses over-long bytes before any network call rather than letting `DataBlob`
-decide.
+Keys always in that order; `prev` omitted rather than null on the first anchor.
+Measured exactly: **167 bytes** with a five-digit position and a predecessor,
+**89** for the first anchor, and **169** if the record ever reaches seven
+digits of entries. A test pins the first of those as a literal so the headroom
+is a proven number and not an estimate. Nearly 90 bytes spare, and the builder
+still refuses over-long bytes before any network call rather than letting
+`DataBlob` decide.
 
-*Alternatives considered:* raw binary (≈85 bytes, and unreadable — you cannot
+*Alternatives considered:* raw binary (≈69 bytes, and unreadable — you cannot
 point at an explorer and show anybody anything, which for this project is most
-of the value); short keys (≈190 bytes, buys room at the cost of needing the
-spec open to read a block explorer). JSON with full keys wins because the
-anchor's audience is a person looking at a transaction.
+of the value); short keys, which no longer buy anything worth having now that
+there is this much room. JSON with full keys wins because the anchor's audience
+is a person looking at a transaction.
 
-*A note on `order`.* The order reference is also what unlocks the bought report
-from `/delivery/view` and `/delivery/download` — `docs/handoff/obligations.md`
-records that as owed before production, with the fifty bits of randomness in
-the reference as the only protection. Anchoring it publishes that value. The
-server listens on loopback only, so nothing is reachable by anybody today, and
-the order is what makes an anchor legible to a human reading the chain, which
-is what was asked for. This change writes the consequence into
-`docs/handoff/obligations.md`: the owed capability-token fix is now an anchor
-concern too, because an append-only record and a public chain both refuse to
-give a value back.
+### No order reference, and nothing else that unlocks anything
+
+The anchored bytes name no order. Two reasons, and the first is sufficient on
+its own: **the hash already commits to it.** Every order reference the record
+holds sits inside an entry, and every entry up to the anchored position is
+covered by the anchored hash. Naming one in the clear adds nothing a reader
+could not already check, and a reader who wants to know which order an anchor
+followed can read the record at that position.
+
+The second reason is why it would cost something. The order reference is also
+what fetches the bought report from `/delivery/view` and `/delivery/download` —
+`docs/handoff/obligations.md` records that as owed before production, with the
+fifty bits of randomness in the reference as the only protection. A chain is
+public and permanent: anchoring the reference would spend that protection
+irrevocably, for a convenience. `trust-log` already refuses a payload carrying
+an account address or a URL for the same kind of reason; this is that principle
+applied to the one place in the project that writes to a public ledger.
+
+So the anchor is the narrowest thing that does the job: a version, a position,
+and two hashes.
 
 ### An anchor is indexed only after the round trip, and the index is never the evidence
 
@@ -249,13 +283,15 @@ for no behaviour the specs ask for.
   `VG_ALLOW_LIVE_PAYMENT`; everything else runs against a stand-in node seam.
   A drained facilitator fails anchors and, separately, fails payments — which
   is already true today and already visible on `/status`.
-- **A nonce race with an x402 settlement** → anchor only after the payment has
-  finalised, and queue our own anchors. The loss in the remaining window is one
-  reported anchor failure, never a payment.
-- **The order reference goes on a public chain** → recorded in
-  `docs/handoff/obligations.md` as part of the owed capability-token fix.
-  Loopback-only today, so nothing is reachable.
-- **208 of 256 bytes used** → a test pins the worst case; `v` exists so the
+- **A nonce race with an x402 settlement** → one queue over everything that
+  account signs, held for submission only. This is the one change here that
+  touches the payment path, so the existing payment tests passing unchanged is
+  part of the evidence, not an afterthought.
+- **The queue is a new way for a payment to be slow** → it is held for
+  submission and released before any wait on the chain, so the worst case is
+  one submission behind an anchor. Probed in the failing direction rather than
+  argued: a test that starts an anchor and a settlement together.
+- **167 of 256 bytes used** → a test pins it as a literal; `v` exists so the
   shape can change; over-long bytes are refused before submission.
 - **A stand-in node and a real one can disagree about what decides a standing**
   → the by-hand browser step at the end is where that gets caught, per

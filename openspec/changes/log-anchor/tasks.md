@@ -7,8 +7,8 @@ key; section 5 spends real CCD and is gated.
 ## 1. The vocabulary and the record's head
 
 - [ ] 1.1 Add `packages/shared-types/src/trust-anchor.ts` declaring
-  `AnchorFacts` (`version`, `seq`, `hash`, optional `order`, optional
-  `previous`), `Anchor` (an indexed, confirmed anchor: `seq`, `hash`,
+  `AnchorFacts` (`version`, `seq`, `hash`, optional `previous` — and **no
+  order reference**), `Anchor` (an indexed, confirmed anchor: `seq`, `hash`,
   `transaction`) and `AnchorStanding` as the four-outcome union
   (`none` | `anchored` with `seq`/`hash`/`transaction`/`beyond` |
   `contradicted` with `seq`/`transaction` | `unconfirmed` with `reason`), data
@@ -28,17 +28,21 @@ key; section 5 spends real CCD and is gated.
 ## 2. The bytes
 
 - [ ] 2.1 Add `server/src/anchor-bytes.ts` with a pure builder from
-  `AnchorFacts` to `Uint8Array`: UTF-8 JSON, fixed key order
-  `v, seq, hash, order, prev`, `order` and `prev` omitted when absent, and a
-  refusal when the bytes exceed `MAX_REGISTER_DATA_BYTES = 256` that says the
-  bytes were too long. Verify in `server/src/anchor-bytes.test.ts`.
-- [ ] 2.2 Probe the byte cap in the failing direction: a test that builds the
-  worst realistic case (a full-length order reference and a previous
-  transaction) and asserts the exact byte length, so the 256-byte headroom is
-  a pinned number rather than an estimate; and a test that an over-long value
-  is refused with nothing submitted. Verify both tests pass and the asserted
-  length is written into the test as a literal.
-- [ ] 2.3 Add a reader that parses those bytes back into `AnchorFacts`,
+  `AnchorFacts` to `Uint8Array`: UTF-8 JSON, fixed key order `v, seq, hash,
+  prev`, `prev` omitted when absent, and a refusal when the bytes exceed
+  `MAX_REGISTER_DATA_BYTES = 256` that says the bytes were too long. Verify in
+  `server/src/anchor-bytes.test.ts`.
+- [ ] 2.2 Pin the byte length as a literal: a test asserting **167** bytes for
+  a five-digit position with a predecessor and **89** for a first anchor, so
+  the headroom under 256 is a proven number rather than an estimate; and a
+  test that an over-long value is refused with nothing submitted. Verify both
+  tests pass.
+- [ ] 2.3 Probe that the bytes name nothing that unlocks anything: a test that
+  the built bytes contain no order reference even when the record's latest
+  entry carries one, and that `AnchorFacts` has no field an order reference
+  could be put in. Verify the test reads the bytes as text and asserts the
+  absence.
+- [ ] 2.4 Add a reader that parses those bytes back into `AnchorFacts`,
   rejecting anything that is not the shape we write — wrong version, missing
   field, unknown field. Verify a round-trip test and one rejection test per
   failure mode in `server/src/anchor-bytes.test.ts`.
@@ -89,11 +93,27 @@ key; section 5 spends real CCD and is gated.
   untouched and say they did not match; a submit that throws is reported and
   never indexed. Verify all four tests pass and the index is asserted
   unchanged in each.
-- [ ] 4.4 Serialise anchoring through one `createQueue()` as `log.ts` does for
-  appends, and set each anchor's `previous` from the index's latest
-  transaction. Verify a test that two concurrent anchor calls produce two
-  anchors where the second names the first, and that neither is lost.
-- [ ] 4.5 Wire the real signing path: `Transaction.registerData` with a
+- [ ] 4.4 Add one signing queue for the server's fee-paying account, built
+  once beside the facilitator with `createQueue()` as `log.ts` does for
+  appends, and pass it to both callers: the `POST /settle` handler's call to
+  `facilitator.settle(...)` in `server/src/facilitator.ts`, and the anchor
+  writer. Hold it for build-sign-submit only and release it before any wait on
+  the chain; leave `POST /verify` unqueued, as it signs nothing. Verify every
+  existing payment test in `server/src/facilitator.test.ts` and
+  `server/src/payment.test.ts` still passes unchanged.
+- [ ] 4.5 Probe the queue in the failing direction: a test that an anchor and
+  a settlement started in the same tick never overlap — the second does not
+  begin building until the first has submitted — asserted by instrumenting the
+  stand-in signer to record enter and leave order, so an overlap fails rather
+  than merely being unlikely. Verify it fails when the queue is removed.
+- [ ] 4.6 Probe that the queue does not make a payment wait on the chain: a
+  test where an anchor has submitted and is waiting out its finalisation
+  deadline, and a settlement started meanwhile completes without waiting for
+  it. Verify the test fails if the queue is held across the finalisation wait.
+- [ ] 4.7 Set each anchor's `previous` from the index's latest transaction.
+  Verify a test that two concurrent anchor calls produce two anchors where the
+  second names the first, and that neither is lost.
+- [ ] 4.8 Wire the real signing path: `Transaction.registerData` with a
   `DataBlob`, `buildBasicAccountSigner(settings.facilitatorSigningKey)`,
   `getNextAccountNonce`, an expiry, submit, and `getBlockItemStatus` narrowed
   by `isKnown` to `accountTransaction` / `registerData` for the read-back —
@@ -160,12 +180,10 @@ key; section 5 spends real CCD and is gated.
   record owns. Verify by the page's own readout.
 - [ ] 6.5 Update `docs/handoff/obligations.md`: strike the known gap "an intact
   chain is not a proof that the record was not rewritten" as closed for the
-  prefix an anchor covers, state what remains uncovered (the tail beyond the
-  anchor, and a reader outside this repo), and record that anchoring publishes
-  the order reference so the owed capability-token fix is now an anchor
-  concern. Then update `docs/HANDOFF.md` and `docs/handoff/next.md` to put
-  age verification first. Verify by reading the three files for anything the
-  change has made untrue.
+  prefix an anchor covers, and state what remains uncovered — the tail beyond
+  the anchor, and a reader outside this repo. Then update `docs/HANDOFF.md`
+  and `docs/handoff/next.md` to put age verification first. Verify by reading
+  the three files for anything the change has made untrue.
 - [ ] 6.6 Run `npm run check` on the `.nvmrc` Node and the by-hand browser
   step end to end: a round played to a paid delivery, the anchor appearing on
   its own, the control pressed, the standing moving to cover the served

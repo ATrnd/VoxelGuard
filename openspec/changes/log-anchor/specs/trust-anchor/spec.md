@@ -32,24 +32,19 @@ anything that could disagree with the record.
 - **THEN** no transaction is submitted, and the answer says there was nothing
   to anchor
 
-### Requirement: The anchored bytes carry a version, the head, the order and the anchor before it
+### Requirement: The anchored bytes carry a version, the head, and the anchor before it
 
 The anchored bytes SHALL carry a version, the position, the hash at that
-position, the order reference when the anchor follows a paid order, and the
-transaction of the anchor before it when there is one. They SHALL be the same
-bytes for the same facts, so a reader can recompute them, and SHALL be refused
-before anything is sent if they exceed what one such transaction may carry.
+position, and the transaction of the anchor before it when there is one. They
+SHALL be the same bytes for the same facts, so a reader can recompute them, and
+SHALL be refused before anything is sent if they exceed what one such
+transaction may carry.
 
-#### Scenario: An anchor following a paid order
+#### Scenario: An anchor over an existing chain of anchors
 
-- **WHEN** an anchor is written after an order is paid
-- **THEN** its bytes carry the version, the head's position and hash, that
-  order's reference, and the previous anchor's transaction
-
-#### Scenario: An anchor with no order
-
-- **WHEN** an anchor is written that follows no particular order
-- **THEN** its bytes carry no order reference, and carry the rest
+- **WHEN** an anchor is written and an earlier anchor exists
+- **THEN** its bytes carry the version, the head's position and hash, and the
+  previous anchor's transaction
 
 #### Scenario: The first anchor
 
@@ -68,6 +63,26 @@ before anything is sent if they exceed what one such transaction may carry.
 - **WHEN** an anchor is asked for
 - **THEN** it is refused before anything is submitted, and the refusal says
   the bytes were too long
+
+### Requirement: The anchored bytes name no order and nothing else that unlocks anything
+
+The anchored bytes SHALL carry no order reference, no delivery reference, and
+no value that grants access to anything the server holds. The hash already
+commits to every entry, including the order references inside them, so naming
+one adds nothing a reader could not already check — while a chain is public and
+permanent, and an order reference is what fetches the report bought for it.
+
+#### Scenario: An anchor written after a paid order
+
+- **WHEN** an anchor is written after an order is paid
+- **THEN** its bytes name no order
+
+#### Scenario: What the hash already covers
+
+- **GIVEN** a record whose entries carry order references
+- **WHEN** an anchor over that record is checked
+- **THEN** those entries are covered by the anchored hash, with no order
+  reference anchored
 
 ### Requirement: An anchor is only kept once the chain has confirmed it
 
@@ -239,3 +254,31 @@ account, the bytes or the position anchored.
 
 - **WHEN** an anchor is written
 - **THEN** the transaction registers data and transfers no amount of any token
+
+### Requirement: Everything the server's fee-paying account signs is signed one at a time
+
+Every transaction signed with the server's fee-paying account — settling a
+payment and writing an anchor alike — SHALL pass through one queue, so that no
+two of them are in flight at once. Two transactions signed concurrently from
+one account would be built against the same next position in that account's
+sequence, and one of them would be rejected; a payment SHALL never be the one
+that loses.
+
+#### Scenario: An anchor and a settlement at once
+
+- **WHEN** an anchor and a payment settlement are started at the same moment
+- **THEN** one completes before the other begins, and both succeed
+
+#### Scenario: Two anchors at once
+
+- **WHEN** two anchors are started at the same moment
+- **THEN** one completes before the other begins, the second names the first
+  as its predecessor, and neither is lost
+
+#### Scenario: A queued anchor holds a payment for no longer than a submission
+
+- **GIVEN** an anchor that has been submitted and is being waited on
+- **WHEN** a payment settlement is started
+- **THEN** it does not wait for that anchor to finalise, because the queue is
+  held only while a transaction is being built, signed and submitted and is
+  released before anything waits on the chain

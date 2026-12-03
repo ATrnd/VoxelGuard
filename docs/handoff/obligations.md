@@ -92,6 +92,25 @@ faces anybody else.
   identity. Decided and reasoned in `agent-delivery`'s `design.md`, "The
   delivery's reference is the order, not the transaction".
 
+- **Anchors share a signing account with payments, and should not.** The
+  proposed `log-anchor` signs its `register-data` transactions with the
+  facilitator account, which also settles payments — so two transactions can be
+  built against the same next nonce and one would be rejected. That is handled
+  there by one queue over everything that account signs, held for build, sign
+  and submit and released before any wait on the chain, which is correct and is
+  also a thing that has to keep being true: every future signer added to that
+  account has to find the queue and use it.
+
+  **The owed fix is a dedicated anchor account**, chosen by an optional setting
+  that falls back to the facilitator, so the sharing stops rather than being
+  managed. "Nothing else signs from this account" is a far simpler invariant to
+  hold than a queue every caller has to remember, it ends the chance of a
+  payment ever losing a nonce race to a notarisation, and it gives the anchors
+  an address whose every transaction is an anchor — which is the one thing that
+  would make them findable without the back-chain. Optional rather than
+  required because a second funded account is a second thing to top up before a
+  demo, and the anchored bytes do not change either way.
+
 ## Known gap in what has been proven
 
 - **An intact chain is not a proof that the record was not rewritten.** The

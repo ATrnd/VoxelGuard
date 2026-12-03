@@ -26,9 +26,20 @@ trusting the browser.
   entry is written later than the automatic anchor, so after-each-order alone
   always leaves the newest entries unanchored.
 - The anchored bytes are UTF-8 JSON, under the 256-byte `register-data` cap:
-  a version, the position, the hash at that position, the order reference when
-  there is one, and **the previous anchor's transaction hash**. The back-link
-  makes the anchors a chain of their own on chain.
+  a version, the position, the hash at that position, and **the previous
+  anchor's transaction hash**. The back-link makes the anchors a chain of
+  their own on chain.
+- The bytes name **no order reference** and nothing else that unlocks anything
+  the server holds. The hash already commits to every entry, order references
+  included, so naming one would add nothing a reader could not already check —
+  while a chain is public and permanent, and an order reference is what fetches
+  the report bought for it.
+- Every transaction signed with the server's fee-paying account — settling a
+  payment and writing an anchor alike — passes through one queue, held only
+  while a transaction is built, signed and submitted and released before
+  anything waits on the chain. Two transactions signed at once from one
+  account would claim the same place in that account's sequence and one would
+  be rejected; a payment must never be the one that loses.
 - The server keeps an index of its anchors beside the record, one line per
   anchor, written only once that anchor has finalised and its bytes have been
   read back from the chain and found to match. An anchor in the index is
@@ -95,9 +106,12 @@ today — the standing simply says nothing is anchored.
 - **It spends real CCD.** Each anchor is a transaction and costs the
   facilitator a fee. The live check is gated behind `VG_ALLOW_LIVE_PAYMENT`
   like every other case that spends.
-- **It publishes the order reference.** The reference is also what unlocks the
-  bought report from `/delivery/view`, so anchoring it puts that value on a
-  public chain. Nothing is reachable today — the server listens on loopback
-  only — but this makes the capability-token fix already owed in
-  `docs/handoff/obligations.md` an anchor concern too, and this change records
-  it there rather than leaving it to be noticed.
+- **It publishes nothing.** The anchored bytes are a version, a position and
+  two hashes. No order reference, no delivery reference, no account address, no
+  value that fetches anything — so the capability-token fix owed in
+  `docs/handoff/obligations.md` is untouched by this change rather than made
+  worse by it.
+- **The facilitator's signing becomes serialised.** `server/src/facilitator.ts`
+  gains a queue around the call that settles, which anchoring shares. That is a
+  change to the payment path, so the existing payment tests are the ones that
+  have to still pass unchanged.
