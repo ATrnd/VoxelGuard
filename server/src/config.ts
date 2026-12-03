@@ -67,6 +67,16 @@ export type Settings = {
    * nothing here should be doing floating-point arithmetic on money.
    */
   readonly paymentCapAtomic: string;
+  /**
+   * How long to wait for an anchor's transaction to finalise.
+   *
+   * The same wait a payment's settlement has, and the same default of 60 s, so
+   * the two numbers that govern "we asked the chain and gave up" are the same
+   * number. The research measured a register-data transaction finalising in
+   * about 7 s; this is the point at which the server stops waiting rather than
+   * an expectation.
+   */
+  readonly anchorFinalizationTimeoutMs: number;
 };
 
 /**
@@ -99,6 +109,16 @@ const DEFAULT_FACILITATOR_PORT = 8789;
 
 /** How long to wait for the Concordium node when no limit is given. */
 const DEFAULT_NODE_TIMEOUT_MS = 5000;
+
+/**
+ * How long to wait for an anchor to finalise when no limit is given.
+ *
+ * Deliberately the same 60 s as `FACILITATOR_FINALIZATION_TIMEOUT_MS`: it is
+ * the same wait on the same chain, and two different numbers for it would be
+ * two things to reason about instead of one. Much longer than the node
+ * timeout because this one waits for a block, not for an answer.
+ */
+const DEFAULT_ANCHOR_FINALIZATION_TIMEOUT_MS = 60000;
 
 /** The agent registry's MCP endpoint, when none is given. */
 const DEFAULT_REGISTRY_URL = 'https://agent-registry-mcp.concordium.com/mcp';
@@ -296,6 +316,14 @@ export function readSettings(env: Environment): ConfigResult {
     DEFAULT_REGISTRY_TIMEOUT_MS,
   );
 
+  const anchorFinalizationTimeoutMs = readNumber(
+    env,
+    'CCD_ANCHOR_FINALIZATION_TIMEOUT_MS',
+    `a whole number of milliseconds between 1 and 300000 (default ${String(DEFAULT_ANCHOR_FINALIZATION_TIMEOUT_MS)})`,
+    { min: 1, max: 300000 },
+    DEFAULT_ANCHOR_FINALIZATION_TIMEOUT_MS,
+  );
+
   // Paying. All required, no defaults: a server that cannot pay should say so
   // at startup rather than when somebody presses Pay.
   const playerAccount = readText(
@@ -351,6 +379,7 @@ export function readSettings(env: Environment): ConfigResult {
     webOrigin,
     registryUrl,
     registryTimeoutMs,
+    anchorFinalizationTimeoutMs,
     playerAccount,
     playerSigningKey,
     facilitatorAccount,
@@ -373,6 +402,7 @@ export function readSettings(env: Environment): ConfigResult {
     'problem' in webOrigin ||
     'problem' in registryUrl ||
     'problem' in registryTimeoutMs ||
+    'problem' in anchorFinalizationTimeoutMs ||
     'problem' in playerAccount ||
     'problem' in playerSigningKey ||
     'problem' in facilitatorAccount ||
@@ -397,6 +427,7 @@ export function readSettings(env: Environment): ConfigResult {
       webOrigin: webOrigin.value,
       registryUrl: registryUrl.value,
       registryTimeoutMs: registryTimeoutMs.value,
+      anchorFinalizationTimeoutMs: anchorFinalizationTimeoutMs.value,
       playerAccount: playerAccount.value,
       playerSigningKey: playerSigningKey.value,
       facilitatorAccount: facilitatorAccount.value,

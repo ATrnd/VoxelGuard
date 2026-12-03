@@ -25,6 +25,7 @@ import type { PaymentPayload, PaymentRequirements } from '@x402/core/types';
 import { createServer, type Server } from 'node:http';
 
 import { LISTEN_ADDRESS } from './http.js';
+import type { SigningQueue } from './signing-queue.js';
 
 /**
  * The one network this facilitator answers for.
@@ -88,9 +89,23 @@ async function readBody(request: {
  *
  * Loopback only, like the rest of this server. It holds a key, so where it
  * listens is not a setting for the same reason the main server's is not.
+ *
+ * **`queue`** is the one queue in front of everything the fee-paying account
+ * signs, shared with the anchor writer. `/settle` goes through it because that
+ * is where this module signs; `/verify` does not, because it signs nothing.
+ * Settling holds the queue for its whole duration, finalisation included — the
+ * library signs, submits and waits inside one call and the server cannot divide
+ * it. See `signing-queue.ts` for why that asymmetry is the right way round.
+ *
+ * Optional so that a test can exercise the endpoint without one, and so that
+ * adding it changed no existing caller's meaning.
  */
-export function createFacilitatorServer(signer: FacilitatorConcordiumSigner): Server {
+export function createFacilitatorServer(
+  signer: FacilitatorConcordiumSigner,
+  queue?: SigningQueue,
+): Server {
   const facilitator = facilitatorOver(signer);
+  const whenFree: SigningQueue = queue ?? ((work) => work());
 
   return createServer((request, response) => {
     const send = (status: number, body: unknown): void => {
@@ -116,13 +131,20 @@ export function createFacilitatorServer(signer: FacilitatorConcordiumSigner): Se
         return;
       }
 
+      // Pulled out as constants rather than read off `body` below: the
+      // narrowing above does not survive into a closure, and two casts to get
+      // it back would be two places asserting what the guard already proved.
+      const { paymentPayload, paymentRequirements } = body;
+
       try {
         if (request.url === '/verify') {
-          send(200, await facilitator.verify(body.paymentPayload, body.paymentRequirements));
+          send(200, await facilitator.verify(paymentPayload, paymentRequirements));
           return;
         }
         if (request.url === '/settle') {
-          send(200, await facilitator.settle(body.paymentPayload, body.paymentRequirements));
+          // Signing happens inside this call, so the queue is taken around the
+          // whole of it.
+          send(200, await whenFree(() => facilitator.settle(paymentPayload, paymentRequirements)));
           return;
         }
         send(404, { error: 'no such endpoint' });
@@ -136,7 +158,7 @@ export function createFacilitatorServer(signer: FacilitatorConcordiumSigner): Se
           errorReason: 'unexpected_settle_error',
           invalidReason: 'unexpected_verify_error',
           transaction: '',
-          network: body.paymentRequirements.network,
+          network: paymentRequirements.network,
         });
         void error;
       }

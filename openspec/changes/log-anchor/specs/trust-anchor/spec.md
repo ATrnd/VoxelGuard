@@ -259,10 +259,10 @@ account, the bytes or the position anchored.
 
 Every transaction signed with the server's fee-paying account — settling a
 payment and writing an anchor alike — SHALL pass through one queue, so that no
-two of them are in flight at once. Two transactions signed concurrently from
-one account would be built against the same next position in that account's
-sequence, and one of them would be rejected; a payment SHALL never be the one
-that loses.
+two of them are being built, signed or submitted at once. Two transactions
+signed concurrently from one account would be built against the same next
+position in that account's sequence, and one of them would be rejected; a
+payment SHALL never be the one that loses.
 
 #### Scenario: An anchor and a settlement at once
 
@@ -275,10 +275,27 @@ that loses.
 - **THEN** one completes before the other begins, the second names the first
   as its predecessor, and neither is lost
 
-#### Scenario: A queued anchor holds a payment for no longer than a submission
+### Requirement: An anchor releases the queue before it waits on the chain
 
-- **GIVEN** an anchor that has been submitted and is being waited on
+An anchor SHALL hold the queue for building, signing and submitting only, and
+SHALL release it before waiting for finalisation — the account's next position
+is spent at submission, so nothing after that needs the queue. A payment SHALL
+therefore never wait on an anchor's finalisation.
+
+#### Scenario: A payment does not wait for an anchor to finalise
+
+- **GIVEN** an anchor that has been submitted and is waiting for finalisation
 - **WHEN** a payment settlement is started
-- **THEN** it does not wait for that anchor to finalise, because the queue is
-  held only while a transaction is being built, signed and submitted and is
-  released before anything waits on the chain
+- **THEN** it proceeds without waiting for that anchor's wait to end
+
+#### Scenario: An anchor waits for a settlement, and that is the right way round
+
+- **GIVEN** a settlement that has been submitted and is waiting for
+  finalisation
+- **WHEN** an anchor is started
+- **THEN** it waits until the settlement is done before submitting, because a
+  notarisation delayed costs nothing and a payment delayed costs something
+- **AND** the settlement holds the queue for its whole duration, finalisation
+  included, because it signs, submits and waits inside one call the server
+  cannot divide — so the cost of the asymmetry falls on anchors and never on a
+  payment

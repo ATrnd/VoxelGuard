@@ -18,6 +18,7 @@
   },
   "dependencies": {
     "@concordium/web-sdk": "12.1.0",
+    "@grpc/grpc-js": "1.14.7",
     "@voxel-guard/concordium-registry": "*",
     "@voxel-guard/shared-types": "*",
     "@x402/concordium": "2.32.0",

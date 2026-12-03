@@ -78,26 +78,26 @@ key; section 5 spends real CCD and is gated.
 
 ## 4. Writing an anchor
 
-- [ ] 4.1 Add `CCD_ANCHOR_FINALIZATION_TIMEOUT_MS` to `server/src/config.ts`
+- [x] 4.1 Add `CCD_ANCHOR_FINALIZATION_TIMEOUT_MS` to `server/src/config.ts`
   (optional, default 60000) by the four-edit pattern — field, default, read,
   and **both** the problem-collecting loop and the narrowing chain — then to
   `.env.example` under its own banner and to `docs/handoff/concordium.md`.
   Verify `server/src/config.test.ts` probes it in the failing direction and
   asserts the refusal names the setting and never its value.
-- [ ] 4.2 Add `server/src/anchor.ts`: `createAnchorWriter` behind a narrow
+- [x] 4.2 Add `server/src/anchor.ts`: `createAnchorWriter` behind a narrow
   seam a test can supply (submit bytes → transaction; read a transaction →
   bytes or not-yet), with its own `giveUpAfter` + `within` pair copied per the
   house convention and its reasons written locally. It builds facts from the
   log's head, submits, waits to finalisation under the deadline, reads the
   bytes back, compares them to what was sent, and only then appends to the
   index. Verify `server/src/anchor.test.ts` against the stand-in seam.
-- [ ] 4.3 Probe the write path in the failing direction: nothing to anchor on
+- [x] 4.3 Probe the write path in the failing direction: nothing to anchor on
   an empty record; the deadline passing leaves the index untouched and says
   the deadline passed; bytes that read back different leave the index
   untouched and say they did not match; a submit that throws is reported and
   never indexed. Verify all four tests pass and the index is asserted
   unchanged in each.
-- [ ] 4.4 Add one signing queue for the server's fee-paying account, built
+- [x] 4.4 Add one signing queue for the server's fee-paying account, built
   once beside the facilitator with `createQueue()` as `log.ts` does for
   appends, and pass it to both callers: the `POST /settle` handler's call to
   `facilitator.settle(...)` in `server/src/facilitator.ts`, and the anchor
@@ -105,24 +105,28 @@ key; section 5 spends real CCD and is gated.
   the chain; leave `POST /verify` unqueued, as it signs nothing. Verify every
   existing payment test in `server/src/facilitator.test.ts` and
   `server/src/payment.test.ts` still passes unchanged.
-- [ ] 4.5 Probe the queue in the failing direction: a test that an anchor and
+- [x] 4.5 Probe the queue in the failing direction: a test that an anchor and
   a settlement started in the same tick never overlap — the second does not
   begin building until the first has submitted — asserted by instrumenting the
   stand-in signer to record enter and leave order, so an overlap fails rather
   than merely being unlikely. Verify it fails when the queue is removed.
-- [ ] 4.6 Probe that the queue does not make a payment wait on the chain: a
+- [x] 4.6 Probe that the queue does not make a payment wait on the chain: a
   test where an anchor has submitted and is waiting out its finalisation
   deadline, and a settlement started meanwhile completes without waiting for
   it. Verify the test fails if the queue is held across the finalisation wait.
-- [ ] 4.7 Set each anchor's `previous` from the index's latest transaction.
+- [x] 4.7 Set each anchor's `previous` from the index's latest transaction.
   Verify a test that two concurrent anchor calls produce two anchors where the
   second names the first, and that neither is lost.
-- [ ] 4.8 Wire the real signing path: `Transaction.registerData` with a
+- [x] 4.8 Wire the real signing path: `Transaction.registerData` with a
   `DataBlob`, `buildBasicAccountSigner(settings.facilitatorSigningKey)`,
   `getNextAccountNonce`, an expiry, submit, and `getBlockItemStatus` narrowed
-  by `isKnown` to `accountTransaction` / `registerData` for the read-back —
-  leaving `server/src/chain.ts` untouched. Verify `npm run check` passes and
-  no key, environment or setting value is written out anywhere on this path.
+  narrowed by the SDK's own `TransactionSummaryType.AccountTransaction` and
+  `TransactionKindString.RegisterData` enums for the read-back — leaving
+  `server/src/chain.ts` untouched. **Written and typechecked only; nothing in
+  this section runs it, so no transaction has been signed or submitted.** The
+  first real one is section 6, by hand, on the go-ahead. Verify `npm run check`
+  passes, that nothing imports this module yet, and that no key, environment
+  or setting value is written out anywhere on this path.
 
 ## 5. Through the server and onto the page
 

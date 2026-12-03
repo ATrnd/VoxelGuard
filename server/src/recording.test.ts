@@ -57,6 +57,7 @@ const SETTINGS: Settings = {
   webOrigin: 'http://localhost:5173',
   registryUrl: 'https://agent-registry-mcp.concordium.com/mcp',
   registryTimeoutMs: 15000,
+  anchorFinalizationTimeoutMs: 60000,
   // Never used by these tests, and deliberately not key-shaped.
   playerAccount: 'the-paying-account',
   playerSigningKey: 'not-a-key',

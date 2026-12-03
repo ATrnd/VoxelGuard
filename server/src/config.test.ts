@@ -67,6 +67,7 @@ describe('a complete environment', () => {
       webOrigin: 'http://localhost:5173',
       registryUrl: 'https://agent-registry-mcp.concordium.com/mcp',
       registryTimeoutMs: 15000,
+      anchorFinalizationTimeoutMs: 60000,
       playerAccount: '4JPYw1tFceEy9WbkstsKgKFLJhThnhUvfAK8azupgCBkXTrCsG',
       playerSigningKey: 'a'.repeat(64),
       facilitatorAccount: '39N2jBEw45qkKLwJ836R43t4nsSwkjUWyruF1jsSbE3b2thNdL',
@@ -95,10 +96,20 @@ describe('a complete environment', () => {
     expect(settings.nodeTimeoutMs).toBe(5000);
     expect(settings.registryUrl).toBe('https://agent-registry-mcp.concordium.com/mcp');
     expect(settings.registryTimeoutMs).toBe(15000);
+    // The same 60 s the facilitator waits for a settlement, because it is the
+    // same wait on the same chain.
+    expect(settings.anchorFinalizationTimeoutMs).toBe(60000);
     // The facilitator's port has a default; the agent's URL deliberately does
     // not. Where to find a service the server does not start is not something
     // to guess at.
     expect(settings.facilitatorPort).toBe(8789);
+  });
+
+  it('takes the anchor deadline from the environment when it is given', () => {
+    expect(
+      settingsOf(withEnv({ CCD_ANCHOR_FINALIZATION_TIMEOUT_MS: '90000' }))
+        .anchorFinalizationTimeoutMs,
+    ).toBe(90000);
   });
 });
 
@@ -160,6 +171,28 @@ describe('an environment that is wrong', () => {
     expect(problemsOf(withEnv({ CCD_REGISTRY_TIMEOUT_MS: 'soon' })).map((p) => p.name)).toEqual([
       'CCD_REGISTRY_TIMEOUT_MS',
     ]);
+  });
+
+  it.each([
+    ['not a number', 'soon'],
+    ['zero, which would wait for nothing', '0'],
+    ['negative', '-1'],
+    ['not whole', '1500.5'],
+    ['longer than the five minutes allowed', '300001'],
+  ])('refuses an anchor deadline that is %s', (_label, value) => {
+    expect(
+      problemsOf(withEnv({ CCD_ANCHOR_FINALIZATION_TIMEOUT_MS: value })).map((p) => p.name),
+    ).toEqual(['CCD_ANCHOR_FINALIZATION_TIMEOUT_MS']);
+  });
+
+  it('names the anchor deadline without repeating what it was given', () => {
+    const problems = problemsOf(
+      withEnv({ CCD_ANCHOR_FINALIZATION_TIMEOUT_MS: 'nine thousand and one' }),
+    );
+
+    expect(problems).toHaveLength(1);
+    expect(problems[0]?.name).toBe('CCD_ANCHOR_FINALIZATION_TIMEOUT_MS');
+    expect(JSON.stringify(problems)).not.toContain('nine thousand');
   });
 
   it('names every missing setting at once, not only the first', () => {

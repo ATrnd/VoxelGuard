@@ -228,3 +228,64 @@ describe('where it listens', () => {
     expect(chosen).toBeGreaterThan(0);
   });
 });
+
+describe('the queue in front of what it signs', () => {
+  it('takes the queue to settle, because that is where it signs', async () => {
+    const taken: string[] = [];
+    const listening = await listenFacilitator(
+      createFacilitatorServer(standInSigner(), async (work) => {
+        taken.push('held');
+        try {
+          return await work();
+        } finally {
+          taken.push('released');
+        }
+      }),
+      0,
+    );
+    started.push(listening.close);
+
+    await fetch(`${listening.url}/settle`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(demand()),
+    });
+
+    expect(taken).toEqual(['held', 'released']);
+  });
+
+  it('does not take the queue to verify, because verifying signs nothing', async () => {
+    // Queueing it would make a check wait behind a settlement for no reason,
+    // and the account's next position is not at stake in a verification.
+    const taken: string[] = [];
+    const listening = await listenFacilitator(
+      createFacilitatorServer(standInSigner(), (work) => {
+        taken.push('held');
+        return work();
+      }),
+      0,
+    );
+    started.push(listening.close);
+
+    await fetch(`${listening.url}/verify`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(demand()),
+    });
+
+    expect(taken).toEqual([]);
+  });
+
+  it('settles as it did before when no queue is given', async () => {
+    // The parameter is optional, so adding it changed no existing caller.
+    const url = await facilitatorAt();
+
+    const settled = await fetch(`${url}/settle`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(demand()),
+    });
+
+    expect(settled.ok).toBe(true);
+  });
+});

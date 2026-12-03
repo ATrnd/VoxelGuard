@@ -20,6 +20,7 @@ import type { BadgeCheck } from './badge-check.js';
 import type { ChainClient } from './chain.js';
 import type { Settings } from './config.js';
 import { createFacilitatorServer, listenFacilitator } from './facilitator.js';
+import { createSigningQueue, type SigningQueue } from './signing-queue.js';
 import { createLedger } from './ledger.js';
 import { createPayeeLookup } from './payee.js';
 import { buy, createPayerClient } from './payer.js';
@@ -150,9 +151,23 @@ export async function createPaying(
    * no chance of two directories disagreeing about what was bought.**
    */
   readonly reports: ReportStore;
+  /**
+   * The one queue in front of everything the fee-paying account signs.
+   *
+   * Handed back for the same reason the report store is: **one instance, so
+   * there is no chance of two queues serialising nothing.** The facilitator
+   * below already has it; the anchor writer needs the very same one, because
+   * two transactions signed at once from this account would claim the same
+   * nonce and a payment must never be the one that loses.
+   */
+  readonly signingQueue: SigningQueue;
   readonly close: () => Promise<void>;
 }> {
   const reports = createReportStore();
+
+  // Created here, beside the account whose signing it protects, and before the
+  // facilitator that is its first caller.
+  const signingQueue = createSigningQueue();
 
   // The library opens its own gRPC connection from this config, so the node is
   // described rather than handed over.
@@ -177,6 +192,7 @@ export async function createPaying(
         buildBasicAccountSigner(settings.facilitatorSigningKey),
         grpc,
       ),
+      signingQueue,
     ),
     settings.facilitatorPort,
   );
@@ -236,6 +252,7 @@ export async function createPaying(
   return {
     payments,
     reports,
+    signingQueue,
     close: async () => {
       await facilitator.close();
     },

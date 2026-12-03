@@ -53,6 +53,23 @@ ever.**
   `3X1KoThneXvcquLG34ywC6jXDx9KNcVmyUSNiD4sQTYXauC5Y1` — which here **equals**
   its owner, which is why a fixture must have wallet ≠ owner.
 
+## Anchoring the record
+
+- The trust log's latest hash is written with a **register-data** transaction,
+  signed by the **facilitator** account above — the one that already holds CCD
+  and no EUDemo, because a register-data fee is paid in CCD.
+- `CCD_ANCHOR_FINALIZATION_TIMEOUT_MS`, optional, default 60000 — the same wait
+  a settlement gets. A register-data transaction was observed finalising in
+  about 7 s.
+- Because the facilitator also settles payments, **everything that account
+  signs goes through one queue**, so two transactions never claim the same
+  nonce. An anchor releases the queue after submitting; a settlement holds it
+  to the end, because the library will not let that call be divided. Moving
+  anchors to their own account is owed before production — see
+  `handoff/obligations.md`.
+- The anchored bytes are 167 of the 256 a transaction may carry: a version, a
+  position and two hashes. **No order reference and no address.**
+
 ## Payments made for real
 
 `3fd36b2f…13605` (from the dev page) and `775fcf9f…e946` (a by-hand live
