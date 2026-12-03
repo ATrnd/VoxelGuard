@@ -32,6 +32,9 @@ import {
 const TRANSACTION = 'b'.repeat(64);
 const RECORD_HASH = 'c'.repeat(64);
 
+/** The audit anchor's bytes, as the library would have encoded them. */
+const AUDIT_ANCHOR = new Uint8Array([1, 2, 3]);
+
 /** The request a check was begun with, as §3 would have built it. */
 function issuedRequest(): VerificationRequestV1.Type {
   return VerificationRequestV1.create(
@@ -102,6 +105,7 @@ function checkerThat(options: {
       const outcome = options.check ?? {
         outcome: 'checked',
         recordHash: RECORD_HASH,
+        auditAnchor: AUDIT_ANCHOR,
         proven: PROVED_A_RANGE,
       };
       if (outcome === 'throws') {
@@ -173,7 +177,12 @@ describe('what maps to failed, and only this', () => {
 
   it('fails a verified proof that disclosed a value, and keeps the value', async () => {
     const checker = checkerThat({
-      check: { outcome: 'checked', recordHash: RECORD_HASH, proven: DISCLOSED_A_VALUE },
+      check: {
+        outcome: 'checked',
+        recordHash: RECORD_HASH,
+        auditAnchor: AUDIT_ANCHOR,
+        proven: DISCLOSED_A_VALUE,
+      },
     });
     const outcome = await judging(checker)(issuedRequest(), PRESENTATION);
 
@@ -189,7 +198,12 @@ describe('what maps to failed, and only this', () => {
 
   it('gives a disclosed proof no transaction and no record hash', async () => {
     const checker = checkerThat({
-      check: { outcome: 'checked', recordHash: RECORD_HASH, proven: DISCLOSED_A_VALUE },
+      check: {
+        outcome: 'checked',
+        recordHash: RECORD_HASH,
+        auditAnchor: AUDIT_ANCHOR,
+        proven: DISCLOSED_A_VALUE,
+      },
     });
     const outcome = await judging(checker)(issuedRequest(), PRESENTATION);
 

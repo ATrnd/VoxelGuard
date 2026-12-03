@@ -41,6 +41,24 @@
   shortens or rewrites the record makes every anchor over the removed part read
   `contradicted`, so a remedy has to say what it does to the anchors as well as
   to the file. That is a constraint the question did not have before.
+- **A node that fails only _during_ a proof check can turn a good proof into
+  `failed`.** Judging asks the node whether it is answering before the check and
+  again after any rejection, and only calls a rejection `failed` when the node
+  answered both times — so an unreachable or slow node becomes `unavailable`
+  rather than an accusation. The residual case is the narrow one in the middle:
+  a node that answers before, fails inside `createChecked` in a way the library
+  catches as a rejection, and answers again afterwards. That reads as a bad
+  proof, and a player who is old enough is told their proof did not hold.
+
+  **The remedy is a new attempt**, which works: a session is judged once, so the
+  player begins a fresh check with a fresh session and a fresh anchor. The cost
+  is a retry and another request anchor's fee. **Deliberately not chased**:
+  closing it properly means either the library distinguishing its own network
+  failures from proof failures, or us reimplementing its checks to find out —
+  and the window is one node failing inside a call that begins and ends with it
+  answering. Found while building `age-proof-unlock` §4 and recorded rather than
+  left to be discovered from a confused player.
+
 - **The age cutoff is computed in local time, inside the SDK.**
   `addMinimumAge` calls `getPastDate`, which reads `new Date()` and takes the
   local year, month and day. So the day a holder becomes old enough follows the
@@ -53,6 +71,25 @@
   would change the calculation** is the server facing players in more than one
   timezone, at which point the cutoff wants to be computed once, in UTC, and
   passed as an explicit range instead of asked for by age.
+
+- **An audit anchor cannot be found again.** A passed age check writes a
+  `CCDVAA` transaction carrying the hash of its audit record, and **that
+  transaction is named only in the server's own output**. The log entry holds
+  the request anchor's transaction and the record's hash — the shapes have no
+  field for a second transaction, and the compile-time proofs that keep
+  personal data out are the same ones that fix the field list. So somebody
+  holding the entry can find the _request_ anchor, confirm a check was begun,
+  and compare the record hash against a `CCDVAA` **only if they are handed its
+  transaction**; there is no way to search for it.
+
+  This is the age check's version of the gap already recorded below for the
+  record's own anchors: the bytes are readable by anyone, the format is
+  documented, and what is missing is discovery. The record's anchors solved it
+  with a back-link chaining each anchor to the one before; the obvious remedy
+  here is the same, and the open question in `age-proof-unlock`'s `design.md`
+  about optional public info in the anchor is the other half of it. Not chased:
+  nothing the server says depends on the audit anchor, so it costs nothing
+  today.
 
 - **The EUDemo price lives in two places** — `server/src/price.ts` and the
   harness's `payAmountFor` — because the browser cannot import the server. Safe

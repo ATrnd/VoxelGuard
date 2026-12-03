@@ -28,6 +28,8 @@
  */
 
 import type {
+  AgeOutcome,
+  AgeVerificationPayload,
   DeliveryPayload,
   LogPayload,
   PaymentPayload,
@@ -131,6 +133,37 @@ export function deliveryServed(order: string, form: Form): DeliveryPayload {
 /** Asked for, and the server does not hold it. */
 export function deliveryRefused(order: string, reason: string): DeliveryPayload {
   return { kind: 'delivery', order, what: 'refused', reason };
+}
+
+/**
+ * An age check the server judged.
+ *
+ * **It takes the outcome and nothing else**, which is the whole of its safety:
+ * there is no session to pass in and so none to record. The session reference
+ * is what an unlocked feature is asked for, and a value written into an
+ * append-only record can never be taken back if it later turns out to unlock
+ * something — the reasoning `deliveryServed` gives about a delivery's
+ * reference, except that a session unlocks something *now* rather than one day.
+ *
+ * The outcome itself has nowhere to put a date of birth or an attribute value,
+ * so nothing personal can reach this function to be dropped: it was never
+ * carried. A pass records the request anchor's transaction and the audit
+ * record's hash, which together let a reader confirm a check happened without
+ * being shown who it was about.
+ */
+export function ageVerificationRecorded(outcome: AgeOutcome): AgeVerificationPayload {
+  if (outcome.outcome === 'passed') {
+    return {
+      kind: 'age-verification',
+      outcome: 'passed',
+      anchorTransaction: outcome.anchorTransaction,
+      recordHash: outcome.recordHash,
+    };
+  }
+  // `failed` and `unavailable` are kept apart rather than flattened, because a
+  // node that could not be asked is not a player who is too young, and a
+  // record that conflated them would be a record of an accusation nobody made.
+  return { kind: 'age-verification', outcome: outcome.outcome, reason: outcome.reason };
 }
 
 /**

@@ -83,6 +83,10 @@ export function createAgeChecker(settings: Settings): AgeChecker {
         recordHash: Buffer.from(
           VerificationAuditRecordV1.computeAnchorHash(result.result),
         ).toString('hex'),
+        // Encoded by the library rather than rebuilt by us from the hash above.
+        // Both are derived from the same record, so they agree by construction
+        // — and `age-anchoring.test.ts` asserts that they do.
+        auditAnchor: VerificationAuditRecordV1.createAnchor(result.result),
         proven: provenIn(result.result.presentation),
       };
     },

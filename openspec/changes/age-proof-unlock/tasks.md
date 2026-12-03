@@ -181,31 +181,42 @@ Use the Node in `.nvmrc` (26.13.1) for every command.
 
 ## 5. The audit anchor, and the record
 
-- [ ] 5.1 Write the audit anchor after a pass: bytes from
-  `VerificationAuditRecordV1.createAnchor(record)` through the same
-  `AnchorSubmitter`. Verify with a stood-in submitter that the bytes decode to
-  type `CCDVAA` with version 1 and the record's hash, that nothing is submitted
-  for a `failed` or `unavailable` outcome, and that the submitted bytes contain
-  no attribute value and no address.
-- [ ] 5.2 Probe that anchoring never decides the outcome: a submitter that
-  throws leaves the outcome `passed`, the session unlocked, and the failure
-  reported in the server's own output. Verify the test asserts all three.
-- [ ] 5.3 Add the recorder for an age check in `server/src/recording.ts`,
+- [x] 5.1 Write the audit anchor after a pass, in `server/src/age-anchoring.ts`:
+  bytes from `VerificationAuditRecordV1.createAnchor(record)` through the same
+  `AnchorSubmitter`, inside the same queue. **The §4 seam had to grow a field**
+  — it returned only the record hash, and rebuilding the CBOR from that would
+  have been a second implementation of the library's encoding, so the checker
+  now returns the library-encoded bytes too and a test asserts the two agree.
+  Verify the bytes decode to type `CCDVAA` with version 1 and the record's hash,
+  that nothing is submitted for a `failed`, a disclosed or an `unavailable`
+  outcome, that over-long bytes are refused before the fee is committed to, and
+  that the submitted bytes carry no attribute value and no address.
+- [x] 5.2 Probe that anchoring never decides the outcome: a submitter that
+  throws, and a queue that throws before returning a promise, both leave the
+  outcome `passed` with the failure reported through the sink; the judgement
+  answers while an anchor is still in flight, so a player never waits on a
+  notarisation; and a server with nothing wired to anchor with still judges
+  correctly. (The unlock is §6's, so it is asserted there — there is no gate
+  yet to be left unlocked.)
+- [x] 5.3 Add the recorder for an age check in `server/src/recording.ts`,
   appending a `server-observed` `age-verification` entry after the answer has
   gone out. Verify in `server/src/recording.test.ts` that a pass records the
   outcome, the anchor transaction and the record hash; that a failure records
   its reason with no record hash; and that an unrecordable log leaves the
   outcome, the unlock and the answer untouched.
-- [ ] 5.4 Probe the entry for personal data: read the appended entry as text
-  after a judged check and assert no date of birth, attribute value, account
-  address, credential identifier or **session reference** appears in it. Verify
-  the test reads the written line from the record rather than the payload it
-  passed in.
-- [ ] 5.5 Probe that the age anchors stay out of the record's own anchoring: a
-  test that writing an age check's request and audit anchors leaves
-  `server/src/anchor-index.ts` unchanged and the record's standing exactly as
-  it was. Verify against a record with one confirmed head anchor and against
-  one with none.
+- [x] 5.4 Probe the entry for personal data by reading the written line back
+  from the file rather than the payload that was handed in. **A naive
+  `/\d{8}/` over the whole line was wrong** — an entry's `prev` and `hash` are
+  hex and carry digit runs by chance — so the assertion is over the payload
+  with its two legitimate hex values removed, plus the stronger one: the
+  payload's keys are *exactly* the four a pass may have and the three a failure
+  may have, so the entry has no field personal data could be put in at all.
+- [x] 5.5 Probe that the age anchors stay out of the record's own anchoring:
+  writing an age check's audit anchor leaves the anchor index byte-for-byte
+  unchanged and its latest anchor exactly as it was; an empty index stays empty
+  (`value: null`, which means nothing anchored and not an index that could not
+  be read); and the one queue is shared, so an age anchor and a record anchor
+  are never signed at once.
 
 ## 6. The gate
 

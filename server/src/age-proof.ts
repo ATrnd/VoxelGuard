@@ -112,6 +112,15 @@ export type AgeChecked =
       readonly outcome: 'checked';
       /** The hash of the audit record, which is all we ever keep of it. */
       readonly recordHash: string;
+      /**
+       * The audit anchor's bytes, ready to register.
+       *
+       * Encoded here rather than by us: the format is the library's, and
+       * rebuilding CBOR from {@link recordHash} would be a second
+       * implementation of somebody else's encoding that could drift from it.
+       * The two agree by construction, and a test asserts it.
+       */
+      readonly auditAnchor: Uint8Array;
       /** What the presentation proved, for {@link disclosedIn} to read. */
       readonly proven: readonly ProvenStatement[];
     }
@@ -339,6 +348,16 @@ const DISCLOSED_A_VALUE = 'the proof disclosed an attribute value';
 export function createAgeJudging(parts: {
   readonly checker: AgeChecker;
   readonly timeoutMs: number;
+  /**
+   * Where a passed check's audit anchor goes.
+   *
+   * **`void`, so that anchoring cannot decide an outcome.** A sink that
+   * returned a promise would be one a caller could await, and a pass the server
+   * verified must not become a failure because a notarisation did not go out.
+   * Optional, because a server with nothing wired to anchor with still judges
+   * proofs correctly — it simply writes no audit trail.
+   */
+  readonly auditAnchoring?: (bytes: Uint8Array) => void;
 }): AgeJudging {
   const { checker, timeoutMs } = parts;
 
@@ -385,9 +404,15 @@ export function createAgeJudging(parts: {
     if (disclosed !== null) {
       // Verified, and still refused. Nothing about the value is recorded — not
       // even in the reason, which names no tag either, because a tag in an
-      // append-only record narrows what was disclosed.
+      // append-only record narrows what was disclosed. And no audit anchor is
+      // written: there is nothing here worth notarising.
       return { outcome: 'failed', reason: DISCLOSED_A_VALUE };
     }
+
+    // After the pass is decided and never before it. Returns at once; a
+    // notarisation that cannot be written is reported where it is written from,
+    // and the outcome below is unaffected either way.
+    parts.auditAnchoring?.(checked.auditAnchor);
 
     return {
       outcome: 'passed',
