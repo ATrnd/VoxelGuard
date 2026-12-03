@@ -9,7 +9,9 @@
     "build": "rm -rf dist && tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --dir src",
-    "test:network": "vitest run --config vitest.network.config.mjs"
+    "test:network": "vitest run --config vitest.network.config.mjs",
+    "preflight:anchor": "tsx --env-file=../.env src/anchor-preflight.script.ts",
+    "tamper:log": "tsx src/tamper-log.script.ts"
   },
   "devDependencies": {
     "@types/node": "26.6.6",

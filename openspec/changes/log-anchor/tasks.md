@@ -1,8 +1,9 @@
 # Tasks
 
-Six sections. **Stop after each one** — report, `npm run check`, commit, push,
-and wait for the go-ahead, per `CLAUDE.md`. Sections 1–4 need no chain and no
-key; section 5 spends real CCD and is gated.
+Seven sections. **Stop after each one** — report, `npm run check`, commit,
+push, and wait for the go-ahead, per `CLAUDE.md`. Sections 1–5 and 6.0 sign
+nothing, submit nothing and spend nothing; **only section 6 spends**, and it is
+gated behind `VG_ALLOW_LIVE_PAYMENT` and a go-ahead.
 
 ## 1. The vocabulary and the record's head
 
@@ -119,7 +120,7 @@ key; section 5 spends real CCD and is gated.
   second names the first, and that neither is lost.
 - [x] 4.8 Wire the real signing path: `Transaction.registerData` with a
   `DataBlob`, `buildBasicAccountSigner(settings.facilitatorSigningKey)`,
-  `getNextAccountNonce`, an expiry, submit, and `getBlockItemStatus` narrowed
+  `getNextAccountNonce`, an expiry, submit, and `getBlockItemStatus`
   narrowed by the SDK's own `TransactionSummaryType.AccountTransaction` and
   `TransactionKindString.RegisterData` enums for the read-back — leaving
   `server/src/chain.ts` untouched. **Written and typechecked only; nothing in
@@ -164,7 +165,43 @@ key; section 5 spends real CCD and is gated.
   anchor back from a block explorer by hand. Verify the documented by-hand
   steps run as written.
 
+## 6.0 Before anything is spent
+
+Nothing here signs, submits or spends. It is the preparation that makes the
+spending section safe to run once rather than twice.
+
+- [x] 6.0.1 Add `server/src/anchor-preflight.script.ts` — reads only, submits
+  nothing: the record's state and head, the index's state, the exact bytes the
+  next anchor would register with their length against the 256 cap, the
+  fee-paying account's CCD, the paying account's EUDemo, a leftover record
+  backup, whether the merchant agent answers, and the standing right now. It
+  prints no setting's value, only chain state, file state and bytes. Verify by
+  running it against the real testnet and reading its output for anything that
+  looks like a setting.
+- [x] 6.0.2 Add `server/src/tamper-log.script.ts` — edits one entry and
+  rehashes that entry and every one after it, so the record verifies as
+  `intact` and is not the record that was written. Backs up to
+  `.log.jsonl.bak` first and refuses to overwrite an existing backup, because a
+  second run would destroy the only good copy of a gitignored file. Verifies
+  its own rewrite and refuses to claim success if it did not come out intact.
+  Takes `--at <n>`, defaulting to the first entry.
+- [x] 6.0.3 Keep both out of everything that ships: `tsconfig.build.json`
+  excludes `src/**/*.script.ts`, so they are typechecked and linted like
+  everything else and emitted nowhere. Add `server/src/scripts.test.ts`
+  asserting the exclusion, that the scripts exist so the test is about
+  something, that nothing which ships imports one, that no route mentions them,
+  and that a build which has been made contains none of them. Verify by
+  running `npm run build --workspace @voxel-guard/server` and listing `dist`.
+- [x] 6.0.4 Add `npm run preflight:anchor` and `npm run tamper:log` to the
+  server workspace, and document both in `web/src/dev/README.md` together with
+  the budgeted by-hand sequence — four anchors and one paid round, with one
+  anchor spare — including the back-chain read, the index-loss proof and the
+  contradicted demonstration. Verify the documented commands run as written.
+
 ## 6. Against the real chain, and by hand in a browser
+
+The tools and the written sequence for 6.3, 6.4 and 6.6 are in §6.0 and
+`web/src/dev/README.md`. **Nothing below runs without the go-ahead: it spends.**
 
 - [ ] 6.1 Add `server/src/anchor.network.test.ts`, excluded from
   `npm run check` by the existing `*.network.test.ts` pattern and gated behind

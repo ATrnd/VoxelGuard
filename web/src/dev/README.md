@@ -257,6 +257,89 @@ delete; each anchor naming the one before it means **any single transaction
 hash walks a reader back to the first anchor with nothing but a node**. Delete
 the index and you lose the index, not the anchors.
 
+### Two terminal tools
+
+Neither is a route and neither ships: `tsconfig.build.json` keeps every
+`server/src/*.script.ts` out of `dist`, and `server/src/scripts.test.ts` holds
+that true — it also checks that nothing which _does_ ship imports one, and that
+a build which has been made contains none of them.
+
+```
+npm run preflight:anchor --workspace @voxel-guard/server
+```
+
+**Reads only, submits nothing, costs nothing.** Prints the record's state and
+head, the index's state, the exact bytes the next anchor would register, the
+fee-paying account's CCD, the paying account's EUDemo, and the standing right
+now. It prints no setting's value — no accounts, no node address, no key — only
+chain state, file state and bytes. Run it before spending anything.
+
+```
+npm run tamper:log --workspace @voxel-guard/server -- --at 1
+```
+
+**Rewrites the record** the way somebody covering their tracks would: edits one
+entry and rehashes that entry and every one after it, so the file is internally
+consistent again and verifies as `intact`. That is the one tamper a hash chain
+cannot catch, and the whole reason the anchor exists. It backs the record up to
+`server/.log.jsonl.bak` first and **refuses to run if that backup already
+exists** — a second run would back up the already-tampered file and the good
+copy would be gone, and the record is gitignored so git cannot give it back. It
+checks its own work and refuses to claim success if the rewrite did not come out
+intact.
+
+Restore with:
+
+```
+cp server/.log.jsonl.bak server/.log.jsonl && rm server/.log.jsonl.bak
+```
+
+### By hand, against the real chain
+
+This spends real money: a **CCD fee per anchor** from the facilitator, and
+**0.25 EUDemo** for one paid round. The sequence below is budgeted at **four
+anchors and one round**, with one anchor spare.
+
+Start the server, the agent and the web dev server, open the harness, and run
+the pre-flight first. Note the fee account's CCD so the real cost of an anchor
+can be read off afterwards.
+
+1. **Anchor once.** Press `anchor the record now`. The readout should say
+   `anchored up to entry N`, `nothing has been recorded since`, and name a
+   transaction. Keep that transaction — call it **A**.
+2. **Record something without paying.** Verify an agent. Refresh the log: the
+   standing still says `anchored up to entry N` and now counts `1 entry
+recorded since, which the anchor does not cover`. That sentence is the
+   prefix-only rule doing its job.
+3. **Anchor again.** Press it. Keep this transaction — **B**. The standing
+   should move to the new head with nothing beyond it.
+4. **Prove the back-chain.** Open `https://ccdexplorer.io/testnet/transaction/B`
+   and decode the registered data: its `prev` is **A**. Open **A** and it has no
+   `prev`, because it was the first. That is the whole chain of anchors, read
+   from the chain alone.
+5. **Prove losing the index costs the index and not the anchors.** Move
+   `server/.anchors.jsonl` aside and refresh the log: the standing says nothing
+   is anchored, because the server no longer knows where to look. **A** and
+   **B** are still on chain and step 4 still works from either one. Move the
+   file back and the standing returns.
+6. **Play one paid round.** Request, choose the service, send the legit agent in,
+   pick it, Verify, Pay. The payment answers first; the anchor starts after it
+   and waits for finalisation, so give it a few seconds and then refresh the
+   log. A third anchor appears on its own — nobody pressed anything.
+7. **See the tail the automatic anchor cannot reach.** View or download the
+   report. That writes a `delivery … served` entry _after_ the automatic anchor,
+   so the standing now counts an entry beyond it. Press `anchor the record now`
+   and it drops back to nothing beyond. This is why the control exists and the
+   automatic anchor is not enough on its own.
+8. **See a rewritten record caught.** Stop the server. Run the tamper script.
+   Start the server and refresh the log. The verdict says the chain **holds
+   together** and the standing says **CONTRADICTED** — both true at once, which
+   is exactly what a rewritten record looks like. Restore the backup, refresh,
+   and the standing goes back to anchored.
+
+Read the fee account's CCD again at the end: the difference over four anchors is
+what an anchor actually costs.
+
 ### What it is not
 
 It is a developer harness, not the game. It is deliberately not the roadmap bar,

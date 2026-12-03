@@ -5,8 +5,14 @@
   // some trouble to keep test and dev code out of production; this is the
   // server's version of that.
   //
-  // `tsconfig.json` still includes the tests, so they are typechecked and
-  // linted exactly as before — only the build output narrows.
+  // `*.script.ts` is excluded for a sharper reason than the tests: one of them
+  // rewrites the trust record so the anchor can be seen catching it. A tool
+  // like that must not exist in anything that ships, and the pattern is what
+  // makes that true the moment a script is named rather than something anybody
+  // has to remember.
+  //
+  // `tsconfig.json` still includes both, so they are typechecked and linted
+  // exactly as before — only the build output narrows.
   "extends": "./tsconfig.json",
-  "exclude": ["src/**/*.test.ts"]
+  "exclude": ["src/**/*.test.ts", "src/**/*.script.ts"]
 }
