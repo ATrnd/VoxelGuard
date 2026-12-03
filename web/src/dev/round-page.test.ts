@@ -1015,6 +1015,66 @@ describe('the log readout', () => {
     expect(lines.join(' ')).not.toContain('villain');
   });
 
+  it('describes an age check, and tells an outage apart from a young player', async () => {
+    answering({
+      entries: [
+        entry(1, {
+          kind: 'age-verification',
+          outcome: 'passed',
+          anchorTransaction: 'c'.repeat(64),
+          recordHash: 'd'.repeat(64),
+        }),
+        entry(2, { kind: 'age-verification', outcome: 'failed', reason: 'the proof did not hold' }),
+        entry(3, {
+          kind: 'age-verification',
+          outcome: 'unavailable',
+          reason: 'the node could not be reached',
+        }),
+      ],
+      verdict: { outcome: 'intact', entries: 3 },
+    });
+    const page = mount();
+
+    page.press('refresh-log');
+    await settle();
+
+    const lines = page.logEntries();
+    expect(lines).toHaveLength(3);
+    expect(lines[0]).toContain('age check — passed');
+    expect(lines[0]).toContain('c'.repeat(64));
+    expect(lines[1]).toContain('age check — failed: the proof did not hold');
+    // The distinction the three-result outcome exists for: an unreachable node
+    // must never be shown as a player who is not old enough.
+    expect(lines[2]).toContain('age check — could not be checked');
+    expect(lines[2]).not.toContain('failed');
+  });
+
+  it('says nothing about a player when it describes an age check', async () => {
+    answering({
+      entries: [
+        entry(1, {
+          kind: 'age-verification',
+          outcome: 'passed',
+          anchorTransaction: 'c'.repeat(64),
+          recordHash: 'd'.repeat(64),
+        }),
+      ],
+      verdict: { outcome: 'intact', entries: 1 },
+    });
+    const page = mount();
+
+    page.press('refresh-log');
+    await settle();
+
+    // There is nowhere in the payload to put any of these, so the readout
+    // cannot show one. Asserted anyway, because this is the line a reader of
+    // the harness actually sees.
+    const shown = page.logEntries().join(' ');
+    expect(shown).not.toMatch(/\d{8}/);
+    expect(shown).not.toContain('dob');
+    expect(shown).not.toContain('birth');
+  });
+
   it('says a passed verification passed every check, with how many', async () => {
     answering({
       entries: [

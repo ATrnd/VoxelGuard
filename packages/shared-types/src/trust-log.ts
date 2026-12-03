@@ -43,6 +43,19 @@ type JsonValue =
 /** Fails to compile unless `T` is plain, recordable data. */
 type AssertRecordable<T extends JsonValue> = T;
 
+/** Fails to compile unless `T` is `true`. The package's only way to assert. */
+type AssertTrue<T extends true> = T;
+
+/**
+ * Every key of every member of a union.
+ *
+ * **`keyof` over a union answers only the keys its members share**, so an
+ * exact-keys assertion written with a bare `keyof` over a union of payload
+ * shapes guards nothing. The conditional makes the type distribute. See
+ * `age-proof.ts`, where the same mistake was caught by probe.
+ */
+type KeysOfEach<T> = T extends unknown ? keyof T : never;
+
 /**
  * Where an entry came from.
  *
@@ -160,6 +173,48 @@ export type DeliveryPayload =
     };
 
 /**
+ * An age check the server judged.
+ *
+ * **It names no session.** The session reference is what an unlocked feature is
+ * asked for, and this record is append-only: a value written here can never be
+ * taken back if it later turns out to unlock something. That is the same
+ * reasoning {@link DeliveryPayload} gives for leaving out a delivery's
+ * reference, and it bites harder here, because a session reference unlocks
+ * something *now* rather than one day.
+ *
+ * **It names nothing about the player either.** No date of birth — the whole
+ * point of a range proof is that the server never learns one — and no attribute
+ * value, no account address, no credential identifier. A passed check carries
+ * the request anchor's transaction and the hash of the audit record, which let a
+ * reader confirm a check happened without being shown who it was about.
+ *
+ * `failed` and `unavailable` are kept apart for the reason
+ * `@voxel-guard/shared-types`'s `AgeOutcome` keeps them apart: a node that
+ * could not be asked is not a player who is too young, and a record that
+ * conflated the two would be a record of an accusation nobody made.
+ */
+export type AgeVerificationPayload =
+  | {
+      readonly kind: 'age-verification';
+      readonly outcome: 'passed';
+      /** Where the request anchor is on chain. A public pointer. */
+      readonly anchorTransaction: string;
+      /** The hash of the audit record. Never the record. */
+      readonly recordHash: string;
+    }
+  | {
+      readonly kind: 'age-verification';
+      readonly outcome: 'failed' | 'unavailable';
+      /**
+       * Which check did not hold, or why none could be run.
+       *
+       * There is nowhere here to put a transaction or a record hash, so a check
+       * that reached no verdict can never read as one that did.
+       */
+      readonly reason: string;
+    };
+
+/**
  * What an entry is about.
  *
  * **The runtime list of these kinds is the server's, not this package's.** A
@@ -167,7 +222,8 @@ export type DeliveryPayload =
  * makes "no logic here" true rather than merely asked for. The server declares
  * the list and keeps it in step with this type by assertion.
  */
-export type LogPayload = VerificationPayload | PaymentPayload | DeliveryPayload;
+export type LogPayload =
+  VerificationPayload | PaymentPayload | DeliveryPayload | AgeVerificationPayload;
 
 /**
  * One record, and its place in the chain.
@@ -250,3 +306,20 @@ export type LogPayloadIsRecordable = AssertRecordable<LogPayload>;
 /** Compile-time proof that a verdict, and the view carrying it, survive it. */
 export type LogVerdictIsRecordable = AssertRecordable<LogVerdict>;
 export type LogViewIsRecordable = AssertRecordable<LogView>;
+
+/**
+ * Compile-time proof that an age check's entry has nowhere to put a session, a
+ * birthdate, an attribute value or an address.
+ *
+ * An exact-keys assertion over both members of the union, distributed through
+ * {@link KeysOfEach} so that it bites. The record is append-only, so this is
+ * the last place the question can be settled cheaply: once an entry has been
+ * written and hashed, a field that should not have existed cannot be removed
+ * from the entries that already carry it.
+ */
+export type AgeVerificationHoldsNothingPersonal = AssertTrue<
+  KeysOfEach<AgeVerificationPayload> extends
+    'kind' | 'outcome' | 'anchorTransaction' | 'recordHash' | 'reason'
+    ? true
+    : false
+>;

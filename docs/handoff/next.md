@@ -18,10 +18,15 @@ verification".
 The split falls where the work stops being provable without a wallet.
 Everything in the first change is probed in the failing direction with no chain
 and no extension; nothing in the second can be proved any way but by hand in a
-browser. **`age-proof-browser`'s first task is to confirm the installed
-extension honours `requestVerifiablePresentationV1` on testnet** — the one fact
-that could not be established from the documentation, and the one that would
-waste the first change if it turned out to be no.
+browser.
+
+**The precondition is met.** Checked by hand on 2026-12-03:
+`typeof window.concordium?.requestVerifiablePresentationV1` is `'function'` in
+Chrome against the installed Concordium Wallet for Web. That was the one fact
+the documentation could not settle and the one that would have wasted the first
+change. What it does not settle is the round trip — a present function can
+still refuse or answer a shape we misread — and that is what
+`age-proof-browser`'s last section is for.
 
 ## 2. `browser-reported-log`
 

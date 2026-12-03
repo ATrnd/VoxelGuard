@@ -11,33 +11,52 @@ Use the Node in `.nvmrc` (26.13.1) for every command.
 
 ## 1. The vocabulary
 
-- [ ] 1.1 Add `packages/shared-types/src/age-proof.ts` declaring
-  `AgeSessionRef` (branded, so it cannot be confused with an `OrderRef`),
+- [x] 1.1 Add `packages/shared-types/src/age-proof.ts` declaring
+  `AgeSessionRef` (branded, so no other identifier can stand in for it),
   `AgeOutcome` as the three-result union (`passed` with `anchorTransaction` and
   `recordHash` | `failed` with `reason` | `unavailable` with `reason`) and
   `GateState` (`locked` | `unlocked`), data only, exported from the package
   index. Verify `npm run typecheck` passes and the package's existing
   `AssertRecordable` proof covers every new shape.
-- [ ] 1.2 Add compile-time proofs that `failed` and `unavailable` have nowhere
+- [x] 1.2 Add compile-time proofs that `failed` and `unavailable` have nowhere
   to put a transaction or a record hash, that the outcome names exactly its
   three results so a fourth cannot be added without every reader's switch being
-  revisited, and that an `AgeSessionRef` and an `OrderRef` are not
-  interchangeable in either direction. Written as failing type aliases over the
-  package's `AssertTrue` idiom, not `// @ts-expect-error`, because the package
-  ships no JavaScript. Verify by violating each and confirming `tsc --noEmit`
-  fails on each.
-- [ ] 1.3 Add a compile-time proof that `AgeOutcome` has no field a date of
+  revisited, and that an `AgeSessionRef` accepts neither a bare string nor the
+  package's other branded identifier, in both directions. Written as failing
+  type aliases over the package's `AssertTrue` idiom, not `// @ts-expect-error`,
+  because the package ships no JavaScript. Verify by violating each and
+  confirming `tsc --noEmit` fails on each. (`OrderRef` is branded in
+  `web/src/game` and this package depends on nothing, so incompatibility with
+  it follows from the brand mechanism and is documented rather than asserted
+  here.)
+- [x] 1.3 Add a compile-time proof that `AgeOutcome` has no field a date of
   birth, an attribute value, an account address or a credential identifier
   could be placed in — an exact-keys assertion over the union's members, so
   adding one breaks the build. Verify by adding a `dob` field and confirming
   `tsc --noEmit` fails.
-- [ ] 1.4 Add the age-check entry to `packages/shared-types/src/trust-log.ts`:
+- [x] 1.4 Add the age-check entry to `packages/shared-types/src/trust-log.ts`:
   an `age-verification` payload carrying `outcome` and, on a pass,
   `anchorTransaction` and `recordHash` — with **no** session reference, date of
   birth, attribute value or address, and no field one could go in. Verify the
   server's existing assertion that its runtime list of entry kinds matches the
   type still compiles, and add a compile-time proof that the payload has
   nowhere to put a session reference.
+- [x] 1.5 Follow the new payload kind where the compiler sends it. Adding it to
+  `LogPayload` breaks three exhaustive narrowings, which is the type doing its
+  job: `server/src/log.ts`'s `PAYLOAD_KINDS` list, the branch in
+  `server/src/tamper-log.script.ts`, and `web/src/dev/round-page.ts`, which
+  narrowed to deliveries **by elimination**. Give the readout its own line —
+  naming the anchor transaction and record hash on a pass, and saying "could
+  not be checked" rather than "failed" for an outage — and narrow by kind
+  rather than by elimination. Verify `npm run typecheck` passes across every
+  workspace and that new cases in `web/src/dev/round-page.test.ts` cover all
+  three outcomes plus the absence of anything personal in the line.
+- [x] 1.6 Probe every compile-time proof in section 1 by violating it against a
+  copy of the package, not by editing tracked files. Verify all eight fire with
+  `TS2344`: `failed` gaining a transaction, `unavailable` gaining a record
+  hash, a fourth outcome result, the outcome gaining a `dob`, the session
+  losing its brand, the session's brand colliding with another identifier, and
+  the age entry gaining a session reference or an attribute value.
 
 ## 2. The claims, and what may never be asked
 
@@ -238,9 +257,11 @@ Use the Node in `.nvmrc` (26.13.1) for every command.
   one new dependency (`@concordium/browser-wallet-api-helpers` pinned at
   3.3.0, in `web`), the call to the extension's injected
   `requestVerifiablePresentationV1`, the dev-page control and readout, and the
-  by-hand live round that signs and spends. Its **first** task is to confirm in
-  a browser that the installed extension honours
-  `requestVerifiablePresentationV1` on testnet, before anything is anchored.
+  by-hand live round that signs and spends.
+- **Its precondition is already met**: on 2026-12-03,
+  `typeof window.concordium?.requestVerifiablePresentationV1` was confirmed by
+  hand to be `'function'` in Chrome against the installed Concordium Wallet for
+  Web. What remains unproven there is the round trip, not the entrypoint.
 - Archive this change once `npm run check` passes and the work has been
   reviewed. **This change has no by-hand browser step, and that is the point of
   the split**: it adds no browser surface, so there is nothing a browser could

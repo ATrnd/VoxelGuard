@@ -106,6 +106,17 @@ function tampered(payload: LogPayload): { readonly payload: LogPayload; readonly
       return { payload: { ...payload, order: 'tampered' }, what: "a payment's order" };
     case 'delivery':
       return { payload: { ...payload, order: 'tampered' }, what: "a delivery's order" };
+    case 'age-verification':
+      // Branches again on the outcome, because the two members carry different
+      // fields and there is no one string on both. A passed check's anchor
+      // transaction is the interesting thing to alter anyway: it is the part a
+      // reader would go to the chain to check.
+      return payload.outcome === 'passed'
+        ? {
+            payload: { ...payload, anchorTransaction: 'tampered' },
+            what: 'the anchor transaction of an age check',
+          }
+        : { payload: { ...payload, reason: 'tampered' }, what: "an age check's reason" };
   }
 }
 

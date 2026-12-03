@@ -73,16 +73,25 @@ by mistake.
 
 ### Requirement: A session reference is distinct from every other reference
 
-An age-check session's reference SHALL be a distinct type in the shared
-vocabulary, so that an order reference, a delivery reference or a transaction
-cannot be passed where a session is expected.
+An age-check session's reference SHALL be a distinctly branded type in the
+shared vocabulary, so that no other identifier and no bare string can be passed
+where a session is expected. Because every identifier that crosses between the
+browser and the server is branded, a reference for an order, a delivery or a
+transaction is then incompatible with it by construction.
 
-#### Scenario: Passing an order reference as a session
+#### Scenario: Passing a bare string as a session
 
-- **WHEN** an order reference is used where a session reference is expected
+- **WHEN** a plain string is used where a session reference is expected
 - **THEN** it fails to compile
 
-#### Scenario: Passing a session reference as an order
+#### Scenario: Passing another branded identifier as a session
 
-- **WHEN** a session reference is used where an order reference is expected
+- **WHEN** another branded identifier from the shared vocabulary is used where
+  a session reference is expected
+- **THEN** it fails to compile
+
+#### Scenario: Passing a session reference as another identifier
+
+- **WHEN** a session reference is used where another branded identifier is
+  expected
 - **THEN** it fails to compile

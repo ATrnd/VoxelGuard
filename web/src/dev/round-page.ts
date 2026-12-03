@@ -175,13 +175,28 @@ function describeEntryPayload(payload: LogEntry['payload']): string {
         : '';
     return `payment ${payload.order} — ${payload.outcome}${transaction}`;
   }
-  if (payload.what === 'served') {
-    return `delivery ${payload.order} — served, ${payload.form}`;
+  if (payload.kind === 'delivery') {
+    if (payload.what === 'served') {
+      return `delivery ${payload.order} — served, ${payload.form}`;
+    }
+    if (payload.what === 'kept') {
+      return `delivery ${payload.order} — kept`;
+    }
+    return `delivery ${payload.order} — ${payload.what}: ${payload.reason}`;
   }
-  if (payload.what === 'kept') {
-    return `delivery ${payload.order} — kept`;
+  // Narrowed by kind rather than by elimination, which is what the delivery
+  // branch above used to do. A fourth entry kind broke that, and it should
+  // have: a readout that silently stopped describing one kind of entry is a
+  // readout that lies about the record by omission.
+  if (payload.outcome === 'passed') {
+    return `age check — passed, anchor ${payload.anchorTransaction}, record ${payload.recordHash}`;
   }
-  return `delivery ${payload.order} — ${payload.what}: ${payload.reason}`;
+  // Says "could not be checked" for an outage rather than anything about an
+  // age, because the whole reason the outcome has three results is that a node
+  // which could not be asked is not a player who is too young.
+  return payload.outcome === 'unavailable'
+    ? `age check — could not be checked: ${payload.reason}`
+    : `age check — failed: ${payload.reason}`;
 }
 
 /** One line per entry: where it sits, where it came from, what it says. */

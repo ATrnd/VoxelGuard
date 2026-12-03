@@ -1,3 +1,4 @@
+export type { AgeOutcome, AgeSessionRef, GateState } from './age-proof.js';
 export type { Branded } from './branded.js';
 export type { DeliveryAnswer, DeliveryRequest, ServedDelivery } from './delivery.js';
 export type { AgentTokenId } from './ids.js';
@@ -10,6 +11,7 @@ export type {
 } from './protocol.js';
 export type { Anchor, AnchorFacts, AnchorStanding, LogReadout } from './trust-anchor.js';
 export type {
+  AgeVerificationPayload,
   DeliveryPayload,
   LogEntry,
   LogPayload,

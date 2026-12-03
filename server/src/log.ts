@@ -107,7 +107,7 @@ const UNWRITABLE = 'the log could not be written';
  * is what keeps the two in step: add a payload kind to the type without adding
  * it here and this file stops compiling.
  */
-const PAYLOAD_KINDS = ['verification', 'payment', 'delivery'] as const;
+const PAYLOAD_KINDS = ['verification', 'payment', 'delivery', 'age-verification'] as const;
 
 /** Fails to compile if the list above and {@link LogPayload} disagree. */
 type KindsAreExhaustive = LogPayload['kind'] extends (typeof PAYLOAD_KINDS)[number]

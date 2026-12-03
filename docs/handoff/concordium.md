@@ -158,3 +158,11 @@ not from memory. **Nothing here has been run against the chain yet.**
   `@concordium/browser-wallet-api-helpers@3.3.0`, whose peer range is
   `@concordium/web-sdk ^12.0.2` against our 12.1.0.
   `requestVerifiablePresentationV1` arrived in its 3.2.0.
+- **The extension really does expose it — checked by hand on 2026-12-03.** In
+  Chrome, against the installed Concordium Wallet for Web,
+  `typeof window.concordium?.requestVerifiablePresentationV1` is `'function'`.
+  This was the one fact the documentation could not settle, and it is now
+  settled: the V1 entrypoint exists on the wallet a player actually has.
+  **It is the presence of a function and not a round trip** — whether the
+  extension answers a real anchored request with a usable presentation, from a
+  real testnet identity, is still unproven and waits on the full by-hand round.

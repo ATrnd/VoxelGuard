@@ -249,12 +249,21 @@ error.
   is the protocol's wait, not ours, and it is better spent as a clear server
   wait than as a wallet refusal. The UI copy for it belongs to
   `age-proof-browser`.
-- **The extension may not implement `requestVerifiablePresentationV1` in the
-  version the player has.** → Unverifiable from here: it is declared in
-  `@concordium/browser-wallet-api-helpers@3.3.0` and arrived in its 3.2.0, but
-  which published extension build honours it can only be found in a browser.
-  **This is the first thing `age-proof-browser` must check, before anything is
-  anchored**, because every task in this change is wasted if the answer is no.
+- **~~The extension may not implement `requestVerifiablePresentationV1`.~~
+  Confirmed by hand on 2026-12-03**: in Chrome, against the installed
+  Concordium Wallet for Web,
+  `typeof window.concordium?.requestVerifiablePresentationV1` is `'function'`.
+  So the entrypoint this whole change is built around exists on the wallet a
+  player actually has, and the risk that every task here was wasted is closed.
+
+  **What that finding does not yet establish**, and the distinction matters: it
+  is the presence of a function, not a round trip. Whether the extension
+  returns a usable V1 presentation for a real anchored request, against a real
+  testnet identity, with a statement it accepts, is still unproven and can only
+  be proven by the full by-hand round in `age-proof-browser`. A present
+  function can still refuse, time out, or answer a shape we misread. →
+  Mitigated only by that round; nothing here should be read as more settled
+  than it is.
 - **A verified proof says nothing about who holds the credential.** → Correct
   and intended: two players sharing one identity both pass. An age gate is a
   claim about an attribute, never an identity, and the spec says so rather than

@@ -101,6 +101,12 @@ after it can be proved any other way than by hand in a browser.
   outcome, of a gate's state and of the new log entry SHALL be defined once in
   the shared vocabulary, because the server writes them and the browser reads
   them.
+- `dev-round-page`: the harness's log readout SHALL describe every payload kind
+  the record's vocabulary allows, SHALL tell an age check that reached no
+  judgement apart from one that failed, and SHALL show nothing personal. Added
+  during section 1 rather than planned: the readout narrowed to deliveries *by
+  elimination*, so a fourth payload kind broke its compile — correctly, and the
+  fix is a behaviour worth writing down rather than a line quietly added.
 
 ## Impact
 
