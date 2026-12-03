@@ -31,44 +31,44 @@ key; section 5 spends real CCD and is gated.
 
 ## 2. The bytes
 
-- [ ] 2.1 Add `server/src/anchor-bytes.ts` with a pure builder from
+- [x] 2.1 Add `server/src/anchor-bytes.ts` with a pure builder from
   `AnchorFacts` to `Uint8Array`: UTF-8 JSON, fixed key order `v, seq, hash,
   prev`, `prev` omitted when absent, and a refusal when the bytes exceed
   `MAX_REGISTER_DATA_BYTES = 256` that says the bytes were too long. Verify in
   `server/src/anchor-bytes.test.ts`.
-- [ ] 2.2 Pin the byte length as a literal: a test asserting **167** bytes for
+- [x] 2.2 Pin the byte length as a literal: a test asserting **167** bytes for
   a five-digit position with a predecessor and **89** for a first anchor, so
   the headroom under 256 is a proven number rather than an estimate; and a
   test that an over-long value is refused with nothing submitted. Verify both
   tests pass.
-- [ ] 2.3 Probe that the bytes name nothing that unlocks anything: a test that
+- [x] 2.3 Probe that the bytes name nothing that unlocks anything: a test that
   the built bytes contain no order reference even when the record's latest
   entry carries one, and that `AnchorFacts` has no field an order reference
   could be put in. Verify the test reads the bytes as text and asserts the
   absence.
-- [ ] 2.4 Add a reader that parses those bytes back into `AnchorFacts`,
+- [x] 2.4 Add a reader that parses those bytes back into `AnchorFacts`,
   rejecting anything that is not the shape we write — wrong version, missing
   field, unknown field. Verify a round-trip test and one rejection test per
   failure mode in `server/src/anchor-bytes.test.ts`.
 
 ## 3. The standing, with no chain in sight
 
-- [ ] 3.1 Add `server/src/anchor-standing.ts`: one pure function from
+- [x] 3.1 Add `server/src/anchor-standing.ts`: one pure function from
   `(entries, indexedAnchor | none, bytesOnChain | unavailable)` to
   `AnchorStanding`, with no I/O. Verify `server/src/anchor-standing.test.ts`
   covers `none`, `anchored` with the count beyond, `unconfirmed` carrying a
   reason, and that `unconfirmed` never claims either way.
-- [ ] 3.2 Probe `contradicted` in the failing direction: the rehashed-suffix
+- [x] 3.2 Probe `contradicted` in the failing direction: the rehashed-suffix
   case from `server/src/log-chain.test.ts:292` must come out `contradicted`
   while `verifyChain` still reports `intact`; a record shorter than its anchor
   must come out `contradicted`; and an index line whose chain bytes name a
   different hash must come out `contradicted`, not `unconfirmed`. Verify all
   three tests pass.
-- [ ] 3.3 Probe that an anchor proves only its prefix: an anchor at entry 4
+- [x] 3.3 Probe that an anchor proves only its prefix: an anchor at entry 4
   with a record of 7 reports `anchored` at 4 with 3 beyond, and a break at
   entry 6 leaves the standing `anchored` at 4 while the verdict reports the
   break. Verify both tests pass.
-- [ ] 3.4 Add `server/src/anchor-index.ts` over `server/.anchors.jsonl` —
+- [x] 3.4 Add `server/src/anchor-index.ts` over `server/.anchors.jsonl` —
   append-only, one line per confirmed anchor, newest last, `latest()` and
   `append()`, an unreadable file reported as an outage and never as no
   anchors, path derived from the module's own location like `LOG_PATH`. Verify

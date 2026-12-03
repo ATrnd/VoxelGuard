@@ -20,6 +20,14 @@ build/
 # `web/src/dev/README.md`.
 .log.jsonl*
 
+# the index of anchors written to the chain: one line per anchor the chain
+# confirmed. Local runtime state, and deliberately *not* evidence — whoever can
+# edit the record can edit this beside it, which is why a standing is decided
+# from the bytes on chain and never from this file. What it holds is a way of
+# finding anchors, and each anchor names the one before it, so losing this
+# costs the index and not the anchors.
+.anchors.jsonl*
+
 # reports, one per order, local runtime state — the agent's as it produced
 # them and the server's as it bought them. Kept so a retry returns the same
 # bytes, and because buying one again costs money. Not the repository's, and
