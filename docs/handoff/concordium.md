@@ -95,3 +95,66 @@ agent 1309's wallet.
 `3fd36b2f…13605` (from the dev page) and `775fcf9f…e946` (a by-hand live
 check): both finalized, each one `TokenTransfer` of 250000 EUDemo from the
 player to agent 1309's own wallet.
+
+## Age verification (researched 2026-12-03, nothing built)
+
+Every fact below was read from the current docs or from the installed package,
+not from memory. **Nothing here has been run against the chain yet.**
+
+- **Two proof generations, and the wallet decides which.** Read from
+  `@concordium/verification-web-ui@0.2.1`'s own
+  `dist/constants/walletconnect.constants.js`:
+  `request_verifiable_presentation_v1` is the **Concordium ID app**,
+  `request_verifiable_presentation` (V0, no anchor) is **Concordium Wallet
+  (CryptoX)**. The **Concordium Wallet for Web** extension speaks both over its
+  injected API — `requestVerifiablePresentation` and
+  `requestVerifiablePresentationV1` — and switches testnet/mainnet in Network
+  Settings.
+- **We take V1 from the extension.** No WalletConnect, no project id, no phone.
+  CryptoX has testnet deep-link schemes (`cryptoxtestnet`,
+  `cryptox-wc-testnet`) and the ID app's registry entry has **no testnet
+  variant**, so the ID app's testnet support is unconfirmed; the extension
+  avoids the question entirely.
+- **The whole V1 flow is already installed.** `@concordium/web-sdk@12.1.0`
+  exports it from `@concordium/web-sdk/wasm` — loaded under Node 26.13.1 and
+  confirmed present: `VerificationRequestV1` (`claimsBuilder`,
+  `createSimpleContext`, `createAnchor`, `computeAnchorHash`, `decodeAnchor`,
+  `verifyAnchor`), `VerifiablePresentationV1` (`verifyWithNode`, `verify`,
+  `revealRequestedStatements`, `noRevealRequestedStatements`) and
+  `VerificationAuditRecordV1` (`createChecked`, `createAnchor`, `verifyAnchor`).
+  No new server dependency.
+- **`createChecked` is the server's judgement**, in five steps: the contexts
+  match, the presentation verifies against the node, every credential is
+  `Active`, the request anchor is registered on chain, and the proven claims
+  match the claims that were asked for.
+- **Two `register-data` transactions per check.** The request anchor is CBOR
+  `{type: 'CCDVRA', version: 1, hash: <32 bytes>, public?}`, written **before**
+  the request reaches the wallet; the audit anchor is `CCDVAA`, written after a
+  pass. Both carry a hash and no personal data. At the measured 5.8 CCD per
+  register-data that is **about 11.6 CCD per age check**, which agrees with the
+  docs' ~€0.02 per anchor.
+- **`createAndAnchor` and `registerAnchor` are not used.** Both read
+  `getNextAccountNonce` and sign internally, outside the signing queue — the
+  nonce race the queue exists to prevent. The anchors go out as bytes from
+  `createAnchor()` through the existing queued submitter.
+- **The wallet refuses a request whose anchor is not `Finalized`**, so the
+  player waits for finalization (about 7 s, measured) before the wallet
+  prompts.
+- **`dob` is mandatory on every Individual ID**, ISO8601 `YYYYMMDD`, so a test
+  identity carries one. On testnet the identity provider is a mock and the
+  attributes are self-entered. Accounts created with the **legacy backup file**
+  cannot generate ZK proofs at all.
+- **The statement is a range proof, built by the SDK**: `addMinimumAge(18)`, so
+  no date arithmetic of ours. Nothing is ever revealed.
+- Testnet identity-provider DIDs are `did:ccd:testnet:idp:0` through `:3`;
+  the testnet chain id is `ccd:4221332d34e1694168c2a0c0b3fd0f27`.
+- **Not used, and why.** The hosted verifier
+  `https://web3id-verifier.testnet.concordium.com/v0/verify` is live but **V0
+  only**, and trusting it means trusting Concordium to verify. The
+  `concordium/credential-verification-service` Docker image does V1 with
+  anchors but **mounts an exported account private key** — a second key we do
+  not need, since the SDK does the same work in our own process.
+- **The one new dependency** is in the browser:
+  `@concordium/browser-wallet-api-helpers@3.3.0`, whose peer range is
+  `@concordium/web-sdk ^12.0.2` against our 12.1.0.
+  `requestVerifiablePresentationV1` arrived in its 3.2.0.

@@ -2,7 +2,26 @@
 
 ## 1. Age verification
 
-A real unlock gating other, locked features.
+A real unlock gating other, locked features. **Planned and split in two**; the
+researched facts behind both are in `handoff/concordium.md`, "Age
+verification".
+
+1. **`age-proof-unlock`** — proposed, nothing built. The server half: the
+   claims, the request anchored on chain before the wallet sees it, the
+   judgement with `@concordium/web-sdk` (already installed), the session gate,
+   and the trust-log entry. Nothing in it signs, submits or spends.
+2. **`age-proof-browser`** — not yet proposed. The browser half: the one new
+   dependency, the call to the extension's injected
+   `requestVerifiablePresentationV1`, the dev-page control, and the by-hand
+   live round that spends about 11.6 CCD per check.
+
+The split falls where the work stops being provable without a wallet.
+Everything in the first change is probed in the failing direction with no chain
+and no extension; nothing in the second can be proved any way but by hand in a
+browser. **`age-proof-browser`'s first task is to confirm the installed
+extension honours `requestVerifiablePresentationV1` on testnet** — the one fact
+that could not be established from the documentation, and the one that would
+waste the first change if it turned out to be no.
 
 ## 2. `browser-reported-log`
 

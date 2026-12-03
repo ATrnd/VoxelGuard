@@ -1,0 +1,249 @@
+# Tasks
+
+Seven sections. **Stop after each one** — report, `npm run check`, commit, push,
+and wait for the go-ahead, per `CLAUDE.md`.
+
+**Nothing in this change signs, submits or spends.** Every section stands the
+chain in, as the record's anchors already do in their tests. The first real
+transaction belongs to `age-proof-browser`, behind a go-ahead.
+
+Use the Node in `.nvmrc` (26.13.1) for every command.
+
+## 1. The vocabulary
+
+- [ ] 1.1 Add `packages/shared-types/src/age-proof.ts` declaring
+  `AgeSessionRef` (branded, so it cannot be confused with an `OrderRef`),
+  `AgeOutcome` as the three-result union (`passed` with `anchorTransaction` and
+  `recordHash` | `failed` with `reason` | `unavailable` with `reason`) and
+  `GateState` (`locked` | `unlocked`), data only, exported from the package
+  index. Verify `npm run typecheck` passes and the package's existing
+  `AssertRecordable` proof covers every new shape.
+- [ ] 1.2 Add compile-time proofs that `failed` and `unavailable` have nowhere
+  to put a transaction or a record hash, that the outcome names exactly its
+  three results so a fourth cannot be added without every reader's switch being
+  revisited, and that an `AgeSessionRef` and an `OrderRef` are not
+  interchangeable in either direction. Written as failing type aliases over the
+  package's `AssertTrue` idiom, not `// @ts-expect-error`, because the package
+  ships no JavaScript. Verify by violating each and confirming `tsc --noEmit`
+  fails on each.
+- [ ] 1.3 Add a compile-time proof that `AgeOutcome` has no field a date of
+  birth, an attribute value, an account address or a credential identifier
+  could be placed in — an exact-keys assertion over the union's members, so
+  adding one breaks the build. Verify by adding a `dob` field and confirming
+  `tsc --noEmit` fails.
+- [ ] 1.4 Add the age-check entry to `packages/shared-types/src/trust-log.ts`:
+  an `age-verification` payload carrying `outcome` and, on a pass,
+  `anchorTransaction` and `recordHash` — with **no** session reference, date of
+  birth, attribute value or address, and no field one could go in. Verify the
+  server's existing assertion that its runtime list of entry kinds matches the
+  type still compiles, and add a compile-time proof that the payload has
+  nowhere to put a session reference.
+
+## 2. The claims, and what may never be asked
+
+- [ ] 2.1 Add `server/src/age-claims.ts` with a pure builder from a minimum age
+  and a list of identity-provider indices to the SDK's subject claims, using
+  `VerificationRequestV1.claimsBuilder().addAccountOrIdentityClaims(...)` with
+  `addMinimumAge(age)` and `new IdentityProviderDID(network, index)`. Verify in
+  `server/src/age-claims.test.ts` that the built claims are exactly one range
+  over `dob` and nothing else, and that the issuers are the configured ones.
+- [ ] 2.2 Probe the cutoff in both directions: a holder exactly the minimum age
+  passes the range and one a day younger does not, asserted against the range
+  the builder produced with the clock injected. Verify both cases, so the
+  boundary is a proven number rather than trust in the SDK helper.
+- [ ] 2.3 Add the outbound disclosure refusal: a pure check over built claims
+  that refuses any `RevealAttribute` statement and any statement naming an
+  attribute other than `dob`, with a reason. Verify it refuses a hand-built
+  claims list containing a `RevealAttribute`, refuses one naming
+  `countryOfResidence`, and accepts what 2.1 builds — and that the refusal
+  happens with nothing submitted.
+- [ ] 2.4 Add the context builder: `createSimpleContext` with a fresh 32-byte
+  random nonce, the session reference as the connection id, a fixed resource id
+  and the human-readable string the wallet shows. Verify the nonce differs
+  between two calls, that both the nonce source and the session are injected
+  rather than reached for, and that the context carries no account address.
+- [ ] 2.5 Add the one mapping from our `Network` (`'testnet'`) to the SDK's
+  (`'Testnet'`), in one place. Verify a test asserts the mapped value against
+  the SDK's own type, so a nearly-right string fails here rather than against
+  the real chain.
+
+## 3. The request, anchored through the queue
+
+- [ ] 3.1 Add `server/src/age-proof.ts` declaring the port: `begin` answering a
+  session reference and the request to put to the wallet, and `judge` answering
+  an `AgeOutcome`. Data and types only at this stage. Verify `npm run
+  typecheck` passes and that `http.ts` could depend on this file without
+  reaching anything that knows a node exists.
+- [ ] 3.2 Build the request anchor as bytes — `VerificationRequestV1.createAnchor(context, claims)` —
+  and submit them through the existing `AnchorSubmitter` from
+  `server/src/anchor-node.ts`, unchanged. Verify in
+  `server/src/age-proof.test.ts` with a stood-in submitter that the bytes
+  submitted decode with `VerificationRequestV1.decodeAnchor` to type `CCDVRA`,
+  version 1, and a hash equal to `computeAnchorHash` of the same context and
+  claims.
+- [ ] 3.3 Probe that the anchored bytes carry nothing personal and nothing that
+  unlocks anything: a test reading the submitted bytes as bytes and asserting
+  the session reference, the resource id and any account address are absent,
+  even though the request they hash does carry the session. Verify the test
+  asserts absence over the actual submitted bytes, not over a rebuilt copy.
+- [ ] 3.4 Probe that **nothing signs outside the queue**: a test asserting the
+  module never calls `VerificationRequestV1.createAndAnchor` or
+  `VerificationAuditRecordV1.registerAnchor`, written as a source-level
+  assertion over `server/src/age-proof*.ts` so the prohibition in the
+  `trust-anchor` delta is enforced rather than remembered. Verify it fails when
+  either name is reintroduced.
+- [ ] 3.5 Add the wait for finalization: poll the submitted transaction under
+  `AGE_ANCHOR_TIMEOUT_MS`, following the shape `server/src/anchoring.ts`
+  already uses, and build the request with
+  `VerificationRequestV1.create(context, claims, transactionHash)` only once
+  finalized. Verify three cases with a stood-in chain — finalizes then the
+  request is handed out naming that transaction; accepted but not finalized and
+  no request has been handed out; deadline passed and the answer says the check
+  could not be begun with no request handed out.
+
+## 4. The judgement
+
+- [ ] 4.1 Add `server/src/age-proof-node.ts`: the real implementation holding
+  its own `ConcordiumGRPCNodeClient` — built once, for the reason
+  `anchor-node.ts` gives — and calling
+  `VerificationAuditRecordV1.createChecked(id, request, presentation, grpc, network)`.
+  Verify it is the only file in the change that imports a node client, asserted
+  by a source-level test.
+- [ ] 4.2 Map `createChecked`'s result to an `AgeOutcome`: success to `passed`
+  carrying the request anchor's transaction and the record's hash from
+  `VerificationAuditRecordV1.computeAnchorHash`; a failure to `failed` with its
+  reason; and an unreachable node to `unavailable`. Verify in
+  `server/src/age-proof.test.ts` that each maps as stated and that `failed` and
+  `unavailable` are distinguishable, so an outage is never reported as a player
+  being too young.
+- [ ] 4.3 Probe the judgement in the failing direction, one test per check
+  `createChecked` makes, with the node stood in: an altered presentation, a
+  credential the chain reports as not active, a request whose anchor the chain
+  does not hold, and a presentation proving a different statement. Verify each
+  comes out `failed` with a reason and none comes out `passed` or
+  `unavailable`.
+- [ ] 4.4 Add the inbound disclosure refusal: scan the proven statements
+  returned by `createChecked` for `type: 'AttributeValue'` and make the outcome
+  `failed` when one is present, without reading the value. Verify a test
+  supplies a presentation that verifies and proves a disclosed attribute, and
+  asserts the outcome is `failed`, that the reason says a value was disclosed,
+  and that the disclosed value appears nowhere in the outcome.
+- [ ] 4.5 Add a refusal for a proof answering a request the server did not
+  issue. Verify a test submits a presentation against a request built
+  independently and asserts it is refused with nothing asked of the chain.
+
+## 5. The audit anchor, and the record
+
+- [ ] 5.1 Write the audit anchor after a pass: bytes from
+  `VerificationAuditRecordV1.createAnchor(record)` through the same
+  `AnchorSubmitter`. Verify with a stood-in submitter that the bytes decode to
+  type `CCDVAA` with version 1 and the record's hash, that nothing is submitted
+  for a `failed` or `unavailable` outcome, and that the submitted bytes contain
+  no attribute value and no address.
+- [ ] 5.2 Probe that anchoring never decides the outcome: a submitter that
+  throws leaves the outcome `passed`, the session unlocked, and the failure
+  reported in the server's own output. Verify the test asserts all three.
+- [ ] 5.3 Add the recorder for an age check in `server/src/recording.ts`,
+  appending a `server-observed` `age-verification` entry after the answer has
+  gone out. Verify in `server/src/recording.test.ts` that a pass records the
+  outcome, the anchor transaction and the record hash; that a failure records
+  its reason with no record hash; and that an unrecordable log leaves the
+  outcome, the unlock and the answer untouched.
+- [ ] 5.4 Probe the entry for personal data: read the appended entry as text
+  after a judged check and assert no date of birth, attribute value, account
+  address, credential identifier or **session reference** appears in it. Verify
+  the test reads the written line from the record rather than the payload it
+  passed in.
+- [ ] 5.5 Probe that the age anchors stay out of the record's own anchoring: a
+  test that writing an age check's request and audit anchors leaves
+  `server/src/anchor-index.ts` unchanged and the record's standing exactly as
+  it was. Verify against a record with one confirmed head anchor and against
+  one with none.
+
+## 6. The gate
+
+- [ ] 6.1 Add `server/src/age-session-ref.ts` minting
+  `age-<UTC stamp>-<ten random base32>`, shaped as a factory as
+  `web/src/services/order-ref.ts` is, with the clock and the randomness
+  injected. Verify `server/src/age-session-ref.test.ts` asserts the format, ten
+  random characters from the base32 alphabet, that two mints differ, and the
+  unbiased `byte & 31` distribution the order-reference tests already assert.
+- [ ] 6.2 Add `server/src/age-gate.ts` holding sessions in memory: a session
+  begun, a session judged once, and the lock state. Verify in
+  `server/src/age-gate.test.ts` that an unjudged session is locked, a passed
+  one unlocked, a failed one locked, an `unavailable` one locked, and a
+  reference never minted locked rather than refused.
+- [ ] 6.3 Probe the gate in the failing direction: a second proof for a judged
+  session is refused and the outcome already reached stands, in both directions
+  — a failing proof cannot undo a pass and a passing proof cannot undo a
+  failure; and one session's pass does not unlock another. Verify each as its
+  own test.
+- [ ] 6.4 Add the in-flight cap: refuse to begin while `AGE_MAX_CHECKS_IN_FLIGHT`
+  begun checks are unjudged, saying too many are in flight and submitting
+  nothing. Verify three cases — at the cap it is refused with nothing
+  submitted, judging one frees room, and a fresh gate begins.
+- [ ] 6.5 Probe that an unlock is never written down: a test asserting that
+  after a pass, nothing the server persists contains the session reference or
+  any unlock, and that a freshly built gate reports that same reference locked.
+  Verify both halves.
+
+## 7. The settings, the routes, and the wiring
+
+- [ ] 7.1 Add the four settings to `server/src/config.ts` —
+  `AGE_MINIMUM_YEARS`, `AGE_IDENTITY_PROVIDERS`, `AGE_ANCHOR_TIMEOUT_MS`,
+  `AGE_MAX_CHECKS_IN_FLIGHT` — each required, each range-checked, refusing to
+  start by naming the setting and never a value. Verify in
+  `server/src/config.test.ts`: one case per setting absent, a minimum age out
+  of range, an empty identity-provider list refused with the reason that a
+  check accepting no issuer can only fail, and a test asserting no refusal
+  message contains a value that was given.
+- [ ] 7.2 Add all four to `.env.example` with placeholders and the reasoning
+  each needs — in particular why the anchor timeout is its own setting and not
+  a reuse of `CCD_ANCHOR_FINALIZATION_TIMEOUT_MS`. Verify the existing test
+  that every setting the server reads appears in the tracked example file still
+  passes.
+- [ ] 7.3 Add `POST /age-check/begin` to `server/src/http.ts`, answering the
+  minted session and the request, and ignoring anything the body proposes.
+  Verify in `server/src/http.test.ts`: a plain begin answers a session and a
+  request; a body naming a session of the caller's choosing is answered with
+  the server's own; a chain that will not finalize answers that the check could
+  not be begun with no session handed out; and the cap is reported as such.
+- [ ] 7.4 Add `POST /age-check/finish`, judging the proof and answering the
+  outcome. Verify: a good proof answers `passed`; a body with no proof is
+  refused saying what was missing and with nothing asked of the chain; a
+  session the server never minted is refused with nothing asked of the chain; a
+  claimed outcome of `passed` on a proof that does not hold still answers
+  `failed`; and a session finished twice is refused.
+- [ ] 7.5 Add `POST /age-check/state`, answering locked or unlocked for a
+  session, and never putting the session in a URL. Verify: an unjudged session
+  is locked, a passed one unlocked, and a reference never minted is answered
+  **identically** to a minted-but-unjudged one, so nothing leaks which
+  references exist.
+- [ ] 7.6 Wire the parts in `server/src/index.ts` and `startup.ts` the way the
+  anchor parts are wired, all behind the port, and check the whole flow end to
+  end with the chain stood in. Verify `server/src/startup.test.ts` covers a
+  begin-then-finish-then-state round that unlocks, a server with no age parts
+  wired reporting every session locked, and `npm run check` passing with no
+  transaction signed or submitted anywhere in the suite.
+- [ ] 7.7 Record the change in `docs/handoff/` — `status.md` for the capability
+  table and test count, `obligations.md` for the two items this sharpens (the
+  dedicated anchor account now covering age anchors, and the in-flight cap not
+  being a defence against a determined caller), and `next.md` for
+  `age-proof-browser`. Verify each file reads correctly against what was built,
+  not against what was planned.
+
+## Workflow follow-up
+
+- `age-proof-browser` is the next change and is **not** part of this one: the
+  one new dependency (`@concordium/browser-wallet-api-helpers` pinned at
+  3.3.0, in `web`), the call to the extension's injected
+  `requestVerifiablePresentationV1`, the dev-page control and readout, and the
+  by-hand live round that signs and spends. Its **first** task is to confirm in
+  a browser that the installed extension honours
+  `requestVerifiablePresentationV1` on testnet, before anything is anchored.
+- Archive this change once `npm run check` passes and the work has been
+  reviewed. **This change has no by-hand browser step, and that is the point of
+  the split**: it adds no browser surface, so there is nothing a browser could
+  show that a test does not. The step `CLAUDE.md` requires falls to
+  `age-proof-browser`, where it is the whole of the last section and where a
+  stand-in and the real wallet can genuinely disagree.
