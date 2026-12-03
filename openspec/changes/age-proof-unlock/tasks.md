@@ -136,34 +136,48 @@ Use the Node in `.nvmrc` (26.13.1) for every command.
 
 ## 4. The judgement
 
-- [ ] 4.1 Add `server/src/age-proof-node.ts`: the real implementation holding
+- [x] 4.1 Add `server/src/age-proof-node.ts`: the real implementation holding
   its own `ConcordiumGRPCNodeClient` — built once, for the reason
   `anchor-node.ts` gives — and calling
   `VerificationAuditRecordV1.createChecked(id, request, presentation, grpc, network)`.
   Verify it is the only file in the change that imports a node client, asserted
   by a source-level test.
-- [ ] 4.2 Map `createChecked`'s result to an `AgeOutcome`: success to `passed`
-  carrying the request anchor's transaction and the record's hash from
-  `VerificationAuditRecordV1.computeAnchorHash`; a failure to `failed` with its
-  reason; and an unreachable node to `unavailable`. Verify in
-  `server/src/age-proof.test.ts` that each maps as stated and that `failed` and
-  `unavailable` are distinguishable, so an outage is never reported as a player
-  being too young.
-- [ ] 4.3 Probe the judgement in the failing direction, one test per check
-  `createChecked` makes, with the node stood in: an altered presentation, a
-  credential the chain reports as not active, a request whose anchor the chain
-  does not hold, and a presentation proving a different statement. Verify each
-  comes out `failed` with a reason and none comes out `passed` or
-  `unavailable`.
-- [ ] 4.4 Add the inbound disclosure refusal: scan the proven statements
-  returned by `createChecked` for `type: 'AttributeValue'` and make the outcome
-  `failed` when one is present, without reading the value. Verify a test
-  supplies a presentation that verifies and proves a disclosed attribute, and
-  asserts the outcome is `failed`, that the reason says a value was disclosed,
-  and that the disclosed value appears nowhere in the outcome.
-- [ ] 4.5 Add a refusal for a proof answering a request the server did not
-  issue. Verify a test submits a presentation against a request built
-  independently and asserts it is refused with nothing asked of the chain.
+- [x] 4.2 Map the result to an `AgeOutcome`, in `server/src/age-judging.test.ts`.
+  **A straight mapping is wrong and this is the heart of the section**:
+  `createChecked` answers the same shape for a bad proof and for a node it could
+  not reach, because its anchor check and claims check each catch their own
+  network errors. So the node is asked whether it is answering *before* judging
+  and *again* after any rejection, under our own deadline. Not answering either
+  time, slower than the deadline, or a throw of any kind maps to `unavailable`;
+  only a rejection the node was demonstrably present for maps to `failed`. A
+  pass carries the request anchor's transaction and
+  `VerificationAuditRecordV1.computeAnchorHash`. Verify the same library
+  rejection produces `failed` with the node up and `unavailable` with it down —
+  the one assertion a straight mapping would fail.
+- [x] 4.3 Probe the judgement in the failing direction, one case per check
+  `createChecked` makes: an altered presentation, a credential the chain reports
+  as not active, a request whose anchor the chain does not hold, and a
+  presentation proving a different statement. Verify each comes out `failed`,
+  none comes out `passed` or `unavailable`, and each is still told apart from
+  the same cause with a dead node. **What this proves is ours and not the
+  library's**: that the server calls each of these a failure rather than an
+  outage. That the library *detects* them needs a real wallet and a real node,
+  which is the by-hand round in `age-proof-browser`.
+- [x] 4.4 Add the inbound disclosure refusal: scan the statements the
+  presentation *proved* — `type: 'AttributeValue'`, which is what a disclosure
+  arrives as, not the `RevealAttribute` a request asks with — and make the
+  outcome `failed`, without reading the value. Verify the outcome is `failed`,
+  that neither the value nor even the tag survives into it, and that it carries
+  no transaction or record hash. **Today the library would also reject this** as
+  a statement mismatch against our range-only request; the check stays because
+  the guarantee should not rest on another library's comparison staying exactly
+  this strict, and `disclosedIn` is tested independently of it.
+- [ ] 4.5 **Moved to §6 and §7, where issued requests are remembered.** Judging
+  is handed the request, so there is no "request the server did not issue" for
+  it to detect — the lookup that makes that case possible is the gate's, and the
+  refusal with nothing asked of the chain belongs to the route. Recorded here
+  rather than quietly dropped; the `age-proof` spec does not say which section
+  owns it.
 
 ## 5. The audit anchor, and the record
 
@@ -195,6 +209,10 @@ Use the Node in `.nvmrc` (26.13.1) for every command.
 
 ## 6. The gate
 
+- [ ] 6.0 Carry over §4.5: the gate remembers the request each session was
+  begun with, so a proof answering a request the server did not issue has
+  something to be refused against. Verify a presentation submitted for a session
+  the gate never began is refused with nothing asked of the chain.
 - [ ] 6.1 Add `server/src/age-session-ref.ts` minting
   `age-<UTC stamp>-<ten random base32>`, shaped as a factory as
   `web/src/services/order-ref.ts` is, with the clock and the randomness

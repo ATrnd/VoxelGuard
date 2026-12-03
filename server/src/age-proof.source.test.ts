@@ -84,21 +84,53 @@ describe('the age check', () => {
     }
   });
 
-  it('holds no node client, so nothing in it can reach the chain directly', async () => {
+  it('holds a node client in exactly one file', async () => {
+    const modules = await ageModules();
+    const holding: string[] = [];
+
+    for (const name of modules) {
+      const code = withoutComments(await readFile(`${SRC}${name}`, 'utf8'));
+      if (code.includes('web-sdk/nodejs') || code.includes('ConcordiumGRPCNodeClient')) {
+        holding.push(name);
+      }
+    }
+
+    // Exactly one, named: the exemption must not quietly widen, and it must
+    // not cover a file that no longer needs it either. Everything else in the
+    // age check reaches the chain through a seam, which is what makes the
+    // mapping that must never call an outage a failure testable with no
+    // network at all.
+    expect(holding).toEqual(['age-proof-node.ts']);
+  });
+
+  it('decides nothing about an outcome in the file that holds the client', async () => {
+    const code = withoutComments(await readFile(`${SRC}age-proof-node.ts`, 'utf8'));
+
+    // The judgement of what a result *means* lives behind the seam. If this
+    // file started answering outcomes, the rule that an unreachable node is
+    // never a failed proof would stop being covered by a test.
+    //
+    // Matched as `outcome: '…'` rather than as the bare words: this file does
+    // read the *library's* `result.type === 'failed'`, which is a different
+    // thing entirely and is exactly what it is here to translate. A blunter
+    // assertion caught that and would have been wrong.
+    for (const outcome of ['passed', 'failed', 'unavailable']) {
+      expect(code, `age-proof-node.ts must not answer an outcome`).not.toContain(
+        `outcome: '${outcome}'`,
+      );
+    }
+  });
+
+  it('passes on no library or node message as a reason', async () => {
     const modules = await ageModules();
 
     for (const name of modules) {
       const code = withoutComments(await readFile(`${SRC}${name}`, 'utf8'));
 
-      // `age-proof-node.ts` is the one file allowed a client, and it does not
-      // exist yet — it arrives with the judgement. Until then nothing here
-      // should know a node exists, which is what makes every path above
-      // testable with no network.
-      if (name === 'age-proof-node.ts') {
-        continue;
-      }
-      expect(code, `${name} must not hold a node client`).not.toContain('web-sdk/nodejs');
-      expect(code, `${name} must not hold a node client`).not.toContain('ConcordiumGRPCNodeClient');
+      // A library error can carry a block hash, a credential identifier or an
+      // address, and a reason reaches a browser and an append-only record. So
+      // reasons are written by us, and nothing reads `.message` off an error.
+      expect(code, `${name} must not pass on an error message`).not.toContain('.message');
     }
   });
 });
