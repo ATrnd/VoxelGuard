@@ -172,20 +172,23 @@ is not a go-ahead for the next. About **11.6 CCD per check** (a request anchor
 and, on a pass, an audit anchor), and a session is judged once, so **every retry
 is a new check and a new fee**.
 
-- [ ] 4.0 ⚠ **Preconditions, spending nothing.** Report the facilitator's CCD
-  balance, that `AGE_MINIMUM_YEARS` and `AGE_IDENTITY_PROVIDERS` are set (by
-  name and status, never by value), and that the operator has a testnet identity
-  in the extension with a date of birth at least the minimum age ago.
+- [x] 4.0 ⚠ **Preconditions, spending nothing — met and confirmed on
+  2026-12-04.** The facilitator holds **19,927.86 CCD**, read by
+  `npm run preflight:anchor`, which budgets **5 anchors** and is far more than
+  §4.2 and §4.3 together need. All five `AGE_*` settings are **set** — reported
+  by name and status, never by value: `AGE_MINIMUM_YEARS`,
+  `AGE_IDENTITY_PROVIDERS`, `AGE_ANCHOR_TIMEOUT_MS`, `AGE_SESSION_TTL_MS`,
+  `AGE_MAX_CHECKS_IN_FLIGHT`. The operator confirms a testnet identity in the
+  extension with a date of birth more than 18 years ago.
 
-  **Also report which way 4.3 will be run**, because it needs an identity that
-  *cannot* meet the age and the operator may not have one. Two ways, and the
-  second is the fallback: a second identity a day too young, or — with no such
-  identity — `AGE_MINIMUM_YEARS` raised to **120 for that round only**, which no
-  real identity can meet. The fallback changes a required setting, so 4.3 owns
-  restoring it to 18 and confirming the restore; see there.
+  **The pre-flight's one `NOT ready` line is about the merchant agent**, which
+  no age check involves — it is the paid round's precondition, not this one. The
+  record stands at 18 entries, `intact`, anchored up to 18 with nothing beyond.
 
-  Verify by reporting all of it to the operator and **stopping for a
-  go-ahead** — nothing below runs until each is confirmed.
+  **4.3 will be run the fallback way**: `AGE_MINIMUM_YEARS` raised to **120 for
+  that round only**, since no second, too-young identity is to hand. No real
+  identity can meet 120, so the refusal is genuine rather than simulated. 4.3
+  owns restoring it to 18 and confirming the restore; see there.
 - [x] 4.1 ⚠ **SPENT ~11.6 CCD across two attempts — one of them wasted, and
   that waste is the finding.** Run by hand on 2026-12-04.
 

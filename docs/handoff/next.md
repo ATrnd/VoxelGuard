@@ -30,13 +30,13 @@ verification".
    anchor and, this time, an audit anchor after the pass. It needs a go-ahead of
    its own, as every task in §4 does.
 
-   **§4.3, the refusal, is planned to use the `AGE_MINIMUM_YEARS=120`
-   fallback**, because no under-age testnet identity is to hand: at 120 no real
-   identity can meet the age, so a real proof is genuinely refused rather than
-   a refusal being simulated. §4.3 then restores the setting to 18, restarts,
-   and confirms the restore by beginning one further check the server accepts
-   the age for — a required setting left at 120 would silently refuse every
-   player. **To be confirmed before it runs.**
+   **§4.3, the refusal, will use the `AGE_MINIMUM_YEARS=120` fallback** —
+   confirmed by the operator in §4.0, because no under-age testnet identity is
+   to hand: at 120 no real identity can meet the age, so a real proof is
+   genuinely refused rather than a refusal being simulated. §4.3 then restores
+   the setting to 18, restarts, and confirms the restore by beginning one
+   further check the server accepts the age for — a required setting left at 120
+   would silently refuse every player.
 
    About **11.6 CCD spent so far**, on two request anchors, one of them wasted
    by the §4.1a finding.
