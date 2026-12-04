@@ -21,7 +21,9 @@ import {
   type Amount,
   type RoundRuntime,
 } from '../game/index';
+import { createAgeCheckPort, type AgeCheckPort } from '../services/age-check';
 import { createRoundRuntime } from '../services/round-runtime';
+import { createWalletPort, type WalletPort } from '../services/wallet';
 import { createDeliveryPort } from '../services/delivery';
 import { createPaymentPort } from '../services/payment';
 import { createOrderRefs, type NewOrderRef } from '../services/order-ref';
@@ -298,6 +300,17 @@ export type { NewOrderRef } from '../services/order-ref';
  */
 export type SessionParts = {
   readonly newOrderRef?: NewOrderRef;
+  /**
+   * The age check and the wallet, injected so the page can be driven without a
+   * server or an extension.
+   *
+   * Both default to the real thing. They are **not** behind a cast switch like
+   * verification and payment are: there is no stand-in for a browser extension
+   * worth having, and a harness that pretended to have one would prove nothing
+   * about the thing this exists to prove.
+   */
+  readonly ageChecks?: AgeCheckPort;
+  readonly wallet?: WalletPort;
 };
 
 /** A built runtime, and the only other things the page is allowed to hold. */
@@ -328,6 +341,20 @@ export type RoundSession = {
    * finalise where reading the record only waits for a file.
    */
   readonly anchor: AnchorAsk;
+  /**
+   * The age check, against the real server and the real wallet.
+   *
+   * No stand-in, and no switch to turn it off: there is no pretending about a
+   * wallet extension, and the whole reason the harness has this is to put a
+   * real proof through the server. With no server running, beginning a check
+   * answers that it could not be reached, which the panel then shows.
+   *
+   * Its own, longer deadline, because beginning a check waits for the chain to
+   * finalise a request anchor where reading the record only waits for a file.
+   */
+  readonly ageChecks: AgeCheckPort;
+  /** The wallet extension, or the four ways there is not one to ask. */
+  readonly wallet: WalletPort;
 };
 
 /**
@@ -413,6 +440,10 @@ export function createRoundSession(cast: Cast, parts: SessionParts = {}): RoundS
     arrivals: cast.members.map(castAgent),
     log: createLogReader({ serverUrl: serverUrl(), timeoutMs: SERVER_TIMEOUT_MS }),
     anchor: createAnchorAsk({ serverUrl: serverUrl(), timeoutMs: PAYMENT_TIMEOUT_MS }),
+    ageChecks:
+      parts.ageChecks ??
+      createAgeCheckPort({ serverUrl: serverUrl(), timeoutMs: PAYMENT_TIMEOUT_MS }),
+    wallet: parts.wallet ?? createWalletPort(),
   };
 }
 

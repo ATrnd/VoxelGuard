@@ -32,6 +32,13 @@ import {
 } from '../game/index';
 
 import {
+  canCancel,
+  createAgePanel,
+  describeStep as describeAgeStep,
+  type AgePanel,
+} from './age-panel';
+
+import {
   CAST_ROLES,
   castAgentId,
   createRoundSession,
@@ -358,6 +365,14 @@ export function mountDevRoundPage(host: HTMLElement, parts: SessionParts = {}): 
   let reading: LogReading | null = null;
   /** What the last press of the anchor control answered, if there has been one. */
   let anchoring: AnchorWriting | null = null;
+  /**
+   * The age panel, built once the panel is opened and not before.
+   *
+   * `null` until then, which is what keeps opening the harness from downloading
+   * several megabytes of proof library for somebody who came to watch a
+   * payment.
+   */
+  let agePanel: AgePanel | null = null;
 
   const castBox = element('div');
   const actionBox = element('div');
@@ -368,6 +383,7 @@ export function mountDevRoundPage(host: HTMLElement, parts: SessionParts = {}): 
   const reportBox = element('div');
   const logBox = element('div');
   const anchorBox = element('div');
+  const ageBox = element('div');
   const logEntries = element('pre');
   const activity = element('ul');
 
@@ -381,6 +397,8 @@ export function mountDevRoundPage(host: HTMLElement, parts: SessionParts = {}): 
     unresolvedBox,
     readout,
     reportBox,
+    element('p', 'the age check'),
+    ageBox,
     element('p', 'the log'),
     logBox,
     anchorBox,
@@ -388,6 +406,74 @@ export function mountDevRoundPage(host: HTMLElement, parts: SessionParts = {}): 
     element('p', 'activity'),
     activity,
   );
+
+  // --- the age check --------------------------------------------------------
+
+  /**
+   * Show where the age check has got to, and offer the one control that fits.
+   *
+   * Rewritten whole on every change, as every other readout here is: a panel
+   * that patched itself could show a wait that had already ended.
+   */
+  function renderAge(): void {
+    ageBox.dataset.age = 'panel';
+
+    if (agePanel === null) {
+      // Closed. Opening it is what starts the proof library downloading, and
+      // nothing else: no session begins and no fee is spent.
+      ageBox.replaceChildren(
+        control('open-age-check', 'open the age check', () => {
+          void openAge();
+        }),
+        element('p', 'closed — opening this loads the proof library and begins nothing'),
+      );
+      return;
+    }
+
+    const step = agePanel.step();
+    const gate = agePanel.gate();
+    const buttons: HTMLButtonElement[] = [];
+
+    if (step.step === 'ready' || step.step === 'done' || step.step === 'stopped') {
+      // A check that ended can be begun again. It will be a new session with a
+      // new anchor and a new fee, which the README says out loud.
+      buttons.push(
+        control('begin-age-check', 'prove my age', () => {
+          void beginAge();
+        }),
+      );
+    }
+    if (canCancel(step)) {
+      buttons.push(
+        control('cancel-age-check', 'cancel', () => {
+          agePanel?.cancel();
+        }),
+      );
+    }
+
+    ageBox.replaceChildren(
+      ...buttons,
+      // The step always says something. There is no state in which this is
+      // blank, which is the whole point of naming each wait.
+      element('p', `step: ${describeAgeStep(step)}`),
+      element('p', `age-restricted features: ${gate === null ? 'not asked yet' : gate}`),
+    );
+  }
+
+  /** Open the panel, which starts the library loading and nothing else. */
+  async function openAge(): Promise<void> {
+    agePanel = createAgePanel({
+      checks: session.ageChecks,
+      wallet: session.wallet,
+      changed: renderAge,
+    });
+    renderAge();
+    await agePanel.open();
+  }
+
+  async function beginAge(): Promise<void> {
+    await agePanel?.begin();
+  }
 
   // --- the log -------------------------------------------------------------
 
@@ -458,6 +544,7 @@ export function mountDevRoundPage(host: HTMLElement, parts: SessionParts = {}): 
   // --- the readouts --------------------------------------------------------
 
   function render(): void {
+    renderAge();
     const round = session.runtime.round();
     const orders = allOrders(session.runtime.orders());
     const inFlight = session.runtime.inFlight();

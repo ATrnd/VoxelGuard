@@ -51,6 +51,8 @@ type Page = {
   readonly anchorSays: () => string;
   /** The log's entries, one per line. */
   readonly logEntries: () => readonly string[];
+  /** Everything the age panel shows, one line per paragraph. */
+  readonly ageSays: () => readonly string[];
 };
 
 /**
@@ -124,6 +126,8 @@ function mountWith(parts: SessionParts): Page {
       const text = host.querySelector('[data-log="entries"]')?.textContent ?? '';
       return text === '' ? [] : text.split('\n');
     },
+    ageSays: () =>
+      [...host.querySelectorAll('[data-age="panel"] p')].map((node) => node.textContent ?? ''),
   };
 }
 
@@ -1392,5 +1396,151 @@ describe('the anchor readout', () => {
     expect(said).toContain('could not be asked to anchor');
     expect(said).not.toContain('anchored up to');
     expect(said).not.toContain('CONTRADICTED');
+  });
+});
+
+describe('the age check panel', () => {
+  const TRANSACTION = 'a'.repeat(64);
+  const RECORD_HASH = 'b'.repeat(64);
+
+  /** An age check and a wallet the page can be driven against. */
+  function ageParts(options: {
+    readonly outcome?: 'passed' | 'failed';
+    readonly wallet?: 'able' | 'absent';
+    readonly state?: 'locked' | 'unlocked';
+  }): SessionParts {
+    const passed = {
+      outcome: 'passed' as const,
+      anchorTransaction: TRANSACTION,
+      recordHash: RECORD_HASH,
+    };
+    return {
+      newOrderRef: createCountingOrderRefs(),
+      ageChecks: {
+        prepare: () => Promise.resolve(true),
+        begin: () =>
+          Promise.resolve({
+            begun: 'yes' as const,
+            session: 'age-session-1',
+            request: {} as never,
+          }),
+        finish: () =>
+          Promise.resolve({
+            judged: 'yes' as const,
+            outcome:
+              options.outcome === 'failed'
+                ? ({ outcome: 'failed', reason: 'the proof did not hold' } as const)
+                : passed,
+          }),
+        state: () => Promise.resolve({ known: 'yes' as const, state: options.state ?? 'unlocked' }),
+      },
+      wallet: {
+        ability: () => Promise.resolve(options.wallet ?? 'able'),
+        requestProof: () =>
+          Promise.resolve({ answered: 'proof' as const, presentation: {} as never }),
+      },
+    };
+  }
+
+  it('is closed until it is opened, and says opening begins nothing', () => {
+    const page = mountWith(ageParts({}));
+
+    expect(page.has('open-age-check')).toBe(true);
+    expect(page.has('begin-age-check')).toBe(false);
+    expect(page.ageSays().join(' ')).toContain('begins nothing');
+  });
+
+  it('offers the begin control once opened', async () => {
+    const page = mountWith(ageParts({}));
+
+    page.press('open-age-check');
+    await settle();
+
+    expect(page.has('begin-age-check')).toBe(true);
+    expect(page.ageSays().join(' ')).toContain('press begin');
+  });
+
+  it('shows the feature locked before a check and unlocked after a pass', async () => {
+    const page = mountWith(ageParts({ state: 'unlocked' }));
+
+    page.press('open-age-check');
+    await settle();
+    // Before: nothing has been asked, so there is nothing to claim.
+    expect(page.ageSays().join(' ')).toContain('not asked yet');
+
+    page.press('begin-age-check');
+    await settle();
+
+    expect(page.ageSays().join(' ')).toContain('passed');
+    expect(page.ageSays().join(' ')).toContain('age-restricted features: unlocked');
+  });
+
+  it('leaves the feature locked when the server says locked after a pass', async () => {
+    // What a restarted server looks like: the page shows what the server says,
+    // not what the outcome it just saw implies.
+    const page = mountWith(ageParts({ state: 'locked' }));
+
+    page.press('open-age-check');
+    await settle();
+    page.press('begin-age-check');
+    await settle();
+
+    expect(page.ageSays().join(' ')).toContain('age-restricted features: locked');
+  });
+
+  it('says no wallet is installed, and begins no check', async () => {
+    const page = mountWith(ageParts({ wallet: 'absent' }));
+
+    page.press('open-age-check');
+    await settle();
+    page.press('begin-age-check');
+    await settle();
+
+    expect(page.ageSays().join(' ')).toContain('no Concordium wallet extension');
+    expect(page.ageSays().join(' ')).toContain('Nothing was recorded on chain');
+  });
+
+  it('never shows a blank step', async () => {
+    const page = mountWith(ageParts({}));
+
+    page.press('open-age-check');
+    await settle();
+    page.press('begin-age-check');
+    await settle();
+
+    // Every paragraph the panel renders says something.
+    for (const line of page.ageSays()) {
+      expect(line.trim()).not.toBe('');
+    }
+    expect(page.ageSays().some((line) => line.startsWith('step:'))).toBe(true);
+  });
+
+  it('shows nothing about the player after a pass', async () => {
+    const page = mountWith(ageParts({ outcome: 'passed' }));
+
+    page.press('open-age-check');
+    await settle();
+    page.press('begin-age-check');
+    await settle();
+
+    // The outcome has nowhere to put a birthdate, so this is a property of the
+    // server's answer — and the panel is where one would be seen if it existed.
+    const shown = page.ageSays().join(' ');
+    expect(shown).not.toMatch(/\d{8}/);
+    expect(shown).not.toContain('dob');
+    expect(shown).not.toContain('did:ccd');
+  });
+
+  it('offers no cancel control once a check has finished', async () => {
+    const page = mountWith(ageParts({}));
+
+    page.press('open-age-check');
+    await settle();
+    page.press('begin-age-check');
+    await settle();
+
+    expect(page.has('cancel-age-check')).toBe(false);
+    // And can be begun again, which will be a new session and a new fee.
+    expect(page.has('begin-age-check')).toBe(true);
   });
 });

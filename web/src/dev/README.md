@@ -34,6 +34,59 @@ With **hold answers** on, a verification, payment or delivery waits until
 **release** is pressed, and each release frees only what is waiting at that
 moment — so the steps can be watched one at a time.
 
+### Proving an age against the real server and a real wallet
+
+**This spends real CCD, about 11.6 per check**, from the server's facilitator
+account: a request anchor before your wallet is asked, and an audit anchor after
+a pass. A session is judged once, so **every retry is a new check and a new
+fee**. Nothing in `npm run check` can reach any of this.
+
+Two things are yours to have before starting, and neither is the repo's:
+
+1. **The Concordium Wallet for Web extension**, on testnet, with a testnet
+   identity whose date of birth is at least `AGE_MINIMUM_YEARS` ago. On testnet
+   the identity provider is a mock and the attributes are self-entered, so this
+   is a form to fill in rather than a document to produce.
+2. **A funded facilitator.** The balance is visible on any explorer; the address
+   is in `docs/handoff/concordium.md`.
+
+With `npm run dev:server` and `npm run dev:web` running, open the harness and
+find **the age check**.
+
+- **open the age check** — starts the proof library downloading, which is
+  several megabytes and is why it is a separate press. It **begins no session
+  and spends nothing**: a visitor who opens this and walks away has cost the
+  facilitator nothing.
+- **prove my age** — runs the whole check. You will see four named waits, in
+  order, and never a blank panel:
+  1. _preparing the check_ — the proof library, usually already there.
+  2. _recording the request on chain_ — **several seconds.** This is the chain,
+     not the page: the wallet refuses a request whose anchor is not final, so
+     the server waits for it. This is the step that looks like a hang if you do
+     not know what it is.
+  3. _waiting for your wallet_ — approve or decline in the extension.
+  4. _checking the proof_ — the server judging it.
+- **cancel** — offered at every step **before the proof is sent**, and not
+  after. Cancelling abandons the session, which the server lets expire on its
+  own. It does **not** undo a request anchor that has already been written: that
+  transaction and its fee are on the chain for good, and the panel says so
+  rather than implying you got the fee back.
+
+Afterwards, **age-restricted features** shows `locked` or `unlocked` — asked of
+the server each time rather than worked out from the outcome, so a restarted
+server correctly shows everything locked again.
+
+What a result means:
+
+- **passed** — the server verified the proof. The feature unlocks.
+- **failed** — the proof did not hold, or the holder is not old enough.
+- **could not be checked** — the chain could not be asked. **Not** a statement
+  about your age, and worth trying again.
+- **no wallet / wallet too old / declined** — none of these is an age check
+  result at all, and each says its own thing. Nothing is spent for the first
+  two, because the wallet is asked what it can do before the server is asked
+  for anything.
+
 ### Verifying against the real server
 
 With `npm run dev:server` running, tick **verify against the real server** and

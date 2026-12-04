@@ -106,28 +106,52 @@ Use the Node in `.nvmrc` (26.13.1) for every command.
 
 ## 3. The harness flow
 
-- [ ] 3.1 Add the age-check control and the readout to
-  `web/src/dev/round-page.ts`: begin, the wallet prompt, the outcome the server
-  judged, and the feature's locked state. Verify in
-  `web/src/dev/round-page.test.ts` a whole flow against stood-in wallet and
-  service — begun, approved, judged, and the feature shown unlocked.
-- [ ] 3.2 Show the wait for the request anchor as a wait, in those words. Verify
-  three cases: waiting while the anchor has not finalised, the wait ending in a
-  request put to the wallet, and the wait ending in the server saying the check
-  could not be begun — with the harness showing that rather than waiting on.
-- [ ] 3.3 Show the feature's state before and after, so the unlock is visible as
+- [x] 3.1 Add the age-check control and the readout. **The step machine went
+  into its own module**, `web/src/dev/age-panel.ts`, rather than into
+  `round-page.ts`: four waits with a cancel at each is a state machine, and one
+  buried in a render function cannot be driven step by step in a test.
+  `round-page.ts` mounts it and the session injects the ports. Verified in both
+  places — `age-panel.test.ts` drives the machine, `round-page.test.ts` presses
+  the real controls.
+- [x] 3.2 Show **each wait as its own labelled step**, never a blank or frozen
+  panel: preparing the check while the proof library loads, recording the
+  request on chain (several seconds), waiting for the player's wallet, and
+  checking the proof. Verify every step is reached and shown in order, that no
+  state shows nothing at all, and that the step ending in the server saying the
+  check could not be begun shows that rather than waiting on.
+- [x] 3.2a Start loading the proof library **when the age panel opens**, so the
+  first click waits less. Verify that opening the panel loads the library and
+  **begins no session and spends nothing** — no route is called — and that a
+  click arriving before the load finishes still shows the preparing step rather
+  than skipping it.
+- [x] 3.2b Offer a **Cancel** control at every step **before the proof is
+  sent**, and not after. **One thing the plan did not foresee**: a cancel
+  reports what has been spent *at the moment it is pressed*, and the flow then
+  carries on far enough to learn more — a `begin` already in flight may come
+  back successful, which means the anchor is final. So a spend claim is
+  **sharpened** and never softened (`nothing` → `possibly` → `yes`), because the
+  one direction that would be a lie is telling somebody a fee was not spent
+  after telling them it might have been. Three values rather than two, since
+  two would have to lie about the middle one. Verify it is offered while preparing, while the request
+  is being recorded and while the wallet is being waited on; that cancelling
+  stops the flow and submits nothing even if the wallet answers afterwards; and
+  that it is **not** offered once the proof has gone to the server. The
+  cancelled message SHALL say the session is abandoned and will expire on its
+  own, and SHALL say that a request anchor already written **is not undone** —
+  the one claim the UI must never make.
+- [x] 3.3 Show the feature's state before and after, so the unlock is visible as
   a change. Verify locked on a fresh harness, unlocked after a pass, locked
   after a failure, and locked after an outage — with the outage saying the check
   could not be run rather than that the player is too young.
-- [ ] 3.4 Show each way a wallet can say no, in its own words. Verify: no
+- [x] 3.4 Show each way a wallet can say no, in its own words. Verify: no
   extension says so and begins no check; an extension too old says so; a
   declined request says declined and shows no outcome; a wallet that did not
   answer says that. None may read as a failed age check.
-- [ ] 3.5 Probe that the harness shows nothing about the player: a test asserting
+- [x] 3.5 Probe that the harness shows nothing about the player: a test asserting
   that after a pass nothing shown matches a date, an attribute value, an account
   address or a credential identifier. Verify it reads what the harness renders,
   not the outcome it was handed.
-- [ ] 3.6 Write the by-hand steps into `web/src/dev/README.md` — the extension,
+- [x] 3.6 Write the by-hand steps into `web/src/dev/README.md` — the extension,
   the testnet identity and its date of birth, what each control does, the ~7 s
   wait, what a pass and a failure look like, and **what it costs per attempt**.
   Verify the steps read correctly against the built harness, and that the cost

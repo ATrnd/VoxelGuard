@@ -71,6 +71,20 @@ export type AgeState =
   | { readonly known: 'no'; readonly reason: string };
 
 export type AgeCheckPort = {
+  /**
+   * Load the proof library, without beginning anything.
+   *
+   * Exists so a caller can start the download when a panel opens rather than
+   * when a control is pressed — the chunk is several megabytes and the first
+   * click should not pay for all of it. **It calls no route, mints no session
+   * and spends nothing**: it is a fetch of our own JavaScript and nothing else.
+   *
+   * Memoised, so {@link begin} reuses whatever this already loaded and a
+   * second call costs nothing. Answers whether the library is there, rather
+   * than throwing, because a caller opening a panel has nothing useful to do
+   * with an exception.
+   */
+  readonly prepare: () => Promise<boolean>;
   readonly begin: () => Promise<AgeBegun>;
   readonly finish: (
     session: string,
@@ -209,6 +223,33 @@ export function createAgeCheckPort(
   settings: AgeCheckSettings,
   load: LoadRequestReader = loadRequestReader,
 ): AgeCheckPort {
+  /**
+   * The library, loaded at most once.
+   *
+   * The promise is kept rather than the value, so two callers racing — a panel
+   * opening and a control pressed immediately after — wait on one download
+   * instead of starting two. A rejection is **not** kept: a chunk that failed
+   * once may be a dropped connection, and the next attempt should try again
+   * rather than inherit the failure for the life of the page.
+   */
+  let loading: Promise<Awaited<ReturnType<LoadRequestReader>>> | null = null;
+
+  const reader = (): Promise<Awaited<ReturnType<LoadRequestReader>>> => {
+    loading ??= load().catch((error: unknown) => {
+      loading = null;
+      throw error;
+    });
+    return loading;
+  };
+
+  const prepare = async (): Promise<boolean> => {
+    try {
+      await reader();
+      return true;
+    } catch {
+      return false;
+    }
+  };
   /** One POST, with the body as JSON and our own deadline. */
   const post = async (
     route: string,
@@ -264,18 +305,18 @@ export function createAgeCheckPort(
     }
     const session = body['session'];
 
-    // The SDK, now that there is something to rebuild. Only here, and only
-    // once a check is genuinely beginning.
-    let reader: Awaited<ReturnType<LoadRequestReader>>;
+    // The SDK, now that there is something to rebuild. Already loaded when a
+    // panel opened first, in which case this costs nothing.
+    let rebuild: Awaited<ReturnType<LoadRequestReader>>;
     try {
-      reader = await load();
+      rebuild = await reader();
     } catch {
       return { begun: 'refused', reason: REASONS.noSdk };
     }
 
     let request: VerificationRequestV1.Type;
     try {
-      request = reader.fromJSON(body['request']);
+      request = rebuild.fromJSON(body['request']);
     } catch {
       // The server answered something its own SDK cannot read back. Refused
       // rather than passed to a wallet that would refuse it less clearly.
@@ -335,5 +376,5 @@ export function createAgeCheckPort(
     return state === null ? { known: 'no', reason: REASONS.unexpected } : { known: 'yes', state };
   };
 
-  return { begin, finish, state };
+  return { prepare, begin, finish, state };
 }
