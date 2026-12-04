@@ -6,6 +6,11 @@
  * env file itself via `--env-file`, so nothing here opens a file.
  */
 
+import { createAgeAnchoring } from './age-anchoring.js';
+import { createAgeGate } from './age-gate.js';
+import { createAgeChecker } from './age-proof-node.js';
+import { createAgeJudging, createAgeRequests } from './age-proof.js';
+import { createAgeNonces } from './age-claims.js';
 import { ANCHOR_INDEX_PATH, createAnchorIndex } from './anchor-index.js';
 import { createAnchorSubmitter } from './anchor-node.js';
 import { createAnchorWriter } from './anchor.js';
@@ -75,6 +80,48 @@ if (result.outcome !== 'ok') {
     }),
   };
 
+  // The age check. Every transaction it writes — the request anchor before the
+  // wallet sees a request, and the audit anchor after a pass — goes through the
+  // *very same* signing queue the facilitator and the record's anchors use, for
+  // the same reason: one nonce, one transaction at a time, and a payment is
+  // never the one that loses.
+  //
+  // The gate holds sessions in memory and nowhere else, so a restart locks
+  // everything. A failure to anchor an audit record is reported here and never
+  // to a player: they proved their age, and a notarisation that did not go out
+  // is the server's problem.
+  const ageGate = createAgeGate({
+    maxInFlight: settings.ageMaxChecksInFlight,
+    sessionTtlMs: settings.ageSessionTtlMs,
+  });
+  const age = {
+    gate: ageGate,
+    proof: {
+      ...createAgeRequests({
+        network: settings.network,
+        minimumAge: settings.ageMinimumYears,
+        identityProviders: settings.ageIdentityProviders,
+        submitter: anchorSubmitter,
+        queue: paying.signingQueue,
+        newSession: ageGate.mint,
+        newNonce: createAgeNonces(),
+        anchorTimeoutMs: settings.ageAnchorTimeoutMs,
+      }),
+      judge: createAgeJudging({
+        checker: createAgeChecker(settings),
+        timeoutMs: settings.nodeTimeoutMs,
+        auditAnchoring: createAgeAnchoring({
+          submitter: anchorSubmitter,
+          queue: paying.signingQueue,
+          report: (message) => {
+            console.error(message);
+          },
+        }).anchor,
+      }),
+    },
+    recorder,
+  };
+
   // Anything a previous run left in flight is settled by reading the chain,
   // never by submitting again. Done before listening, so no new payment can
   // race a record that is still being resolved.
@@ -91,6 +138,7 @@ if (result.outcome !== 'ok') {
     recorder,
     trustLog,
     anchors,
+    age,
   );
 
   server.listen(settings.port, LISTEN_ADDRESS, () => {

@@ -58,6 +58,11 @@ const SETTINGS: Settings = {
   registryUrl: 'https://agent-registry-mcp.concordium.com/mcp',
   registryTimeoutMs: 15000,
   anchorFinalizationTimeoutMs: 60000,
+  ageMinimumYears: 18,
+  ageIdentityProviders: [0, 1, 2, 3],
+  ageAnchorTimeoutMs: 30000,
+  ageMaxChecksInFlight: 8,
+  ageSessionTtlMs: 900000,
   // Never used by these tests, and deliberately not key-shaped.
   playerAccount: 'the-paying-account',
   playerSigningKey: 'not-a-key',

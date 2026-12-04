@@ -77,6 +77,45 @@ export type Settings = {
    * an expectation.
    */
   readonly anchorFinalizationTimeoutMs: number;
+
+  /**
+   * The age a player must prove, in whole years.
+   *
+   * **Required, with no default.** A server that silently chose an age would
+   * enforce a policy nobody asked for, and the direction of that mistake is
+   * either letting somebody through who should not be or refusing somebody who
+   * should. Neither is a thing to guess at.
+   */
+  readonly ageMinimumYears: number;
+  /**
+   * The identity providers whose credentials an age proof may come from, by
+   * on-chain index.
+   *
+   * **Required, and never empty.** An empty list is a check that accepts no
+   * issuer, which can only ever fail — so refusing to start says so once
+   * rather than failing every player who has a valid identity.
+   */
+  readonly ageIdentityProviders: readonly number[];
+  /**
+   * How long to wait for an age check's request anchor to finalise.
+   *
+   * Its own setting rather than a reuse of
+   * {@link Settings.anchorFinalizationTimeoutMs}, because the two waits differ
+   * in kind: the record's anchor is fire-and-forget and can afford a minute,
+   * whereas a player is watching this one and cannot be shown a request until
+   * it is done.
+   */
+  readonly ageAnchorTimeoutMs: number;
+  /**
+   * How many begun age checks may be unjudged at once.
+   *
+   * A limit, so it falls back to a limit. See
+   * `DEFAULT_AGE_MAX_CHECKS_IN_FLIGHT` below for why an absent setting
+   * must never mean no limit here.
+   */
+  readonly ageMaxChecksInFlight: number;
+  /** How long an age-check session lives. Also a limit, also finite. */
+  readonly ageSessionTtlMs: number;
 };
 
 /**
@@ -119,6 +158,62 @@ const DEFAULT_NODE_TIMEOUT_MS = 5000;
  * timeout because this one waits for a block, not for an answer.
  */
 const DEFAULT_ANCHOR_FINALIZATION_TIMEOUT_MS = 60000;
+
+/**
+ * How long to wait for an age check's request anchor when no limit is given.
+ *
+ * Half the record's, because the two waits differ in kind rather than in
+ * degree: the record's anchor is written after an answer has already gone out
+ * and nobody is waiting on it, whereas no request can be put to a wallet until
+ * this one finishes, so a player is watching it. A register-data transaction
+ * was measured finalising in about 7 s, so 30 s is the point at which the
+ * server stops waiting rather than an expectation.
+ */
+const DEFAULT_AGE_ANCHOR_TIMEOUT_MS = 30000;
+
+/**
+ * How many begun age checks may be unjudged at once, when nothing says so.
+ *
+ * **Finite, and that is the point.** An absent setting is the case most likely
+ * to occur, and it is the one case where falling back to no limit would be
+ * worst: beginning a check costs a transaction fee, so an unbounded default
+ * means a stuck browser can spend the whole fee balance. Eight is generous for
+ * one local player and small enough that the damage is a few CCD.
+ *
+ * Exported because `age-gate.ts` needs the same number when it is built
+ * without settings, which its own tests do. One number read in two places
+ * rather than two numbers that can disagree about what "default" means.
+ */
+export const DEFAULT_AGE_MAX_CHECKS_IN_FLIGHT = 8;
+
+/**
+ * How long an age-check session lives, when nothing says so.
+ *
+ * Fifteen minutes: long enough that a player can find their wallet, read the
+ * request and approve it without being hurried, and short enough that the
+ * gate's map cannot grow for an afternoon. Finite for the same reason as the
+ * cap above — a default of "for ever" would make the expiry decorative.
+ */
+export const DEFAULT_AGE_SESSION_TTL_MS = 15 * 60 * 1000;
+
+/**
+ * Whether a list of identity provider indices is one.
+ *
+ * Whole numbers separated by commas, at least one, each inside the range the
+ * chain uses for an index. An empty list is refused here rather than accepted
+ * and discovered later, because a check that accepts no issuer can only fail.
+ */
+function isIdentityProviderList(value: string): boolean {
+  const parts = value.split(',').map((part) => part.trim());
+  return (
+    parts.length > 0 && parts.every((part) => /^\d+$/.test(part) && Number(part) <= 4294967295)
+  );
+}
+
+/** The same list, as numbers. Only ever called on a value `isIdentityProviderList` accepted. */
+function identityProvidersFrom(value: string): readonly number[] {
+  return value.split(',').map((part) => Number(part.trim()));
+}
 
 /** The agent registry's MCP endpoint, when none is given. */
 const DEFAULT_REGISTRY_URL = 'https://agent-registry-mcp.concordium.com/mcp';
@@ -324,6 +419,43 @@ export function readSettings(env: Environment): ConfigResult {
     DEFAULT_ANCHOR_FINALIZATION_TIMEOUT_MS,
   );
 
+  // The age check. The two an operator must choose are required; every setting
+  // that expresses a *limit* is optional and falls back to a finite value,
+  // because an absent limit must never mean no limit.
+  const ageMinimumYears = readNumber(
+    env,
+    'AGE_MINIMUM_YEARS',
+    'a whole number of years between 1 and 120',
+    { min: 1, max: 120 },
+  );
+  const ageIdentityProviders = readText(
+    env,
+    'AGE_IDENTITY_PROVIDERS',
+    'one or more identity provider indices, whole numbers separated by commas, such as 0,1,2,3',
+    isIdentityProviderList,
+  );
+  const ageAnchorTimeoutMs = readNumber(
+    env,
+    'AGE_ANCHOR_TIMEOUT_MS',
+    `a whole number of milliseconds between 1 and 300000 (default ${String(DEFAULT_AGE_ANCHOR_TIMEOUT_MS)})`,
+    { min: 1, max: 300000 },
+    DEFAULT_AGE_ANCHOR_TIMEOUT_MS,
+  );
+  const ageMaxChecksInFlight = readNumber(
+    env,
+    'AGE_MAX_CHECKS_IN_FLIGHT',
+    `a whole number between 1 and 1000 (default ${String(DEFAULT_AGE_MAX_CHECKS_IN_FLIGHT)})`,
+    { min: 1, max: 1000 },
+    DEFAULT_AGE_MAX_CHECKS_IN_FLIGHT,
+  );
+  const ageSessionTtlMs = readNumber(
+    env,
+    'AGE_SESSION_TTL_MS',
+    `a whole number of milliseconds between 1000 and 86400000 (default ${String(DEFAULT_AGE_SESSION_TTL_MS)})`,
+    { min: 1000, max: 86400000 },
+    DEFAULT_AGE_SESSION_TTL_MS,
+  );
+
   // Paying. All required, no defaults: a server that cannot pay should say so
   // at startup rather than when somebody presses Pay.
   const playerAccount = readText(
@@ -380,6 +512,11 @@ export function readSettings(env: Environment): ConfigResult {
     registryUrl,
     registryTimeoutMs,
     anchorFinalizationTimeoutMs,
+    ageMinimumYears,
+    ageIdentityProviders,
+    ageAnchorTimeoutMs,
+    ageMaxChecksInFlight,
+    ageSessionTtlMs,
     playerAccount,
     playerSigningKey,
     facilitatorAccount,
@@ -403,6 +540,11 @@ export function readSettings(env: Environment): ConfigResult {
     'problem' in registryUrl ||
     'problem' in registryTimeoutMs ||
     'problem' in anchorFinalizationTimeoutMs ||
+    'problem' in ageMinimumYears ||
+    'problem' in ageIdentityProviders ||
+    'problem' in ageAnchorTimeoutMs ||
+    'problem' in ageMaxChecksInFlight ||
+    'problem' in ageSessionTtlMs ||
     'problem' in playerAccount ||
     'problem' in playerSigningKey ||
     'problem' in facilitatorAccount ||
@@ -428,6 +570,11 @@ export function readSettings(env: Environment): ConfigResult {
       registryUrl: registryUrl.value,
       registryTimeoutMs: registryTimeoutMs.value,
       anchorFinalizationTimeoutMs: anchorFinalizationTimeoutMs.value,
+      ageMinimumYears: ageMinimumYears.value,
+      ageIdentityProviders: identityProvidersFrom(ageIdentityProviders.value),
+      ageAnchorTimeoutMs: ageAnchorTimeoutMs.value,
+      ageMaxChecksInFlight: ageMaxChecksInFlight.value,
+      ageSessionTtlMs: ageSessionTtlMs.value,
       playerAccount: playerAccount.value,
       playerSigningKey: playerSigningKey.value,
       facilitatorAccount: facilitatorAccount.value,

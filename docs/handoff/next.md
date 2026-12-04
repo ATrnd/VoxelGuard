@@ -6,14 +6,23 @@ A real unlock gating other, locked features. **Planned and split in two**; the
 researched facts behind both are in `handoff/concordium.md`, "Age
 verification".
 
-1. **`age-proof-unlock`** — proposed, nothing built. The server half: the
+1. **`age-proof-unlock`** — **built, not archived.** The server half: the
    claims, the request anchored on chain before the wallet sees it, the
-   judgement with `@concordium/web-sdk` (already installed), the session gate,
-   and the trust-log entry. Nothing in it signs, submits or spends.
-2. **`age-proof-browser`** — not yet proposed. The browser half: the one new
-   dependency, the call to the extension's injected
-   `requestVerifiablePresentationV1`, the dev-page control, and the by-hand
-   live round that spends about 11.6 CCD per check.
+   judgement with `@concordium/web-sdk` (already installed), the session gate
+   with its expiry and its cap, the trust-log entry, and three routes. Every
+   section was probed in the failing direction with the chain stood in, and
+   **nothing in it has signed, submitted or spent anything**. What it has never
+   met is a real wallet.
+2. **`age-proof-browser`** — not yet proposed, and **next**. The browser half:
+   the one new dependency (`@concordium/browser-wallet-api-helpers` pinned at
+   3.3.0, in `web`), the call to the extension's injected
+   `requestVerifiablePresentationV1`, the dev-page control and readout, and the
+   by-hand live round that spends about 11.6 CCD per check.
+
+   It inherits one thing worth knowing before it starts: **beginning a check
+   waits for its request anchor to finalise**, about 7 s on testnet, because the
+   wallet refuses a request whose anchor is not final. That wait is the
+   protocol's and not ours, and the UI copy for it is this change's problem.
 
 The split falls where the work stops being provable without a wallet.
 Everything in the first change is probed in the failing direction with no chain

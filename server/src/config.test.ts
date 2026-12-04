@@ -31,6 +31,10 @@ const COMPLETE: Environment = {
   CCD_PAYMENT_CAP_ATOMIC: '5000000',
   CCD_FACILITATOR_PORT: '8789',
   AGENT_URL: 'http://127.0.0.1:8788',
+  // The two the age check requires. Its three *limits* are deliberately absent
+  // here, so the defaults case below covers them.
+  AGE_MINIMUM_YEARS: '18',
+  AGE_IDENTITY_PROVIDERS: '0,1,2,3',
 };
 
 function withEnv(overrides: Environment): Environment {
@@ -75,6 +79,11 @@ describe('a complete environment', () => {
       paymentCapAtomic: '5000000',
       facilitatorPort: 8789,
       agentUrl: 'http://127.0.0.1:8788',
+      ageMinimumYears: 18,
+      ageIdentityProviders: [0, 1, 2, 3],
+      ageAnchorTimeoutMs: 30000,
+      ageMaxChecksInFlight: 8,
+      ageSessionTtlMs: 900000,
     });
   });
 
@@ -90,6 +99,8 @@ describe('a complete environment', () => {
       CCD_FACILITATOR_SIGNING_KEY: COMPLETE.CCD_FACILITATOR_SIGNING_KEY,
       CCD_PAYMENT_CAP_ATOMIC: COMPLETE.CCD_PAYMENT_CAP_ATOMIC,
       AGENT_URL: COMPLETE.AGENT_URL,
+      AGE_MINIMUM_YEARS: COMPLETE.AGE_MINIMUM_YEARS,
+      AGE_IDENTITY_PROVIDERS: COMPLETE.AGE_IDENTITY_PROVIDERS,
     });
 
     expect(settings.port).toBe(8787);
@@ -103,6 +114,12 @@ describe('a complete environment', () => {
     // not. Where to find a service the server does not start is not something
     // to guess at.
     expect(settings.facilitatorPort).toBe(8789);
+    // Every age-check limit falls back to a finite value. A missing limit must
+    // never mean no limit: beginning a check spends a transaction fee, so an
+    // unbounded fallback is the one that could empty the fee account.
+    expect(settings.ageAnchorTimeoutMs).toBe(30000);
+    expect(settings.ageMaxChecksInFlight).toBe(8);
+    expect(settings.ageSessionTtlMs).toBe(900000);
   });
 
   it('takes the anchor deadline from the environment when it is given', () => {
@@ -200,8 +217,13 @@ describe('an environment that is wrong', () => {
       CCD_NODE_ADDRESS: 'grpc.testnet.concordium.com',
     });
 
+    // Every required setting, and only the required ones: the three age-check
+    // limits are absent here too and are *not* in this list, because each
+    // falls back to a finite value rather than refusing to start.
     expect(problems.map((problem) => problem.name).sort()).toEqual([
       'AGENT_URL',
+      'AGE_IDENTITY_PROVIDERS',
+      'AGE_MINIMUM_YEARS',
       'CCD_FACILITATOR_ACCOUNT',
       'CCD_FACILITATOR_SIGNING_KEY',
       'CCD_NETWORK',

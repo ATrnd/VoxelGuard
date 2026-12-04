@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { createAgeAnchoring } from './age-anchoring.js';
 import { ageClaims, ageContext } from './age-claims.js';
 import { createAgeGate, type AgeGate } from './age-gate.js';
+import { DEFAULT_AGE_MAX_CHECKS_IN_FLIGHT, DEFAULT_AGE_SESSION_TTL_MS } from './config.js';
 import { createAgeJudging, type AgeChecked, type AgeChecker } from './age-proof.js';
 import { createCountingAgeSessionRefs } from './age-session-ref.js';
 import type { AnchorSubmitter, RegisteredData } from './anchor.js';
@@ -254,13 +255,181 @@ describe('the cap on checks in flight', () => {
     expect(subject.roomToBegin()).toBe(true);
   });
 
-  it('does not cap by default, because the cap is a configured number', () => {
-    const subject = gate();
-    for (let index = 0; index < 50; index += 1) {
+  it('caps at the configured number rather than at the default', () => {
+    // A configured cap overrides the fallback in both directions — tighter
+    // here, and it must not be quietly widened to the default.
+    const subject = gate(1);
+    begun(subject);
+
+    expect(subject.roomToBegin()).toBe(false);
+    expect(DEFAULT_AGE_MAX_CHECKS_IN_FLIGHT).toBeGreaterThan(1);
+  });
+});
+
+describe('a session expires', () => {
+  /** A gate whose clock a test moves by hand. */
+  function clocked(ttlMs = 1000): {
+    readonly subject: AgeGate;
+    readonly tick: (ms: number) => void;
+  } {
+    let at = 1_000_000;
+    return {
+      subject: createAgeGate({
+        newSession: createCountingAgeSessionRefs(),
+        sessionTtlMs: ttlMs,
+        maxInFlight: 2,
+        now: () => at,
+      }),
+      tick: (ms) => {
+        at += ms;
+      },
+    };
+  }
+
+  it('reads as unknown once its lifetime has elapsed', () => {
+    const { subject, tick } = clocked();
+    const session = begun(subject);
+
+    tick(1001);
+
+    // The assertion this requirement exists for: an expired session is not a
+    // session with a flag set, it is gone.
+    expect(subject.lookup(session)).toEqual({ found: 'unknown' });
+  });
+
+  it('is indistinguishable from a reference the gate never minted', () => {
+    const { subject, tick } = clocked();
+    const session = begun(subject);
+    tick(1001);
+
+    // Telling the two apart would say which references once existed.
+    expect(subject.lookup(session)).toEqual(subject.lookup('never-minted' as AgeSessionRef));
+    expect(subject.state(session)).toBe(subject.state('never-minted' as AgeSessionRef));
+  });
+
+  it('locks again even though its proof had passed', () => {
+    const { subject, tick } = clocked();
+    const session = begun(subject);
+    subject.judged(session, PASSED);
+    expect(subject.state(session)).toBe('unlocked');
+
+    tick(1001);
+
+    // An unlock does not outlive the session that earned it.
+    expect(subject.state(session)).toBe('locked');
+  });
+
+  it('stays unlocked while it is still inside its lifetime', () => {
+    const { subject, tick } = clocked();
+    const session = begun(subject);
+    subject.judged(session, PASSED);
+
+    tick(999);
+
+    expect(subject.state(session)).toBe('unlocked');
+  });
+
+  it('does not have its lifetime extended by being judged', () => {
+    const { subject, tick } = clocked();
+    const session = begun(subject);
+
+    tick(900);
+    subject.judged(session, PASSED);
+    tick(101);
+
+    // A session is a window in which one check happens, not a subscription
+    // that renews on use.
+    expect(subject.state(session)).toBe('locked');
+  });
+
+  it('frees room in the cap, so an abandoned check cannot wedge it', () => {
+    const { subject, tick } = clocked();
+    begun(subject);
+    begun(subject);
+    expect(subject.roomToBegin()).toBe(false);
+
+    tick(1001);
+
+    // Without this, two browsers that closed their tabs would stop every
+    // further age check for as long as the server ran.
+    expect(subject.inFlight()).toBe(0);
+    expect(subject.roomToBegin()).toBe(true);
+  });
+
+  it('is forgotten rather than merely hidden, so the gate does not grow', () => {
+    const { subject, tick } = clocked();
+    for (let round = 0; round < 20; round += 1) {
+      // Two at a time, because the cap is two and expiry is what frees it.
+      begun(subject);
+      begun(subject);
+      tick(1001);
+    }
+
+    // Forty sessions begun and left, and the gate is holding none of them. The
+    // map itself is empty, not just answering as though it were.
+    expect(subject.size()).toBe(0);
+  });
+
+  it('keeps the sessions that have not expired', () => {
+    const { subject, tick } = clocked(1000);
+    const old = begun(subject);
+    tick(600);
+    const fresh = begun(subject);
+    tick(500);
+
+    // 1100 for the first, 500 for the second.
+    expect(subject.lookup(old)).toEqual({ found: 'unknown' });
+    expect(subject.lookup(fresh).found).toBe('awaiting');
+    expect(subject.size()).toBe(1);
+  });
+
+  it('cannot be judged once it has expired', () => {
+    const { subject, tick } = clocked();
+    const session = begun(subject);
+    tick(1001);
+
+    expect(subject.judged(session, PASSED)).toBe('unknown');
+    expect(subject.state(session)).toBe('locked');
+  });
+});
+
+describe('the limits fall back to limits', () => {
+  it('caps checks in flight even when no cap is given', () => {
+    const subject = createAgeGate({ newSession: createCountingAgeSessionRefs() });
+
+    for (let index = 0; index < DEFAULT_AGE_MAX_CHECKS_IN_FLIGHT; index += 1) {
+      expect(subject.roomToBegin()).toBe(true);
       begun(subject);
     }
 
-    expect(subject.roomToBegin()).toBe(true);
+    // The assertion the default exists for: a gate built with no cap is
+    // capped, because an absent limit must never mean no limit. Beginning a
+    // check spends a fee.
+    expect(subject.roomToBegin()).toBe(false);
+    expect(subject.inFlight()).toBe(DEFAULT_AGE_MAX_CHECKS_IN_FLIGHT);
+  });
+
+  it('expires sessions even when no lifetime is given', () => {
+    let at = 1_000_000;
+    const subject = createAgeGate({
+      newSession: createCountingAgeSessionRefs(),
+      now: () => at,
+    });
+    const session = begun(subject);
+
+    at += DEFAULT_AGE_SESSION_TTL_MS + 1;
+
+    // Finite by default, so the expiry is real rather than decorative.
+    expect(subject.lookup(session)).toEqual({ found: 'unknown' });
+  });
+
+  it('uses the same two numbers the settings fall back to', () => {
+    // One number read in two places, rather than two numbers that can
+    // disagree about what "default" means.
+    expect(Number.isFinite(DEFAULT_AGE_MAX_CHECKS_IN_FLIGHT)).toBe(true);
+    expect(Number.isFinite(DEFAULT_AGE_SESSION_TTL_MS)).toBe(true);
+    expect(DEFAULT_AGE_MAX_CHECKS_IN_FLIGHT).toBeGreaterThan(0);
+    expect(DEFAULT_AGE_SESSION_TTL_MS).toBeGreaterThan(0);
   });
 });
 

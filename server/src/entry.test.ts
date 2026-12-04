@@ -45,6 +45,11 @@ const GOOD = {
   CCD_FACILITATOR_SIGNING_KEY: '2'.repeat(64),
   CCD_PAYMENT_CAP_ATOMIC: '5000000',
   AGENT_URL: 'http://127.0.0.1:8788',
+  // The age check's two required settings. Its three limits are left out on
+  // purpose: each falls back to a finite value, so a server that is given
+  // neither still starts — which is itself worth having covered here.
+  AGE_MINIMUM_YEARS: '18',
+  AGE_IDENTITY_PROVIDERS: '0,1,2,3',
 };
 
 /**

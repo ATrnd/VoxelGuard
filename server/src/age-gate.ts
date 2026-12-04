@@ -28,6 +28,7 @@ import type { VerificationRequestV1 } from '@concordium/web-sdk/wasm';
 import type { AgeOutcome, AgeSessionRef, GateState } from '@voxel-guard/shared-types';
 
 import { createAgeSessionRefs, type NewAgeSessionRef } from './age-session-ref.js';
+import { DEFAULT_AGE_MAX_CHECKS_IN_FLIGHT, DEFAULT_AGE_SESSION_TTL_MS } from './config.js';
 
 /**
  * What the gate knows about a session.
@@ -73,14 +74,25 @@ export type AgeGate = {
   readonly judged: (session: AgeSessionRef, outcome: AgeOutcome) => AgeJudgementRecorded;
   /** Whether this session may use the features an age proof gates. */
   readonly state: (session: AgeSessionRef) => GateState;
-  /** How many begun checks are still unjudged. For the cap, and for tests. */
+  /**
+   * How many begun checks are still unjudged and unexpired.
+   *
+   * For the cap, and for tests. Expired checks do not count: an abandoned one
+   * must not wedge the cap for ever.
+   */
   readonly inFlight: () => number;
+  /** How many sessions the gate is holding. For proving it does not grow. */
+  readonly size: () => number;
 };
 
 /** One session, as the gate holds it. */
-type Held =
+type Held = {
+  /** When this session stops existing. */
+  readonly expiresAt: number;
+} & (
   | { readonly phase: 'awaiting'; readonly request: VerificationRequestV1.Type }
-  | { readonly phase: 'judged'; readonly outcome: AgeOutcome };
+  | { readonly phase: 'judged'; readonly outcome: AgeOutcome }
+);
 
 export function createAgeGate(parts?: {
   readonly newSession?: NewAgeSessionRef;
@@ -91,17 +103,50 @@ export function createAgeGate(parts?: {
    * against. It is the difference between a stuck browser costing a few CCD and
    * costing the whole fee balance. **Not a defence against a determined
    * caller** — one that judges each check before beginning the next still
-   * spends — and recorded as such.
+   * spends — and recorded as such. Falls back to
+   * `DEFAULT_AGE_MAX_CHECKS_IN_FLIGHT`, which is finite: an absent limit must
+   * never mean no limit.
    */
   readonly maxInFlight?: number;
+  /** How long a session lives. See `DEFAULT_AGE_SESSION_TTL_MS` in `config.ts`. */
+  readonly sessionTtlMs?: number;
+  /** The clock, injected so a test does not have to wait a quarter of an hour. */
+  readonly now?: () => number;
 }): AgeGate {
   const newSession = parts?.newSession ?? createAgeSessionRefs();
-  const maxInFlight = parts?.maxInFlight ?? Number.POSITIVE_INFINITY;
+  const maxInFlight = parts?.maxInFlight ?? DEFAULT_AGE_MAX_CHECKS_IN_FLIGHT;
+  const sessionTtlMs = parts?.sessionTtlMs ?? DEFAULT_AGE_SESSION_TTL_MS;
+  const now = parts?.now ?? ((): number => Date.now());
 
   // In memory and nowhere else. See the note at the top of the file.
   const held = new Map<AgeSessionRef, Held>();
 
+  /**
+   * Forget every session whose lifetime has elapsed.
+   *
+   * Swept rather than merely hidden, so that "the map cannot grow without
+   * bound" is true of the map and not only of what it answers. Called on every
+   * read and every write: there is no timer, because a timer that fires on an
+   * idle server is a reason for a process to stay awake, and the cost here is
+   * one pass over a map that an expiry keeps small.
+   */
+  const sweep = (): void => {
+    const at = now();
+    for (const [session, value] of held) {
+      if (value.expiresAt <= at) {
+        held.delete(session);
+      }
+    }
+  };
+
+  /** The session, if it exists and has not expired. */
+  const live = (session: AgeSessionRef): Held | undefined => {
+    sweep();
+    return held.get(session);
+  };
+
   const inFlight = (): number => {
+    sweep();
     let count = 0;
     for (const session of held.values()) {
       if (session.phase === 'awaiting') {
@@ -115,11 +160,14 @@ export function createAgeGate(parts?: {
     mint: newSession,
     roomToBegin: () => inFlight() < maxInFlight,
     began: (session, request) => {
-      held.set(session, { phase: 'awaiting', request });
+      sweep();
+      held.set(session, { phase: 'awaiting', request, expiresAt: now() + sessionTtlMs });
     },
     lookup: (session) => {
-      const found = held.get(session);
+      const found = live(session);
       if (found === undefined) {
+        // An expired session and one the gate never heard of are the same
+        // answer. Telling them apart would say which references once existed.
         return { found: 'unknown' };
       }
       return found.phase === 'awaiting'
@@ -127,7 +175,7 @@ export function createAgeGate(parts?: {
         : { found: 'judged', outcome: found.outcome };
     },
     judged: (session, outcome) => {
-      const found = held.get(session);
+      const found = live(session);
       if (found === undefined) {
         return 'unknown';
       }
@@ -136,19 +184,26 @@ export function createAgeGate(parts?: {
         // either direction.
         return 'already-judged';
       }
-      held.set(session, { phase: 'judged', outcome });
+      // The lifetime is **not** extended by being judged: a session is a window
+      // in which one check happens, not a subscription that renews on use.
+      held.set(session, { phase: 'judged', outcome, expiresAt: found.expiresAt });
       return 'recorded';
     },
     state: (session) => {
-      const found = held.get(session);
-      // Everything that is not a recorded pass is locked: a session that has
-      // proved nothing, one that failed, one no judgement was reached on, and a
-      // reference the gate never heard of. One answer for all of them, so a
-      // caller watching this cannot learn which references exist.
+      const found = live(session);
+      // Everything that is not a live recorded pass is locked: a session that
+      // has proved nothing, one that failed, one no judgement was reached on,
+      // one that has expired, and a reference the gate never heard of. One
+      // answer for all of them, so a caller watching this cannot learn which
+      // references exist.
       return found?.phase === 'judged' && found.outcome.outcome === 'passed'
         ? 'unlocked'
         : 'locked';
     },
     inFlight,
+    size: () => {
+      sweep();
+      return held.size;
+    },
   };
 }

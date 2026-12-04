@@ -172,12 +172,15 @@ Use the Node in `.nvmrc` (26.13.1) for every command.
   a statement mismatch against our range-only request; the check stays because
   the guarantee should not rest on another library's comparison staying exactly
   this strict, and `disclosedIn` is tested independently of it.
-- [ ] 4.5 **Moved to §6 and §7, where issued requests are remembered.** Judging
+- [x] 4.5 **Moved to §6 and §7, where issued requests are remembered.** Judging
   is handed the request, so there is no "request the server did not issue" for
   it to detect — the lookup that makes that case possible is the gate's, and the
   refusal with nothing asked of the chain belongs to the route. Recorded here
   rather than quietly dropped; the `age-proof` spec does not say which section
-  owns it.
+  owns it. **Done in §6.0 and §7.4**: the gate answers `unknown` for a session
+  it never began, and `POST /age-check/finish` refuses on that lookup before
+  the chain is asked anything — asserted by a stand-in that would throw if it
+  were.
 
 ## 5. The audit anchor, and the record
 
@@ -264,48 +267,56 @@ Use the Node in `.nvmrc` (26.13.1) for every command.
 
 ## 7. The settings, the routes, and the wiring
 
-- [ ] 7.1 Add the four settings to `server/src/config.ts` —
-  `AGE_MINIMUM_YEARS`, `AGE_IDENTITY_PROVIDERS`, `AGE_ANCHOR_TIMEOUT_MS`,
-  `AGE_MAX_CHECKS_IN_FLIGHT` — each required, each range-checked, refusing to
-  start by naming the setting and never a value. Verify in
-  `server/src/config.test.ts`: one case per setting absent, a minimum age out
-  of range, an empty identity-provider list refused with the reason that a
-  check accepting no issuer can only fail, and a test asserting no refusal
-  message contains a value that was given.
-- [ ] 7.2 Add all four to `.env.example` with placeholders and the reasoning
+- [x] 7.1 Add **five** settings to `server/src/config.ts`, split by kind rather
+  than all required as first planned. The two an operator must choose —
+  `AGE_MINIMUM_YEARS`, `AGE_IDENTITY_PROVIDERS` — are required and refuse to
+  start, because a server that chose an age or an issuer would enforce a policy
+  nobody asked for. The three *limits* — `AGE_ANCHOR_TIMEOUT_MS`,
+  `AGE_MAX_CHECKS_IN_FLIGHT` and the new `AGE_SESSION_TTL_MS` — are optional and
+  fall back to **finite** values, because an absent setting is the likeliest
+  case and is the one where falling back to unbounded would be worst. Verified
+  in `server/src/age-config.test.ts`: each required one absent, a minimum age
+  out of range, an empty and a malformed provider list, every limit absent
+  answering finite and non-zero, a limit out of range refused rather than
+  defaulted, and no refusal carrying a value.
+- [x] 7.2 Add all four to `.env.example` with placeholders and the reasoning
   each needs — in particular why the anchor timeout is its own setting and not
   a reuse of `CCD_ANCHOR_FINALIZATION_TIMEOUT_MS`. Verify the existing test
   that every setting the server reads appears in the tracked example file still
   passes.
-- [ ] 7.3 Add `POST /age-check/begin` to `server/src/http.ts`, answering the
+- [x] 7.3 Add `POST /age-check/begin` to `server/src/http.ts`, answering the
   minted session and the request, and ignoring anything the body proposes.
   Verify in `server/src/http.test.ts`: a plain begin answers a session and a
   request; a body naming a session of the caller's choosing is answered with
   the server's own; a chain that will not finalize answers that the check could
   not be begun with no session handed out; and the cap is reported as such.
-- [ ] 7.4 Add `POST /age-check/finish`, judging the proof and answering the
+- [x] 7.4 Add `POST /age-check/finish`, judging the proof and answering the
   outcome. Verify: a good proof answers `passed`; a body with no proof is
   refused saying what was missing and with nothing asked of the chain; a
   session the server never minted is refused with nothing asked of the chain; a
   claimed outcome of `passed` on a proof that does not hold still answers
   `failed`; and a session finished twice is refused.
-- [ ] 7.5 Add `POST /age-check/state`, answering locked or unlocked for a
+- [x] 7.5 Add `POST /age-check/state`, answering locked or unlocked for a
   session, and never putting the session in a URL. Verify: an unjudged session
   is locked, a passed one unlocked, and a reference never minted is answered
   **identically** to a minted-but-unjudged one, so nothing leaks which
   references exist.
-- [ ] 7.6 Wire the parts in `server/src/index.ts` and `startup.ts` the way the
-  anchor parts are wired, all behind the port, and check the whole flow end to
-  end with the chain stood in. Verify `server/src/startup.test.ts` covers a
+- [x] 7.6 Wire the parts in `server/src/index.ts` the way the anchor parts are
+  wired — one optional `AgeParts`, sharing the facilitator's signing queue and
+  the record's submitter — and check the whole flow end to end with the chain
+  stood in. Verified in `server/src/age-http.test.ts`: a
   begin-then-finish-then-state round that unlocks, a server with no age parts
-  wired reporting every session locked, and `npm run check` passing with no
-  transaction signed or submitted anywhere in the suite.
-- [ ] 7.7 Record the change in `docs/handoff/` — `status.md` for the capability
-  table and test count, `obligations.md` for the two items this sharpens (the
-  dedicated anchor account now covering age anchors, and the in-flight cap not
-  being a defence against a determined caller), and `next.md` for
-  `age-proof-browser`. Verify each file reads correctly against what was built,
-  not against what was planned.
+  wired answering `locked` rather than an error, and the chain and registry
+  stand-ins **throwing** rather than answering, so a route that reached for
+  either would fail loudly. `npm run check` passes with nothing signed,
+  submitted or spent anywhere in the suite.
+- [x] 7.7 Record the change in `docs/handoff/` — `status.md` gains an
+  "in progress" section saying the server half is built and **not archived**,
+  with the capability table and test count recounted (it was a change behind);
+  `obligations.md` gains the in-flight cap not being a defence against a
+  determined caller; `next.md` says what is built and what
+  `age-proof-browser` inherits. Each reads against what was built rather than
+  what was planned.
 
 ## Workflow follow-up
 

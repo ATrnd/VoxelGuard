@@ -72,6 +72,19 @@
   timezone, at which point the cutoff wants to be computed once, in UTC, and
   passed as an explicit range instead of asked for by age.
 
+- **The cap on age checks in flight is not a defence against a determined
+  caller.** The server refuses to begin a check while a configured number of
+  its own are unjudged, which falls back to a finite eight when nothing says
+  otherwise — so an absent setting never means no limit, and a stuck browser
+  costs a few CCD rather than the fee balance. A caller that _judges_ each
+  check before beginning the next still spends, one request anchor at a time,
+  and nothing here stops it. Bounding that properly needs a caller identity
+  this server does not have and does not need for one local player. Sessions
+  also expire after fifteen minutes by default, which keeps the gate's
+  in-memory map from growing and frees the cap after an abandoned check — but
+  that is hygiene, not a rate limit. Recorded while building
+  `age-proof-unlock` §7.
+
 - **An audit anchor cannot be found again.** A passed age check writes a
   `CCDVAA` transaction carrying the hash of its audit record, and **that
   transaction is named only in the server's own output**. The log entry holds

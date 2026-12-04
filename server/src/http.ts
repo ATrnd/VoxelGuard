@@ -8,9 +8,12 @@
  * See openspec/specs/server-runtime.
  */
 
-import type { PaymentRequest } from '@voxel-guard/shared-types';
+import type { VerifiablePresentationV1 } from '@concordium/web-sdk/wasm';
+import type { AgeSessionRef, PaymentRequest } from '@voxel-guard/shared-types';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 
+import type { AgeGate } from './age-gate.js';
+import type { AgeProof } from './age-proof.js';
 import type { AnchorWriter } from './anchor.js';
 import type { Anchoring, AnchorStandingReader } from './anchoring.js';
 import { health, status } from './answers.js';
@@ -28,6 +31,7 @@ import {
 import type { TrustLog } from './log.js';
 import type { PaymentService } from './payment.js';
 import {
+  ageVerificationRecorded,
   deliveryRefused,
   deliveryServed,
   paymentRecorded,
@@ -139,6 +143,19 @@ export const LOG_ROUTE = '/log';
  */
 export const ANCHOR_ROUTE = '/anchor';
 
+/**
+ * Where an age check begins, finishes, and is asked about.
+ *
+ * All three are `POST`, including the one that only reads. A session reference
+ * is what an unlocked feature is asked for, so it must not travel in a URL —
+ * from there it lands in access logs, in a referrer header and in anybody's
+ * shoulder view. `/payment-status` is already this shape for the same reason,
+ * so this follows the server's own precedent rather than inventing one.
+ */
+export const AGE_BEGIN_ROUTE = '/age-check/begin';
+export const AGE_FINISH_ROUTE = '/age-check/finish';
+export const AGE_STATE_ROUTE = '/age-check/state';
+
 /** Paths that exist, but only for POST. Reached by a GET, they are a 405. */
 const POST_ONLY_PATHS: readonly string[] = [
   '/verify',
@@ -146,6 +163,9 @@ const POST_ONLY_PATHS: readonly string[] = [
   '/payment-status',
   DELIVERY_PATH,
   ANCHOR_ROUTE,
+  AGE_BEGIN_ROUTE,
+  AGE_FINISH_ROUTE,
+  AGE_STATE_ROUTE,
 ];
 
 /** The only fields a paying request may carry. */
@@ -239,6 +259,90 @@ export function readPaymentStatusRequest(
   }
 
   return { order };
+}
+
+/**
+ * Read a request naming an age-check session, or say what was wrong.
+ *
+ * **Exactly one field**, and anything else is rejected rather than ignored. The
+ * rejected list is the point, as it is for a paying request: a body carrying an
+ * `outcome`, a `passed`, an `unlocked`, a `state` or a `verdict` is somebody
+ * trying to decide the one thing this whole change exists to decide in the
+ * server. A caller does not get to assert that it proved its age.
+ */
+export function readAgeSessionRequest(
+  body: string,
+): { readonly session: string } | { readonly rejected: string } {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    return { rejected: 'the request body is not JSON' };
+  }
+
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    return { rejected: 'the request body must be an object' };
+  }
+
+  const unexpected = Object.keys(parsed).filter((key) => key !== 'session');
+  if (unexpected.length > 0) {
+    // Field names the sender chose, never values.
+    return {
+      rejected: `the request may contain only session; unexpected: ${unexpected.join(', ')}`,
+    };
+  }
+
+  const { session } = parsed as { readonly session: unknown };
+  if (typeof session !== 'string' || session.trim() === '') {
+    return { rejected: 'session must say which age check is being asked about' };
+  }
+
+  return { session };
+}
+
+/**
+ * Read a request finishing an age check, or say what was wrong.
+ *
+ * **Exactly two fields**: the session, and the presentation the wallet
+ * produced. The presentation is passed through as it arrived — its shape is the
+ * library's business, and this is not the place to start interpreting a proof.
+ * What is checked here is that an `outcome` cannot be smuggled alongside it.
+ */
+export function readAgeFinishRequest(
+  body: string,
+): { readonly session: string; readonly presentation: unknown } | { readonly rejected: string } {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    return { rejected: 'the request body is not JSON' };
+  }
+
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    return { rejected: 'the request body must be an object' };
+  }
+
+  const unexpected = Object.keys(parsed).filter(
+    (key) => key !== 'session' && key !== 'presentation',
+  );
+  if (unexpected.length > 0) {
+    return {
+      rejected: `the request may contain only session and presentation; unexpected: ${unexpected.join(', ')}`,
+    };
+  }
+
+  const { session, presentation } = parsed as {
+    readonly session: unknown;
+    readonly presentation: unknown;
+  };
+  if (typeof session !== 'string' || session.trim() === '') {
+    return { rejected: 'session must say which age check is being finished' };
+  }
+  if (typeof presentation !== 'object' || presentation === null) {
+    return { rejected: 'presentation must be the proof the wallet produced' };
+  }
+
+  return { session, presentation };
 }
 
 /**
@@ -391,6 +495,21 @@ export type AnchorParts = {
 };
 
 /**
+ * Everything the age check needs, or nothing.
+ *
+ * One optional argument rather than three, for the reason {@link AnchorParts}
+ * is one: a server with a gate but no way to judge, or a way to judge but no
+ * gate, is not a thing worth being able to build. Absent, every age-restricted
+ * feature is locked and the three routes say the server does not do age checks.
+ */
+export type AgeParts = {
+  readonly gate: AgeGate;
+  readonly proof: AgeProof;
+  /** Noted after the answer, never in front of it. */
+  readonly recorder?: Recorder;
+};
+
+/**
  * Handle one request.
  *
  * Exported so the tests can drive it without a socket, and so the routing is
@@ -405,6 +524,7 @@ export function createRequestHandler(
   recorder?: Recorder,
   trustLog?: Pick<TrustLog, 'read'>,
   anchors?: AnchorParts,
+  age?: AgeParts,
 ): (request: IncomingMessage, response: ServerResponse) => void {
   return (request, response) => {
     applyCors(request, response, settings);
@@ -570,6 +690,124 @@ export function createRequestHandler(
       return;
     }
 
+    if (request.method === 'POST' && path === AGE_BEGIN_ROUTE) {
+      void (async () => {
+        if (age === undefined) {
+          writeJson(response, 503, { error: 'this server does not check ages' });
+          return;
+        }
+
+        // Read and discarded. The body carries nothing the server would use —
+        // there is nothing a caller could say about its own age check that the
+        // server would believe — so a body proposing a session or an outcome is
+        // refused rather than quietly ignored.
+        const body = await readBody(request);
+        if (body === null) {
+          writeJson(response, 413, { error: 'the request body is too large' });
+          return;
+        }
+        if (body.trim() !== '' && body.trim() !== '{}') {
+          writeJson(response, 400, { error: 'the request to begin an age check carries nothing' });
+          return;
+        }
+
+        // Asked before anything is anchored, because beginning a check spends a
+        // transaction fee.
+        if (!age.gate.roomToBegin()) {
+          writeJson(response, 429, { error: 'too many age checks are in flight' });
+          return;
+        }
+
+        const begun = await age.proof.begin();
+        if (begun.outcome === 'refused') {
+          // No session handed out: there is no request to put to a wallet, so
+          // there is nothing for a session to name.
+          writeJson(response, 503, { error: begun.reason });
+          return;
+        }
+
+        age.gate.began(begun.session, begun.request);
+        writeJson(response, 200, {
+          session: begun.session,
+          request: begun.request.toJSON(),
+        });
+      })();
+      return;
+    }
+
+    if (request.method === 'POST' && path === AGE_FINISH_ROUTE) {
+      void (async () => {
+        if (age === undefined) {
+          writeJson(response, 503, { error: 'this server does not check ages' });
+          return;
+        }
+
+        const body = await readBody(request);
+        if (body === null) {
+          writeJson(response, 413, { error: 'the request body is too large' });
+          return;
+        }
+
+        const read = readAgeFinishRequest(body);
+        if ('rejected' in read) {
+          writeJson(response, 400, { error: read.rejected });
+          return;
+        }
+
+        // The lookup is what makes a proof answering a request the server never
+        // issued refusable — and it happens before the chain is asked anything,
+        // so an unknown session costs nothing.
+        const found = age.gate.lookup(read.session as AgeSessionRef);
+        if (found.found === 'unknown') {
+          writeJson(response, 404, { error: 'that age check is not one this server began' });
+          return;
+        }
+        if (found.found === 'judged') {
+          writeJson(response, 409, { error: 'that age check has already been judged' });
+          return;
+        }
+
+        const outcome = await age.proof.judge(
+          found.request,
+          read.presentation as VerifiablePresentationV1.JSON,
+        );
+        age.gate.judged(read.session as AgeSessionRef, outcome);
+        writeJson(response, 200, outcome);
+        // After the answer, never in front of it. `note` returns at once.
+        age.recorder?.note(ageVerificationRecorded(outcome));
+      })();
+      return;
+    }
+
+    if (request.method === 'POST' && path === AGE_STATE_ROUTE) {
+      void (async () => {
+        if (age === undefined) {
+          // Locked rather than an error, because that is the true answer: a
+          // server that cannot check an age has nothing unlocked.
+          writeJson(response, 200, { state: 'locked' });
+          return;
+        }
+
+        const body = await readBody(request);
+        if (body === null) {
+          writeJson(response, 413, { error: 'the request body is too large' });
+          return;
+        }
+
+        const read = readAgeSessionRequest(body);
+        if ('rejected' in read) {
+          writeJson(response, 400, { error: read.rejected });
+          return;
+        }
+
+        // A reference the gate never minted is answered `locked`, exactly as a
+        // minted-but-unjudged one is. A caller must not be able to learn which
+        // references exist by watching which ones answer differently.
+        writeJson(response, 200, { state: age.gate.state(read.session as AgeSessionRef) });
+      })();
+      return;
+    }
+
     if (request.method === 'POST' && path === ANCHOR_ROUTE) {
       void (async () => {
         if (anchors === undefined) {
@@ -703,6 +941,7 @@ export function createHttpServer(
   recorder?: Recorder,
   trustLog?: Pick<TrustLog, 'read'>,
   anchors?: AnchorParts,
+  age?: AgeParts,
 ): Server {
   return createServer(
     createRequestHandler(
@@ -714,6 +953,7 @@ export function createHttpServer(
       recorder,
       trustLog,
       anchors,
+      age,
     ),
   );
 }

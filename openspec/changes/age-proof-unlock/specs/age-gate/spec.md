@@ -144,6 +144,45 @@ once.
 - **WHEN** a failing proof is submitted for the same session
 - **THEN** it is refused, and the session is still unlocked
 
+### Requirement: A session expires, and an expired one is unknown
+
+A session SHALL live for a configured time and no longer. An expired session
+SHALL read exactly as one the gate never heard of, SHALL hold no unlock, and
+SHALL stop counting towards the limit on checks in flight. The gate holds
+sessions in memory, so without an expiry a server left running would grow by
+one session per check for ever.
+
+#### Scenario: An expired session that had passed
+
+- **GIVEN** a session whose age proof passed, after its lifetime has elapsed
+- **WHEN** an age-restricted feature's state is asked for
+- **THEN** it is locked
+
+#### Scenario: An expired session is indistinguishable from an unknown one
+
+- **GIVEN** a session that has expired
+- **WHEN** it is looked up
+- **THEN** the answer is the same as for a reference the gate never minted
+
+#### Scenario: An expired session frees room
+
+- **GIVEN** begun checks filling the limit on checks in flight, all expired
+- **WHEN** a further check is begun
+- **THEN** it begins, because an abandoned check must not wedge the limit for
+  ever
+
+#### Scenario: A session still inside its lifetime
+
+- **GIVEN** a session whose age proof passed, before its lifetime has elapsed
+- **WHEN** an age-restricted feature's state is asked for
+- **THEN** it is unlocked
+
+#### Scenario: The gate does not grow without bound
+
+- **GIVEN** many checks begun and left unjudged until they expired
+- **WHEN** a further check is begun
+- **THEN** the gate holds only the sessions that have not expired
+
 ### Requirement: An unlock does not outlive the server
 
 An unlock SHALL be held in the server's memory for as long as the server runs

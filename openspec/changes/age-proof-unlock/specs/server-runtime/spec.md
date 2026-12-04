@@ -113,14 +113,13 @@ flight, and SHALL NOT submit anything.
 - **WHEN** an age check is begun
 - **THEN** it begins
 
-### Requirement: An age check requires its settings to be configured
+### Requirement: An age check requires the settings only an operator can choose
 
-The server SHALL require the settings an age check needs — the minimum age, the
-identity providers whose credentials are accepted, how long it waits for a
-request anchor to finalize, and how many begun checks may be unjudged at once —
-and SHALL refuse to start when one is absent or out of range, naming the
-setting and never a value. Every one of them SHALL appear in the tracked
-example environment file with a placeholder.
+The server SHALL require the minimum age and the identity providers whose
+credentials are accepted, and SHALL refuse to start when either is absent or
+out of range, naming the setting and never a value. Neither may be defaulted:
+a server that silently chose an age or an issuer would enforce a policy nobody
+asked for.
 
 #### Scenario: A setting is missing
 
@@ -142,10 +141,43 @@ example environment file with a placeholder.
 - **THEN** it refuses to start, because a check that accepts no issuer can only
   ever fail
 
+### Requirement: A limit an age check needs always falls back to a limit
+
+Every age-check setting that expresses a limit — how long a request anchor is
+waited for, how many begun checks may be unjudged at once, and how long a
+session lives — SHALL be optional and SHALL fall back to a **finite** default.
+A missing limit SHALL NEVER mean no limit: an absent setting is the case most
+likely to occur in practice, and it is the one case where falling back to
+unbounded would be worst.
+
+#### Scenario: Every limit is absent
+
+- **GIVEN** an environment setting none of these limits
+- **WHEN** the server is started
+- **THEN** it starts, and each limit holds a finite value
+
+#### Scenario: A limit set out of range
+
+- **GIVEN** one of these limits set outside its range
+- **WHEN** the server is started
+- **THEN** it refuses to start, naming the setting and the range, and never the
+  value given
+
+#### Scenario: No limit can be configured away
+
+- **WHEN** the configured limits are read
+- **THEN** none of them is infinite and none of them is zero
+
+### Requirement: Every age-check setting is written down with a placeholder
+
+Every setting an age check reads SHALL appear in the tracked example
+environment file with a placeholder, whether it is required or defaulted, so
+that the list of what the server reads can be found in one place.
+
 #### Scenario: Every setting is written down
 
 - **WHEN** the tracked example environment file is read
-- **THEN** each of these settings appears in it with a placeholder
+- **THEN** each age-check setting appears in it with a placeholder
 
 ### Requirement: The server records each age check it judged
 
