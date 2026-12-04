@@ -49,3 +49,7 @@
   and never ask for one in a tracked file.
 - **Never invent UI layout or visuals**, and never guess an open decision — the
   list is in `openspec/config.yaml`.
+- **Use subagents for all codebase lookups, research, chain or explorer lookups,
+  and for running tests and `npm run check`.** The main session receives only a
+  short summary: pass/fail counts, failing test names, and `file:line`
+  references. Never paste full test output or whole files into the main session.

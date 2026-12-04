@@ -301,34 +301,51 @@ is a new check and a new fee**.
   revisited — and both guards were probed by disabling the matcher, against a
   checksummed copy.
 
-  **What it does not explain**, and is worth not papering over: the chain shows a
-  request anchor at 20:06:00 for this attempt, so **something was spent while the
-  page reported a connection failure**. A blocked `connect` cannot spend —
-  `begin` comes after it. So either the block landed on the proof prompt and the
-  page's wording was the connect step's, or an earlier press had already begun.
-  Recorded rather than guessed; the fix makes the message right either way.
-- [ ] 4.2b **Make the audit anchor visible. Not built — proposed only.** §4.2's
-  audit anchor went out correctly and the operator could not find it. See
-  `docs/handoff/obligations.md` for the options and the recommendation; it needs
-  a decision before anything is written.
-- [ ] 4.3 ⚠ **SPENDS ~4.43 CCD. The refusal, which is the more important half.**
-  Begin a check with an identity that cannot meet the age, approve it, and
-  confirm the gate stays locked for the right reason — `failed`, not
-  `unavailable`. A gate that never refuses anybody has not been tested.
+  **The 20:06:00 anchor.** A request anchor was spent during this episode even
+  though the page reported a connection failure, which a blocked `connect`
+  cannot cause — `begin` comes after it. **The operator's best recollection,
+  recorded as recollection rather than as a confirmed sequence: two presses
+  after a restart** — the first past connecting, anchored, then blocked at the
+  **proof** prompt; the second blocked at **connect**, spending nothing, and its
+  message the one remembered. That fits the chain and what was seen, and it is
+  why both paths needed handling rather than one.
+- **4.2b, making the audit anchor visible, is DEFERRED out of this change** —
+  to a small change of its own after this one is archived. Decided 2026-12-04.
+  The recommendation (label the reported line, and list recent audit anchors
+  from the pre-flight) is settled and written down in
+  `docs/handoff/obligations.md`; what is deferred is building it. It is not a
+  blocker for §4.3 or §4.4: the anchor is written correctly and is readable from
+  the chain, which is how §4.4 reads it. Carried in `handoff/next.md`.
+- [ ] 4.3 ⚠ **SPENDS ~13.3 CCD, in two separately-stopped halves. The refusal,
+  which is the more important half.** Begin a check with an identity that cannot
+  meet the age, approve it, and confirm the gate stays locked for the right
+  reason — `failed`, not `unavailable`. A gate that never refuses anybody has not
+  been tested.
 
-  **If there is no under-age identity, raise `AGE_MINIMUM_YEARS` to 120 in
-  `.env` for this round only** and restart the server. No real identity can meet
-  120, so a real proof is genuinely refused rather than a refusal being
-  simulated — which is the point, and is why this is the fallback rather than
-  declining the prompt.
+  **Run the `AGE_MINIMUM_YEARS=120` fallback**, confirmed in §4.0: raise it to
+  120 in `.env` for this round only and restart. No real identity can meet 120,
+  so a real proof is **genuinely refused** rather than a refusal being simulated
+  — which is the point, and why this beats declining the prompt. **~4.43 CCD**:
+  a request anchor, and no audit anchor, because a failure writes none.
 
-  **Then restore it to 18, restart, and confirm the restore**, by reporting the
-  setting by name and status and by beginning one further check that the server
-  accepts the age for. A required setting left at 120 would silently refuse
-  every player, and this task is the only place it is ever 120 — so the restore
-  is part of the task and not a tidy-up afterwards. Verify by reporting which
-  way it was run, the outcome, that the feature is still locked, and the
-  confirmed restore.
+  **Then restore it to 18, restart, and confirm the restore with a full pass —
+  not a begin.** Report the setting by name and status, and carry one further
+  check all the way to `passed` and `unlocked`. **~8.85 CCD**, and it is worth it
+  for two reasons rather than one: a required setting left at 120 would silently
+  refuse every player, and **a begin alone would not prove 18 was restored** —
+  only a judgement does, since the minimum age is applied when the proof is
+  checked and not when the request is built.
+
+  **Capture the presentation's size from the Network tab on that pass** — the
+  `POST /age-check/finish` request's size in bytes. Owed since §4.2, where it
+  was missed; `age-proof-body-limit`'s 65,536-byte cap still rests on a lower
+  bound of 4,096 rather than a measurement, and this is the cheapest pass left
+  to take it on.
+
+  The restore is part of this task and not a tidy-up afterwards, because this is
+  the only place the setting is ever 120. Verify by reporting which way it was
+  run, the refusal's outcome and reason, that the feature stayed locked, the
+  confirmed restore with its passing check, and the proof size.
 - [ ] 4.4 ⚠ **SPENDS nothing beyond what 4.2 and 4.3 already did.** Read the
   trust record and the chain back: the `age-verification` entries are there and
   `server-observed`, the record still reads `intact`, the log entry carries no

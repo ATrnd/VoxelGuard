@@ -330,12 +330,15 @@ remedy visible on screen and no reason to think closing it would help.
 Fixed browser-side in §4.2a: `prompt-open` is now its own answer on both the
 connect and the proof path, and the player is told to close the open window.
 
-**One thing it does not explain.** The chain shows a request anchor at 20:06:00
-for that attempt, so **something was spent while the page reported a connection
-failure** — and a blocked `connect` cannot spend, because `begin` comes after
-it. Either the block landed on the proof prompt and the message shown was the
-connect step's, or an earlier press had already begun a check. Recorded rather
-than guessed.
+**The 20:06:00 anchor, and why it was spent.** The chain shows a request anchor
+for that episode even though the page reported a connection failure, and a
+blocked `connect` cannot spend — `begin` comes after it. **The operator's best
+recollection, recorded as such and not as a confirmed sequence: two presses
+after a restart.** The first got past connecting, anchored, and was then blocked
+at the **proof** prompt — which is the anchor on chain. The second was blocked
+at **connect** and spent nothing, and is the one whose message was remembered.
+That fits both the chain and what was seen, and it is consistent with §4.2a's
+two paths needing separate handling rather than one.
 
 **Running total for the age check: 26.58 CCD over six anchors.** Three bought
 findings, two bought the pass, one was the audit anchor.
