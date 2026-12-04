@@ -16,34 +16,44 @@ Use the Node in `.nvmrc` (26.13.1) for every command.
 
 ## 1. The dependency and the wallet connection
 
-- [ ] 1.1 Add `@concordium/browser-wallet-api-helpers` at exactly `3.3.0` to
-  `web/package.json` — pinned, no range, as `three` and `@concordium/web-sdk`
-  are. Verify `npm ls @concordium/browser-wallet-api-helpers` resolves one copy
-  at 3.3.0, that its peer on `@concordium/web-sdk ^12.0.2` is satisfied by the
-  12.1.0 already installed with no warning, and that `npm run check` still
-  passes with nothing else in the lockfile moved.
-- [ ] 1.2 Add `web/src/services/wallet.ts` declaring the connection's shape: the
-  four things it can answer — no extension, an extension too old for the
-  anchored entrypoint, a player who declined, a wallet that did not answer —
-  plus the one success. Data and types only. Verify `npm run typecheck` passes
-  and that none of the four is an `AgeOutcome`, so a wallet's refusal can never
-  be passed where an age verdict is expected.
-- [ ] 1.3 Implement presence and capability, reading the injected provider
+- [x] 1.1 Add the dependencies to `web/package.json`, pinned with no range.
+  **Two, not the one the proposal promised**: the helpers declare
+  `@concordium/web-sdk` as a *peer*, and
+  `requestVerifiablePresentationV1(request: VerificationRequestV1.Type)` takes
+  the SDK's class type rather than the JSON the server sends — so `web` needs
+  `@concordium/browser-wallet-api-helpers@3.3.0` **and**
+  `@concordium/web-sdk@12.1.0`, the same version `server` and `agent` already
+  hold. Verified: both exactly pinned, one deduped copy of the SDK across all
+  three workspaces, no peer warning, and the lockfile gained exactly one package
+  with nothing removed and no existing version moved.
+- [x] 1.2 Add `web/src/services/wallet.ts` declaring the connection's shape:
+  `absent`, `too-old`, `declined`, `no-answer` with a reason, and the one
+  success. **A wallet answering something that is not a presentation folds into
+  `no-answer`** rather than becoming a sixth member, because nobody branches on
+  which — all of them mean "no usable proof, ask again" — and the reason carries
+  the distinction. Verified by a `// @ts-expect-error` pair proving a
+  `ProofAnswer` and an `AgeOutcome` are not assignable in either direction, plus
+  an exhaustiveness assertion that a sixth member cannot be added without every
+  reader being revisited.
+- [x] 1.3 Implement presence and capability, reading the injected provider
   through the helpers' API and asking the wallet for nothing. Verify in
   `web/src/services/wallet.test.ts`: no provider answers absent; a provider
   without the anchored entrypoint answers too-old and is distinguishable from
   absent; a provider with it answers able; and in every case no prompt was
   shown, asserted by a stand-in provider that records being called.
-- [ ] 1.4 Implement putting a request to the wallet, under the browser's own
+- [x] 1.4 Implement putting a request to the wallet, under the browser's own
   deadline. Verify the four failing directions as separate cases: the player
   declines, the wallet throws, the wallet never settles and the deadline ends
   the wait, and the wallet answers something that is not a presentation. Each
   must report its own thing, and **none may report an age**.
-- [ ] 1.5 Probe that the connection holds no key and reads nothing out of a
-  proof: a source-level assertion over `web/src/services/wallet.ts` that it
-  names no signer, no key and no attribute tag, and a test that a proof handed
-  back is byte-for-byte what the wallet produced. Verify both, and verify the
-  source guard fires when a `dob` read is introduced.
+- [x] 1.5 Probe that the connection holds no key, signs nothing, reads nothing
+  out of a proof, forms no opinion about an outcome, passes on no wallet message,
+  and **pulls no WebAssembly into a bundle** — the SDK is imported for types
+  only, which matters because `services` ships. A proof handed back is asserted
+  to be the very object the wallet produced, by identity rather than equality.
+  All seven guards probed by violation against a backed-up copy: all seven fire,
+  and the file was restored and checksummed. The production bundle is unchanged
+  at 1.02 kB with no WASM in it.
 
 ## 2. The age-check service
 
@@ -110,9 +120,17 @@ is a new check and a new fee**.
 - [ ] 4.0 ⚠ **Preconditions, spending nothing.** Report the facilitator's CCD
   balance, that `AGE_MINIMUM_YEARS` and `AGE_IDENTITY_PROVIDERS` are set (by
   name and status, never by value), and that the operator has a testnet identity
-  in the extension with a date of birth at least the minimum age ago. Verify by
-  reporting all three to the operator and **stopping for a go-ahead** — nothing
-  below runs until each is confirmed.
+  in the extension with a date of birth at least the minimum age ago.
+
+  **Also report which way 4.3 will be run**, because it needs an identity that
+  *cannot* meet the age and the operator may not have one. Two ways, and the
+  second is the fallback: a second identity a day too young, or — with no such
+  identity — `AGE_MINIMUM_YEARS` raised to **120 for that round only**, which no
+  real identity can meet. The fallback changes a required setting, so 4.3 owns
+  restoring it to 18 and confirming the restore; see there.
+
+  Verify by reporting all of it to the operator and **stopping for a
+  go-ahead** — nothing below runs until each is confirmed.
 - [ ] 4.1 ⚠ **SPENDS ~5.8 CCD. The smallest possible round trip.** Begin one age
   check and look at what comes back: does the server anchor, does it finalise,
   and does the extension accept the request at all. Nothing is approved yet.
@@ -125,11 +143,23 @@ is a new check and a new fee**.
   transaction from the server's own output, the record hash, and that the
   age-restricted feature went from locked to unlocked in the harness.
 - [ ] 4.3 ⚠ **SPENDS ~5.8 CCD. The refusal, which is the more important half.**
-  Begin a check and approve it with an identity a day too young, or decline it,
-  and confirm the gate stays locked for the right reason — `failed`, not
-  `unavailable`. Verify by reporting which of the two it was and that the
-  feature is still locked; a gate that never refuses anybody has not been
-  tested.
+  Begin a check with an identity that cannot meet the age, approve it, and
+  confirm the gate stays locked for the right reason — `failed`, not
+  `unavailable`. A gate that never refuses anybody has not been tested.
+
+  **If there is no under-age identity, raise `AGE_MINIMUM_YEARS` to 120 in
+  `.env` for this round only** and restart the server. No real identity can meet
+  120, so a real proof is genuinely refused rather than a refusal being
+  simulated — which is the point, and is why this is the fallback rather than
+  declining the prompt.
+
+  **Then restore it to 18, restart, and confirm the restore**, by reporting the
+  setting by name and status and by beginning one further check that the server
+  accepts the age for. A required setting left at 120 would silently refuse
+  every player, and this task is the only place it is ever 120 — so the restore
+  is part of the task and not a tidy-up afterwards. Verify by reporting which
+  way it was run, the outcome, that the feature is still locked, and the
+  confirmed restore.
 - [ ] 4.4 ⚠ **SPENDS nothing beyond what 4.2 and 4.3 already did.** Read the
   trust record and the chain back: the `age-verification` entries are there and
   `server-observed`, the record still reads `intact`, the log entry carries no
