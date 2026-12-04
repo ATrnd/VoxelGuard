@@ -57,29 +57,52 @@ Use the Node in `.nvmrc` (26.13.1) for every command.
 
 ## 2. The age-check service
 
-- [ ] 2.1 Add `web/src/services/age-check.ts` over the three archived routes —
+- [x] 2.1 Add `web/src/services/age-check.ts` over the three archived routes —
   begin, finish, state — with the server URL and a timeout injected, as
   `trust-log.ts` takes them. Verify in `web/src/services/age-check.test.ts`
   against a stood-in `fetch` that each route is called with the method and body
   the server expects, and that the session travels **in the body and never in
   the URL**.
-- [ ] 2.2 Re-read every answer field by field rather than trusting it, as
+- [x] 2.2 Re-read every answer field by field rather than trusting it, as
   `verification.ts` and `trust-log.ts` do. Verify: a well-formed pass, failure
   and outage each read correctly; a reply that is not an outcome reads as
   unreadable; a pass missing its anchor transaction reads as unreadable rather
   than as a pass; and an unreadable answer is **not** an unlocked feature.
-- [ ] 2.3 Keep the server unreachable distinct from a check that failed. Verify
+- [x] 2.3 Keep the server unreachable distinct from a check that failed. Verify
   no server listening, a non-JSON reply, a 500 and a timeout all read as
   unreachable, and that none of them is reported as the player being too young.
-- [ ] 2.4 Ask the server for a feature's locked state rather than deriving it
+- [x] 2.4 Ask the server for a feature's locked state rather than deriving it
   from a remembered outcome. Verify a test asserting the state shown comes from
   `/age-check/state`, and the failing direction: a service that has seen a pass
   still answers `locked` when the server says locked, which is what a restarted
   server looks like.
-- [ ] 2.5 Probe that the service invents no session: a source-level assertion
-  that nothing in `web/src/services/age-check.ts` builds a reference, plus a
-  test that the session it carries is the one the server answered with. Verify
-  the guard fires when a minted reference is introduced.
+- [x] 2.5 Rebuild the request from JSON in the browser, because the wallet's
+  entrypoint takes the SDK's class and not the JSON the server sends. **Load the
+  SDK with a dynamic `import()`, only when an age check starts**, so it lands in
+  its own chunk rather than in the main bundle. Verify by measuring: the
+  production bundle is unchanged, and in a build that does reach the service the
+  SDK and its WebAssembly appear in a **separate chunk** and not in the entry.
+  **Measured**: production unchanged at 1.02 kB with the same content hash and
+  no WASM; and in a build reaching the service, the entry is **0.20 kB** with
+  zero matches for the SDK or WebAssembly while a separate `wasm-*.js` chunk
+  holds **4,842 kB (1,703 kB gzipped)**. A static import would have put all of
+  that in the entry for every visitor. The production build does not reach
+  `services` at all yet — `main.ts` is still dev-only wired — so the split is
+  proven by a dedicated measurement rather than by the shipped bundle, and that
+  distinction is the honest one to record.
+- [x] 2.6 Probe that the service invents no session and that **no static value
+  import of the SDK can creep into the shipping layer**: a source-level
+  assertion over every `web/src/services/*.ts` — the layer, not the two files
+  that exist today, since a guard naming its own files is bypassed by adding a
+  third — that the SDK is reached only through a dynamic `import()` or an
+  `import type`, from exactly one site, plus that nothing builds a session
+  reference and nothing fabricates an unlocked state. **Two guards were written
+  too broadly and the tests caught both**: `order-ref.ts` legitimately draws
+  randomness, because an order reference *is* the browser's to mint and only a
+  session reference is not; and `age-check.ts` legitimately contains
+  `outcome: 'passed'`, because `asAgeOutcome` rebuilds an outcome it has just
+  validated, which is re-reading rather than deciding. Both narrowed, with the
+  distinction written down.
 
 ## 3. The harness flow
 
