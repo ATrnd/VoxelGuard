@@ -6,13 +6,13 @@ A real unlock gating other, locked features. **Planned and split in two**; the
 researched facts behind both are in `handoff/concordium.md`, "Age
 verification".
 
-1. **`age-proof-unlock`** — **built, not archived.** The server half: the
+1. **`age-proof-unlock`** — **archived on 2026-12-04.** The server half: the
    claims, the request anchored on chain before the wallet sees it, the
    judgement with `@concordium/web-sdk` (already installed), the session gate
    with its expiry and its cap, the trust-log entry, and three routes. Every
    section was probed in the failing direction with the chain stood in, and
    **nothing in it has signed, submitted or spent anything**. What it has never
-   met is a real wallet.
+   met is a real wallet — see `handoff/status.md`.
 2. **`age-proof-browser`** — not yet proposed, and **next**. The browser half:
    the one new dependency (`@concordium/browser-wallet-api-helpers` pinned at
    3.3.0, in `web`), the call to the extension's injected

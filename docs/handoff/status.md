@@ -11,31 +11,32 @@ breakable by hand. No player-facing UI.
 
 ## Capabilities
 
-**19 capabilities, 248 requirements.** Each one's requirements live in
-`openspec/specs/<name>/spec.md` — read those, not a summary of them. The
-numbers below were a change behind; they are counted again here.
+**21 capabilities, 287 requirements.** Each one's requirements live in
+`openspec/specs/<name>/spec.md` — read those, not a summary of them.
 
-| capability           | reqs | what it owns                                             |
-| -------------------- | ---- | -------------------------------------------------------- |
-| `round-progression`  | 23   | what may happen when; the core rules                     |
-| `trust-log`          | 14   | what the server witnessed, chained so an edit shows      |
-| `server-runtime`     | 34   | where the server listens, configured, and its routes     |
-| `round-runtime`      | 25   | the player's actions, guards, findings, unresolved       |
-| `dev-round-page`     | 22   | the harness: a round played by hand, and only in dev     |
-| `x402-payment`       | 15   | how EUDemo is priced, paid, and confirmed on chain       |
-| `agent-badge-check`  | 13   | what the registry is asked, what each answer means       |
-| `agent-verification` | 12   | an outage is never a verdict; a verdict says why         |
-| `game-events`        | 11   | the fifteen events, recordable by construction           |
-| `orders`             | 11   | a payment's promise, outliving its round                 |
-| `merchant-agent`     | 9    | the selling agent as its own party: price, payment, one  |
-| `agent-identity`     | 9    | who an agent is; the one reveal operation                |
-| `market-data-report` | 8    | what is sold: chain figures, both forms, the AI summary  |
-| `fake-services`      | 6    | deterministic stand-ins, never in production             |
-| `payment`            | 5    | only a verified-legit agent can be paid; three outcomes  |
-| `shared-types`       | 10   | the vocabulary the browser and the server share          |
-| `delivery`           | 4    | opaque reference, view and download                      |
-| `trust-anchor`       | 13   | the record's head on chain, where its holder cannot edit |
-| `round-steps`        | 4    | the six-step journey                                     |
+| capability           | reqs | what it owns                                              |
+| -------------------- | ---- | --------------------------------------------------------- |
+| `round-progression`  | 23   | what may happen when; the core rules                      |
+| `trust-log`          | 17   | what the server witnessed, chained so an edit shows       |
+| `server-runtime`     | 43   | where the server listens, configured, and its routes      |
+| `round-runtime`      | 25   | the player's actions, guards, findings, unresolved        |
+| `dev-round-page`     | 25   | the harness: a round played by hand, and only in dev      |
+| `x402-payment`       | 15   | how EUDemo is priced, paid, and confirmed on chain        |
+| `agent-badge-check`  | 13   | what the registry is asked, what each answer means        |
+| `age-proof`          | 10   | a player's age proved, nothing disclosed, who decides     |
+| `age-gate`           | 8    | what a locked feature is; an unlock earned, never claimed |
+| `agent-verification` | 12   | an outage is never a verdict; a verdict says why          |
+| `game-events`        | 11   | the fifteen events, recordable by construction            |
+| `orders`             | 11   | a payment's promise, outliving its round                  |
+| `merchant-agent`     | 9    | the selling agent as its own party: price, payment, one   |
+| `agent-identity`     | 9    | who an agent is; the one reveal operation                 |
+| `market-data-report` | 8    | what is sold: chain figures, both forms, the AI summary   |
+| `fake-services`      | 6    | deterministic stand-ins, never in production              |
+| `payment`            | 5    | only a verified-legit agent can be paid; three outcomes   |
+| `shared-types`       | 14   | the vocabulary the browser and the server share           |
+| `delivery`           | 4    | opaque reference, view and download                       |
+| `trust-anchor`       | 15   | the record's head on chain, where its holder cannot edit  |
+| `round-steps`        | 4    | the six-step journey                                      |
 
 ## Tests
 
@@ -46,32 +47,41 @@ behind `VG_ALLOW_LIVE_PAYMENT=yes`. The agent's live checks sit behind that
 same gate but spend nothing; the one that calls the Anthropic API needs
 `VG_ALLOW_LIVE_SUMMARY=yes` too.
 
-## In progress: the age check
+## The age check: built, and never yet met a wallet
 
-`age-proof-unlock` is **built and not archived**: sections 1 to 7 of its
-`tasks.md` are done, and its two new capabilities — `age-proof` and `age-gate` —
-are still deltas under `openspec/changes/`, so the table above does not count
-them yet.
+`age-proof-unlock` is archived, and what it built is the **server half** of an
+age proof: the claims a wallet is asked for (one range over date of birth,
+nothing disclosed), the request anchored to Concordium before any wallet sees
+it, the judgement by `VerificationAuditRecordV1.createChecked`, the audit
+anchor after a pass, the server-observed log entry, the session gate with its
+expiry and its cap, and three routes.
 
-What works, with the chain stood in throughout: the claims a wallet is asked
-for (one range over date of birth, nothing disclosed), the request anchored to
-Concordium before any wallet sees it, the judgement by
-`VerificationAuditRecordV1.createChecked`, the audit anchor after a pass, the
-server-observed log entry, the session gate with its expiry and its cap, and
-three routes. **Nothing in it has signed, submitted or spent anything.**
+**Nothing in it has signed, submitted or spent anything, and no age proof has
+ever been produced by a real wallet.** Every section was probed in the failing
+direction with the chain stood in, which is thorough and is not the same thing
+as proven: a stand-in and a real wallet can disagree, and only a browser finds
+it. So the capability table above counts `age-proof` and `age-gate` as
+specified and built — not as demonstrated.
 
-What is left is the whole browser half, which is the separate change
-`age-proof-browser` — see `handoff/next.md`. Until that runs, no age proof has
-ever been produced by a real wallet, so the server's judgement has been
-exercised only against stand-ins. That is the point of the split and it is also
-the honest limit of what is proven.
+Closing that is `age-proof-browser`'s whole job; see `handoff/next.md`. Its
+precondition is already met by hand — the extension really does expose
+`requestVerifiablePresentationV1` — and what remains unproven there is the
+round trip, not the entrypoint.
 
 ## Archived changes
 
-**19 archived**, in `openspec/changes/archive/` — the dated directories there
+**21 archived**, in `openspec/changes/archive/` — the dated directories there
 are the record of what was built and why. The most recent,
-`2026-12-02-unique-order-refs`, makes an order reference unique across
-sessions: `ord-<UTC stamp>-<ten random base32 characters>`, minted by a
+`2026-12-04-age-proof-unlock`, is described above: two new capabilities,
+`age-proof` and `age-gate`, and 39 new requirements across seven.
+
+Before it, `2026-12-03-log-anchor` put the trust record's latest hash on
+Concordium with a `register-data` transaction, where the party holding the
+record cannot rewrite it — so a record that was edited and rehashed throughout
+now reads `intact` and `CONTRADICTED` at the same time.
+
+Before that, `2026-12-02-unique-order-refs` makes an order reference unique
+across sessions: `ord-<UTC stamp>-<ten random base32 characters>`, minted by a
 generator the runtime is **given** rather than one it reaches for. The waste it
 removes was real and growing — a live round had to press Pay once for every
 order the ledger already held, which was one press, then two, then four.

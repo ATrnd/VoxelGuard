@@ -16,21 +16,28 @@ edited and rehashed throughout reads `intact` and `CONTRADICTED` at the same
 time, which is the first thing here that can say a record was rewritten. No
 player-facing UI.
 
-19 capabilities and 248 requirements in `openspec/specs/`, 1407 tests, 20
+21 capabilities and 287 requirements in `openspec/specs/`, 1630 tests, 21
 changes archived, no active change.
 
 ## The next change
 
-**Age verification** — a real unlock gating other, locked features. See
-`handoff/next.md`.
+**`age-proof-browser`** — the browser half of the age check, and the by-hand
+round that finally puts a real proof through it. See `handoff/next.md`.
 
-`log-anchor` was archived on 2026-12-03 with 23 new requirements across five
-capabilities. Four anchors are on testnet, each naming the one before it, so one
-transaction hash walks a reader back to the first with nothing but a node; an
-anchor costs about 5.8 CCD and carries no order reference and no address. What
-it does **not** close is written out in `handoff/obligations.md`: the entries
-written since the last anchor, and a verifier somebody outside this repo could
-run.
+`age-proof-unlock` was archived on 2026-12-04 with two new capabilities —
+`age-proof` and `age-gate` — and 39 new requirements across seven. It built the
+**server half**: one range over date of birth and nothing disclosed, the request
+anchored on chain before any wallet sees it, the judgement made in our own
+process, a session gate that starts locked and expires, and a server-observed
+log entry with nowhere to put a birthdate.
+
+What it does **not** close is the thing worth saying first: **no age proof has
+ever been produced by a real wallet, and nothing in it has signed, submitted or
+spent anything.** Every path was probed in the failing direction against
+stand-ins, which is not the same as demonstrated. `handoff/obligations.md` also
+records three narrower limits it leaves behind — a local-time age cutoff inside
+the SDK, an audit anchor nobody can find again, and an in-flight cap that is
+not a defence against a determined caller.
 
 ## Topic files
 
