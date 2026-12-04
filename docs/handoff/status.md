@@ -47,26 +47,36 @@ behind `VG_ALLOW_LIVE_PAYMENT=yes`. The agent's live checks sit behind that
 same gate but spend nothing; the one that calls the Anthropic API needs
 `VG_ALLOW_LIVE_SUMMARY=yes` too.
 
-## The age check: built, and never yet met a wallet
+## The age check: a real wallet has now been asked
 
-`age-proof-unlock` is archived, and what it built is the **server half** of an
-age proof: the claims a wallet is asked for (one range over date of birth,
-nothing disclosed), the request anchored to Concordium before any wallet sees
-it, the judgement by `VerificationAuditRecordV1.createChecked`, the audit
-anchor after a pass, the server-observed log entry, the session gate with its
-expiry and its cap, and three routes.
+`age-proof-unlock` is archived and built the **server half**: the claims a
+wallet is asked for (one range over date of birth, nothing disclosed), the
+request anchored to Concordium before any wallet sees it, the judgement by
+`VerificationAuditRecordV1.createChecked`, the audit anchor after a pass, the
+server-observed log entry, the session gate with its expiry and its cap, and
+three routes. Nothing in that change ever signed or spent anything.
 
-**Nothing in it has signed, submitted or spent anything, and no age proof has
-ever been produced by a real wallet.** Every section was probed in the failing
-direction with the chain stood in, which is thorough and is not the same thing
-as proven: a stand-in and a real wallet can disagree, and only a browser finds
-it. So the capability table above counts `age-proof` and `age-gate` as
-specified and built — not as demonstrated.
+`age-proof-browser` is **active and part way through its by-hand round**. The
+browser half is built; §4.0 and §4.1 have been run by hand.
 
-Closing that is `age-proof-browser`'s whole job; see `handoff/next.md`. Its
-precondition is already met by hand — the extension really does expose
-`requestVerifiablePresentationV1` — and what remains unproven there is the
-round trip, not the entrypoint.
+**What a real wallet has now shown.** The extension accepts an anchored V1
+request and renders it as a zero-knowledge proof of age — a **date-of-birth
+range only**, with no birthdate, no account address and no other attribute.
+That was the claim the whole design rests on and it is now observed rather than
+inferred.
+
+**What is still not demonstrated**, and worth being exact about: **no proof has
+been approved, so none has been judged.** The server's five checks, the audit
+anchor, the log entry and the unlock have still only met stand-ins. §4.2 is the
+first task that will put a real proof through them, and it spends about 11.6
+CCD.
+
+**§4.1a is the finding the round paid for.** An installed, able wallet answers
+nothing at all until the site has been connected — the first attempt recorded
+an anchor, paid its fee, and waited for a prompt that never opened. The browser
+now connects before the server is asked to begin, so an unconnected or declined
+wallet cannot cost an anchor. The server was right and was not touched. About
+11.6 CCD has been spent so far, on two request anchors, one of them wasted.
 
 ## Archived changes
 

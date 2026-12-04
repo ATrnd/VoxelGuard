@@ -3,6 +3,14 @@
 Four sections. **Stop after each one** — report, `npm run check`, commit, push,
 and wait for the go-ahead, per `CLAUDE.md`.
 
+**Where this stands: §1, §2, §3, §4.0, §4.1 and §4.1a are done. §4.2 is next
+and spends about 11.6 CCD.** The extension has been confirmed by hand to accept
+an anchored request and to show the proof as a date-of-birth range only; no
+proof has yet been approved, so none has been judged. About 11.6 CCD has been
+spent so far on two request anchors, one of them wasted by the finding §4.1a
+fixes. Remaining: §4.2 the real pass, §4.3 the refusal, §4.4 reading the record
+and the chain back, §4.5 recording what the round found.
+
 **Sections 1 to 3 sign nothing and spend nothing.** The three server routes are
 stood in, so the browser is exercised with no extension and no network.
 

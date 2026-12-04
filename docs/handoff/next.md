@@ -13,16 +13,33 @@ verification".
    section was probed in the failing direction with the chain stood in, and
    **nothing in it has signed, submitted or spent anything**. What it has never
    met is a real wallet — see `handoff/status.md`.
-2. **`age-proof-browser`** — not yet proposed, and **next**. The browser half:
-   the one new dependency (`@concordium/browser-wallet-api-helpers` pinned at
-   3.3.0, in `web`), the call to the extension's injected
-   `requestVerifiablePresentationV1`, the dev-page control and readout, and the
-   by-hand live round that spends about 11.6 CCD per check.
+2. **`age-proof-browser`** — **the active change, part way through its by-hand
+   round.** The browser half is built: two pinned dependencies in `web`, the
+   wallet port, the age-check service over the three routes, and a harness
+   panel with four named waits and a Cancel at each.
 
-   It inherits one thing worth knowing before it starts: **beginning a check
-   waits for its request anchor to finalise**, about 7 s on testnet, because the
-   wallet refuses a request whose anchor is not final. That wait is the
-   protocol's and not ours, and the UI copy for it is this change's problem.
+   **Done by hand: §4.0 and §4.1.** The extension accepts an anchored request
+   and shows it as a zero-knowledge proof of age, as a **date-of-birth range
+   only** — no birthdate, no address, no other attribute. Nothing has been
+   approved yet, so no proof has been judged. **§4.1a** came out of that round:
+   an installed, able wallet answers nothing until the site is connected, which
+   cost one anchor, so the browser now connects **before** the server is asked
+   to begin. See `handoff/concordium.md` for the evidence.
+
+   **Next is §4.2, the real pass, which spends about 11.6 CCD** — a request
+   anchor and, this time, an audit anchor after the pass. It needs a go-ahead of
+   its own, as every task in §4 does.
+
+   **§4.3, the refusal, is planned to use the `AGE_MINIMUM_YEARS=120`
+   fallback**, because no under-age testnet identity is to hand: at 120 no real
+   identity can meet the age, so a real proof is genuinely refused rather than
+   a refusal being simulated. §4.3 then restores the setting to 18, restarts,
+   and confirms the restore by beginning one further check the server accepts
+   the age for — a required setting left at 120 would silently refuse every
+   player. **To be confirmed before it runs.**
+
+   About **11.6 CCD spent so far**, on two request anchors, one of them wasted
+   by the §4.1a finding.
 
 The split falls where the work stops being provable without a wallet.
 Everything in the first change is probed in the failing direction with no chain
