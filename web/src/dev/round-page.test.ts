@@ -1408,6 +1408,8 @@ describe('the age check panel', () => {
     readonly outcome?: 'passed' | 'failed';
     readonly wallet?: 'able' | 'absent';
     readonly state?: 'locked' | 'unlocked';
+    readonly connected?: boolean;
+    readonly connect?: 'connected' | 'declined' | 'no-answer';
   }): SessionParts {
     const passed = {
       outcome: 'passed' as const,
@@ -1436,6 +1438,8 @@ describe('the age check panel', () => {
       },
       wallet: {
         ability: () => Promise.resolve(options.wallet ?? 'able'),
+        connected: () => Promise.resolve(options.connected ?? true),
+        connect: () => Promise.resolve(options.connect ?? ('connected' as const)),
         requestProof: () =>
           Promise.resolve({ answered: 'proof' as const, presentation: {} as never }),
       },
@@ -1542,5 +1546,74 @@ describe('the age check panel', () => {
     expect(page.has('cancel-age-check')).toBe(false);
     // And can be begun again, which will be a new session and a new fee.
     expect(page.has('begin-age-check')).toBe(true);
+  });
+});
+
+describe('the age panel and the wallet connection', () => {
+  const TX = 'a'.repeat(64);
+
+  function parts(options: {
+    readonly connected?: boolean;
+    readonly connect?: 'connected' | 'declined' | 'no-answer';
+  }): SessionParts {
+    const begun: string[] = [];
+    return {
+      newOrderRef: createCountingOrderRefs(),
+      ageChecks: {
+        prepare: () => Promise.resolve(true),
+        begin: () => {
+          begun.push('begin');
+          return Promise.resolve({
+            begun: 'yes' as const,
+            session: 'age-session-1',
+            request: {} as never,
+          });
+        },
+        finish: () =>
+          Promise.resolve({
+            judged: 'yes' as const,
+            outcome: {
+              outcome: 'passed' as const,
+              anchorTransaction: TX,
+              recordHash: 'b'.repeat(64),
+            },
+          }),
+        state: () => Promise.resolve({ known: 'yes' as const, state: 'unlocked' as const }),
+      },
+      wallet: {
+        ability: () => Promise.resolve('able' as const),
+        connected: () => Promise.resolve(options.connected ?? false),
+        connect: () => Promise.resolve(options.connect ?? ('connected' as const)),
+        requestProof: () =>
+          Promise.resolve({ answered: 'proof' as const, presentation: {} as never }),
+      },
+    };
+  }
+
+  it('says the wallet was not connected, and never that an age check failed', async () => {
+    const page = mountWith(parts({ connected: false, connect: 'declined' }));
+
+    page.press('open-age-check');
+    await settle();
+    page.press('begin-age-check');
+    await settle();
+
+    const shown = page.ageSays().join(' ');
+    expect(shown).toContain('not connected to this site');
+    // The finding this came from: a declined connection is not an age result.
+    expect(shown).not.toContain('failed');
+    expect(shown).toContain('Nothing was recorded on chain');
+  });
+
+  it('completes the check when the connection is accepted', async () => {
+    const page = mountWith(parts({ connected: false, connect: 'connected' }));
+
+    page.press('open-age-check');
+    await settle();
+    page.press('begin-age-check');
+    await settle();
+
+    expect(page.ageSays().join(' ')).toContain('passed');
+    expect(page.ageSays().join(' ')).toContain('age-restricted features: unlocked');
   });
 });

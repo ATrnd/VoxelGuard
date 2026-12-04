@@ -178,12 +178,36 @@ is a new check and a new fee**.
 
   Verify by reporting all of it to the operator and **stopping for a
   go-ahead** — nothing below runs until each is confirmed.
-- [ ] 4.1 ⚠ **SPENDS ~5.8 CCD. The smallest possible round trip.** Begin one age
-  check and look at what comes back: does the server anchor, does it finalise,
-  and does the extension accept the request at all. Nothing is approved yet.
-  Verify by reporting the request anchor's transaction, whether the extension
-  showed a prompt, and — if it refused the request — exactly how, since that is
-  the one fact the documentation could not settle.
+- [x] 4.1 ⚠ **SPENT ~11.6 CCD across two attempts — one of them wasted, and
+  that waste is the finding.** Run by hand on 2026-12-04.
+
+  **The extension does accept an anchored request**, which was the one fact the
+  documentation could not settle. It showed a "Proof of identity" request from
+  `localhost`: a zero-knowledge proof of age 18 or older, shown only as a
+  date-of-birth range, with no birthdate, no account address and no other
+  attribute. Cancelled on the page without approving, so nothing was judged and
+  no audit anchor was written.
+
+  **The finding: an installed, able wallet answers nothing until the site is
+  connected.** The first attempt recorded the anchor, paid the fee, and then
+  waited for a prompt that never opened — no console error, and from the page's
+  side indistinguishable from a wallet that did not answer. `localhost:5173` had
+  never been connected. `window.concordium.requestAccounts()` by hand fixed it.
+  `requestVerifiablePresentationV1` being a function says nothing about whether
+  this origin may call it, which is why §1's capability check did not catch it.
+
+  Recorded in `docs/handoff/concordium.md`. Fixed in 4.1a below, browser side
+  only — the server was right and is untouched.
+- [x] 4.1a **The fix, spending nothing.** The browser connects to the wallet
+  **before** the server is asked to begin, so an unconnected or declined wallet
+  can never cost an anchor. `connect your wallet` is its own labelled step; a
+  declined connection is reported as a connection declined and **never** as an
+  age result. Verified: a test asserts **no begin request is sent until the
+  wallet is connected**, that a declined connection sends none at all and spends
+  nothing, that it is not called a cancel and not called a failure, and that an
+  already-connected site is not prompted again. `getMostRecentlySelectedAccount`
+  answers without prompting and `requestAccounts` throws when declined, so both
+  halves are browser-side.
 - [ ] 4.2 ⚠ **SPENDS ~11.6 CCD. The real pass.** Approve the request in the
   extension with an identity old enough, and let the server judge it. Verify by
   reporting the outcome, the request anchor's transaction, the audit anchor's

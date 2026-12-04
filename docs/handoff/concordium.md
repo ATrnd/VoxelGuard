@@ -96,10 +96,12 @@ agent 1309's wallet.
 check): both finalized, each one `TokenTransfer` of 250000 EUDemo from the
 player to agent 1309's own wallet.
 
-## Age verification (researched 2026-12-03, nothing built)
+## Age verification (researched 2026-12-03)
 
 Every fact below was read from the current docs or from the installed package,
-not from memory. **Nothing here has been run against the chain yet.**
+not from memory. Two of them have since been **confirmed against the real
+chain and a real wallet** — see the by-hand section at the end of this file,
+which supersedes the "nothing has been run yet" this section used to say.
 
 - **Two proof generations, and the wallet decides which.** Read from
   `@concordium/verification-web-ui@0.2.1`'s own
@@ -166,3 +168,35 @@ not from memory. **Nothing here has been run against the chain yet.**
   **It is the presence of a function and not a round trip** — whether the
   extension answers a real anchored request with a usable presentation, from a
   real testnet identity, is still unproven and waits on the full by-hand round.
+
+## The age check, put to a real wallet (2026-12-04, by hand)
+
+First time a real Concordium wallet has been asked for a proof by this project.
+**Two request anchors were spent getting here**, and the first was wasted — see
+the finding below, which is the reason it was.
+
+**What the extension showed, on the second attempt.** A "Proof of identity"
+request from `localhost`, described as a zero-knowledge proof of **age 18 or
+older**, shown only as a **date-of-birth range**. No birthdate, no account
+address, and no other attribute. That is the thing the whole design rests on and
+it is now observed rather than inferred. The request was cancelled on the page
+without being approved, so no audit anchor was written and no proof was judged.
+
+**The finding: an installed, able wallet still answers nothing until the site is
+connected.** The first attempt recorded the request anchor, paid its fee, and
+then waited for a prompt that never opened. The page reported "the wallet did
+not answer"; the browser console showed no error at all. The cause was that
+`localhost:5173` had never been connected to the wallet. Running
+`window.concordium.requestAccounts()` by hand and approving returned an account,
+after which the request opened normally.
+
+Why it was not caught earlier: `requestVerifiablePresentationV1` being a
+function says nothing about whether this origin may call it, and from the page's
+side an unconnected wallet is indistinguishable from one that did not answer.
+
+**What it cost and what changed.** One anchor's fee, about 5.8 CCD, for nothing.
+The browser now connects **before** the server is asked to begin a check, so an
+unconnected or declined wallet cannot cost an anchor; a declined connection is
+reported as a connection declined and never as an age result. The server was not
+touched — `getMostRecentlySelectedAccount` answers without prompting and
+`requestAccounts` throws when declined, so both halves are browser-side.

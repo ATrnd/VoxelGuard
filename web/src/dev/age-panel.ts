@@ -53,6 +53,15 @@ export type AgeStep =
   | { readonly step: 'ready'; readonly libraryReady: boolean }
   /** Waiting for the proof library, if the panel's head start was not enough. */
   | { readonly step: 'preparing' }
+  /**
+   * Connecting this site to the wallet, which may prompt.
+   *
+   * Before the server is asked anything, and that order is the whole point —
+   * see the note on `WalletConnection`. A by-hand round paid for an anchor and
+   * then waited for a prompt that never opened, because the site had never
+   * been connected.
+   */
+  | { readonly step: 'connecting' }
   /** The server is writing the request anchor and waiting for the chain. */
   | { readonly step: 'recording' }
   /** The request is with the wallet, and a person is reading it. */
@@ -71,7 +80,7 @@ export type AgeStep =
     };
 
 /** The steps a Cancel control is offered at: everything before the proof goes. */
-const CANCELLABLE: readonly AgeStep['step'][] = ['preparing', 'recording', 'wallet'];
+const CANCELLABLE: readonly AgeStep['step'][] = ['preparing', 'connecting', 'recording', 'wallet'];
 
 export function canCancel(step: AgeStep): boolean {
   return CANCELLABLE.includes(step.step);
@@ -83,6 +92,9 @@ const WHY = {
   absent: 'no Concordium wallet extension is installed',
   tooOld: 'the wallet installed cannot answer this kind of request',
   declined: 'the request was declined in the wallet',
+  /** Refusing to connect a site says nothing about anybody's age. */
+  connectionDeclined: 'the wallet was not connected to this site',
+  noConnection: 'the wallet did not answer the request to connect',
 } as const;
 
 /**
@@ -111,6 +123,8 @@ export function describeStep(step: AgeStep): string {
         : 'ready — the proof library is still loading, which the first press will wait for';
     case 'preparing':
       return 'preparing the check — loading the proof library';
+    case 'connecting':
+      return 'connect your wallet — approve the connection in the extension if it asks';
     case 'recording':
       return 'recording the request on chain — this takes several seconds, and is the chain rather than the page';
     case 'wallet':
@@ -256,6 +270,26 @@ export function createAgePanel(parts: {
       return;
     }
 
+    // **Before the server is asked for anything.** An extension that is
+    // installed and able will still never open for a site it has not been
+    // connected to, and a check begun first has already paid for an anchor by
+    // the time that silence happens.
+    show({ step: 'connecting' });
+    if (!(await wallet.connected())) {
+      const connection = await wallet.connect();
+      if (connection === 'declined') {
+        stop(WHY.connectionDeclined, 'nothing');
+        return;
+      }
+      if (connection === 'no-answer') {
+        stop(WHY.noConnection, 'nothing');
+        return;
+      }
+    }
+    if (stopHere('nothing')) {
+      return;
+    }
+
     show({ step: 'recording' });
     const begun = await checks.begin();
     if (begun.begun !== 'yes') {
@@ -336,7 +370,9 @@ function sharper(left: AgeSpend, right: AgeSpend): AgeSpend {
 
 /** What has been spent by the time this step is reached. */
 function spendAt(step: AgeStep['step']): AgeSpend {
-  if (step === 'preparing') {
+  if (step === 'preparing' || step === 'connecting') {
+    // Nothing has been asked of the server yet, which is why connecting was
+    // moved in front of it.
     return 'nothing';
   }
   // `recording` is the one in the middle: the fee may or may not have been

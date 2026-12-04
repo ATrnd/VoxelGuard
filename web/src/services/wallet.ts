@@ -44,8 +44,29 @@ import type { VerificationRequestV1, VerifiablePresentationV1 } from '@concordiu
  *
  * `too-old` is kept apart from `absent` because what a player must do about
  * each is different: one installs a wallet, the other updates one.
+ *
+ * **Being able is not the same as being connected** — see
+ * {@link WalletPort.connected}. An installed, modern extension that has never
+ * been connected to this site is `able` and will still answer nothing.
  */
 export type WalletAbility = 'able' | 'too-old' | 'absent';
+
+/**
+ * Whether this site may talk to the wallet at all.
+ *
+ * **Found by a by-hand round on 2026-12-04, at the cost of a wasted anchor.**
+ * An extension that is installed and offers the right entrypoint will, for a
+ * site it has never been connected to, simply never open — the request goes
+ * nowhere, no prompt appears, and nothing is logged. From the page's side that
+ * is indistinguishable from a wallet that did not answer, and by the time it
+ * happens the server has already written and paid for a request anchor.
+ *
+ * So connecting is its own question, asked **before** the server is asked for
+ * anything. `declined` is kept apart from everything else for the usual
+ * reason: a player who refuses to connect a site has said nothing whatever
+ * about how old they are.
+ */
+export type WalletConnection = 'connected' | 'declined' | 'no-answer';
 
 /**
  * What came back from asking a wallet for a proof.
@@ -79,6 +100,7 @@ const REASONS = {
   threw: 'the wallet did not answer the request',
   timedOut: 'the wallet did not answer in time',
   unreadable: 'the wallet answered with something that is not a proof',
+  notConnected: 'the wallet did not connect to this site',
 } as const;
 
 /**
@@ -103,6 +125,23 @@ export type WalletPort = {
    * nothing to ask without being asked anything.
    */
   readonly ability: () => Promise<WalletAbility>;
+  /**
+   * Whether this site is already connected, asking the player nothing.
+   *
+   * `getMostRecentlySelectedAccount` resolves with an account or with nothing
+   * and shows no prompt, which is what makes this safe to call before anybody
+   * has pressed anything.
+   */
+  readonly connected: () => Promise<boolean>;
+  /**
+   * Connect this site to the wallet, prompting if it is not connected already.
+   *
+   * Resolves at once when the connection has been accepted before. **Call this
+   * before the server is asked to begin a check**: a check begun against an
+   * unconnected wallet pays for an anchor and then waits for a prompt that
+   * never opens.
+   */
+  readonly connect: () => Promise<WalletConnection>;
   /**
    * Put an anchored request to the wallet and answer what came back.
    *
@@ -160,6 +199,43 @@ export function createWalletPort(
     return offersAnchoredRequests(wallet) ? 'able' : 'too-old';
   };
 
+  const connected = async (): Promise<boolean> => {
+    const wallet = await find(detectMs);
+    if (wallet === null) {
+      return false;
+    }
+    try {
+      // Shows no prompt: it reports what has already been connected, and
+      // answers with nothing when that is nothing.
+      return (await wallet.getMostRecentlySelectedAccount()) !== undefined;
+    } catch {
+      return false;
+    }
+  };
+
+  const connect = async (): Promise<WalletConnection> => {
+    const wallet = await find(detectMs);
+    if (wallet === null) {
+      return 'no-answer';
+    }
+    const timer = giveUpAfter(promptMs);
+    try {
+      const answer = await Promise.race([
+        wallet.requestAccounts().then(
+          (accounts): WalletConnection =>
+            // The API's own documentation says the list may be empty. An empty
+            // list is a connection that grants nothing, so it is not connected.
+            accounts.length > 0 ? 'connected' : 'declined',
+          (error: unknown): WalletConnection => (declined(error) ? 'declined' : 'no-answer'),
+        ),
+        timer.expired,
+      ]);
+      return answer === 'timeout' ? 'no-answer' : answer;
+    } finally {
+      timer.stop();
+    }
+  };
+
   const requestProof = async (request: VerificationRequestV1.Type): Promise<ProofAnswer> => {
     const wallet = await find(detectMs);
     if (wallet === null) {
@@ -194,7 +270,7 @@ export function createWalletPort(
     }
   };
 
-  return { ability, requestProof };
+  return { ability, connected, connect, requestProof };
 }
 
 /**

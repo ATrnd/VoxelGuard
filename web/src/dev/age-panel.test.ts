@@ -21,7 +21,7 @@ import {
   type AgeStep,
 } from './age-panel';
 import type { AgeBegun, AgeCheckPort, AgeJudged, AgeState } from '../services/age-check';
-import type { ProofAnswer, WalletAbility, WalletPort } from '../services/wallet';
+import type { ProofAnswer, WalletAbility, WalletConnection, WalletPort } from '../services/wallet';
 
 const SESSION = 'age-20261204-abcdefghij';
 const TRANSACTION = 'a'.repeat(64);
@@ -53,6 +53,8 @@ function held<T>(): { readonly promise: Promise<T>; readonly release: (value: T)
 type Script = {
   readonly prepare?: boolean | Promise<boolean>;
   readonly ability?: WalletAbility;
+  readonly connected?: boolean;
+  readonly connect?: WalletConnection | Promise<WalletConnection>;
   readonly begun?: AgeBegun | Promise<AgeBegun>;
   readonly proof?: ProofAnswer | Promise<ProofAnswer>;
   readonly judged?: AgeJudged;
@@ -64,8 +66,11 @@ function panelFor(script: Script): {
   readonly panel: AgePanel;
   readonly calls: readonly string[];
   readonly changes: () => number;
+  /** Every step the panel passed through, in order, including transient ones. */
+  readonly history: () => readonly AgeStep['step'][];
 } {
   const calls: string[] = [];
+  const history: AgeStep['step'][] = [];
   let changes = 0;
 
   const checks: AgeCheckPort = {
@@ -94,23 +99,39 @@ function panelFor(script: Script): {
       calls.push('ability');
       return Promise.resolve(script.ability ?? 'able');
     },
+    connected: () => {
+      calls.push('connected');
+      return Promise.resolve(script.connected ?? true);
+    },
+    connect: () => {
+      calls.push('connect');
+      return Promise.resolve(script.connect ?? 'connected');
+    },
     requestProof: () => {
       calls.push('requestProof');
       return Promise.resolve(script.proof ?? { answered: 'proof', presentation: PRESENTATION });
     },
   };
 
-  return {
-    panel: createAgePanel({
-      checks,
-      wallet,
-      changed: () => {
-        changes += 1;
-      },
-    }),
-    calls,
-    changes: () => changes,
-  };
+  // Declared before the callback that reads it, because the callback fires
+  // during construction — `const` with a reference inside its own initialiser.
+  const panel: AgePanel = createAgePanel({
+    checks,
+    wallet,
+    changed: () => {
+      changes += 1;
+      // Recorded from the callback rather than sampled between awaits: a step
+      // the panel passes straight through is still a step it showed, and
+      // counting microtasks to catch one is a test that breaks whenever the
+      // number of awaits changes.
+      const step = panel.step().step;
+      if (history.at(-1) !== step) {
+        history.push(step);
+      }
+    },
+  });
+
+  return { panel, calls, changes: () => changes, history: () => history };
 }
 
 describe('opening the panel', () => {
@@ -172,32 +193,32 @@ describe('opening the panel', () => {
 
 describe('the four waits', () => {
   it('shows each one, in order', async () => {
-    const seen: AgeStep['step'][] = [];
-    const prepare = held<boolean>();
-    const begun = held<AgeBegun>();
-    const proof = held<ProofAnswer>();
+    const { panel, history } = panelFor({ connected: false, connect: 'connected' });
 
-    const { panel } = panelFor({
-      prepare: prepare.promise,
-      begun: begun.promise,
-      proof: proof.promise,
-    });
+    await panel.begin();
 
-    const running = panel.begin();
-    seen.push(panel.step().step);
-    prepare.release(true);
-    await Promise.resolve();
-    await Promise.resolve();
-    seen.push(panel.step().step);
-    begun.release({ begun: 'yes', session: SESSION, request: REQUEST });
-    await Promise.resolve();
-    await Promise.resolve();
-    seen.push(panel.step().step);
-    proof.release({ answered: 'proof', presentation: PRESENTATION });
-    await running;
-
-    expect(seen).toEqual(['preparing', 'recording', 'wallet']);
+    // The four waits, in order, then the verdict. Connecting sits before
+    // recording because that order is what stops an unconnected wallet costing
+    // an anchor.
+    expect(history()).toEqual([
+      'preparing',
+      'connecting',
+      'recording',
+      'wallet',
+      'checking',
+      'done',
+    ]);
     expect(panel.step()).toEqual({ step: 'done', outcome: PASSED });
+  });
+
+  it('shows the connecting step even when the site is already connected', async () => {
+    const { panel, history } = panelFor({ connected: true });
+
+    await panel.begin();
+
+    // Named either way, so the sequence a player sees is the same every time
+    // rather than one step shorter on a second check.
+    expect(history()).toContain('connecting');
   });
 
   it('names the preparing step even when the library is already there', async () => {
@@ -222,6 +243,7 @@ describe('the four waits', () => {
       { step: 'ready', libraryReady: true },
       { step: 'ready', libraryReady: false },
       { step: 'preparing' },
+      { step: 'connecting' },
       { step: 'recording' },
       { step: 'wallet' },
       { step: 'checking' },
@@ -259,6 +281,7 @@ describe('cancel is offered before the proof is sent, and not after', () => {
     // whether it is cancellable fails here instead of defaulting to "no".
     const before: readonly AgeStep[] = [
       { step: 'preparing' },
+      { step: 'connecting' },
       { step: 'recording' },
       { step: 'wallet' },
     ];
@@ -630,5 +653,139 @@ describe('the panel never throws, whatever happens', () => {
 
     // One per step at least: a page that was not told could show a stale wait.
     expect(changes()).toBeGreaterThanOrEqual(4);
+  });
+});
+
+describe('the wallet is connected before the server is asked', () => {
+  /**
+   * The finding from the by-hand round on 2026-12-04, at the cost of an anchor.
+   *
+   * An extension that is installed and able never opens for a site it has not
+   * been connected to. The page sees silence, which is indistinguishable from a
+   * wallet that did not answer — and by then the server has already written and
+   * paid for a request anchor. So every case here is about the *order*.
+   */
+  it('sends no begin request until the wallet is connected', async () => {
+    const { panel, calls } = panelFor({ connected: false, connect: 'connected' });
+
+    await panel.begin();
+
+    // The order is the whole fix: connecting comes before beginning.
+    expect(calls.indexOf('connect')).toBeLessThan(calls.indexOf('begin'));
+    expect(calls.indexOf('connect')).toBeGreaterThanOrEqual(0);
+  });
+
+  it('sends no begin request at all when the connection is declined', async () => {
+    const { panel, calls } = panelFor({ connected: false, connect: 'declined' });
+
+    await panel.begin();
+
+    // The anchor that the by-hand round wasted. Not spent any more.
+    expect(calls).not.toContain('begin');
+  });
+
+  it('spends nothing when the connection is declined', async () => {
+    const { panel } = panelFor({ connected: false, connect: 'declined' });
+
+    await panel.begin();
+
+    const step = panel.step();
+    expect(step.step).toBe('stopped');
+    expect(step.step === 'stopped' && step.spend).toBe('nothing');
+    expect(describeStep(step)).toContain('Nothing was recorded on chain');
+  });
+
+  it('treats a declined connection as declined, not as an age result', async () => {
+    const { panel } = panelFor({ connected: false, connect: 'declined' });
+
+    await panel.begin();
+
+    const step = panel.step();
+    expect(step.step === 'stopped' && step.why).toBe('the wallet was not connected to this site');
+    // Refusing to connect a site says nothing whatever about anybody's age.
+    const said = describeStep(step);
+    expect(said).not.toContain('failed');
+    expect(said).not.toContain('too young');
+    expect(said).not.toContain('did not hold');
+  });
+
+  it('does not call a declined connection a cancel', async () => {
+    const { panel } = panelFor({ connected: false, connect: 'declined' });
+
+    await panel.begin();
+
+    const step = panel.step();
+    expect(step.step === 'stopped' && step.cancelled).toBe(false);
+  });
+
+  it('reports a connection that never answers as its own thing', async () => {
+    const { panel, calls } = panelFor({ connected: false, connect: 'no-answer' });
+
+    await panel.begin();
+
+    const step = panel.step();
+    expect(step.step === 'stopped' && step.why).toBe(
+      'the wallet did not answer the request to connect',
+    );
+    expect(step.step === 'stopped' && step.spend).toBe('nothing');
+    expect(calls).not.toContain('begin');
+  });
+
+  it('asks for no connection when the site is already connected', async () => {
+    const { panel, calls } = panelFor({ connected: true });
+
+    await panel.begin();
+
+    // Already connected: no prompt, so a second check does not pester anybody.
+    expect(calls).not.toContain('connect');
+    expect(calls).toContain('begin');
+  });
+
+  it('shows connecting as its own labelled step', async () => {
+    const connecting = held<WalletConnection>();
+    const { panel } = panelFor({ connected: false, connect: connecting.promise });
+
+    const running = panel.begin();
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(panel.step().step).toBe('connecting');
+    expect(describeStep(panel.step())).toContain('connect your wallet');
+
+    connecting.release('connected');
+    await running;
+  });
+
+  it('offers cancel while connecting, and spends nothing if pressed', async () => {
+    const connecting = held<WalletConnection>();
+    const { panel, calls } = panelFor({ connected: false, connect: connecting.promise });
+
+    const running = panel.begin();
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(canCancel(panel.step())).toBe(true);
+
+    panel.cancel();
+    connecting.release('connected');
+    await running;
+
+    const step = panel.step();
+    expect(step.step === 'stopped' && step.spend).toBe('nothing');
+    expect(calls).not.toContain('begin');
+  });
+
+  it('checks the connection after the wallet ability, so an absent one is cheaper still', async () => {
+    const { panel, calls } = panelFor({ ability: 'absent' });
+
+    await panel.begin();
+
+    // No extension at all: not even a connection is attempted.
+    expect(calls).not.toContain('connected');
+    expect(calls).not.toContain('connect');
+    expect(calls).not.toContain('begin');
   });
 });
