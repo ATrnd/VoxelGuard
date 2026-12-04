@@ -132,9 +132,11 @@ which supersedes the "nothing has been run yet" this section used to say.
 - **Two `register-data` transactions per check.** The request anchor is CBOR
   `{type: 'CCDVRA', version: 1, hash: <32 bytes>, public?}`, written **before**
   the request reaches the wallet; the audit anchor is `CCDVAA`, written after a
-  pass. Both carry a hash and no personal data. At the measured 5.8 CCD per
-  register-data that is **about 11.6 CCD per age check**, which agrees with the
-  docs' ~€0.02 per anchor.
+  pass. Both carry a hash and no personal data. Estimated here at 5.8 CCD per
+  register-data and so ~11.6 per check; **both numbers turned out too high —
+  measured at ~4.43 per anchor and ~8.85 per passing check**, because an age
+  anchor's CBOR is 61 bytes against the record anchor's 164–167 of JSON. See
+  the by-hand section at the end.
 - **`createAndAnchor` and `registerAnchor` are not used.** Both read
   `getNextAccountNonce` and sign internally, outside the signing queue — the
   nonce race the queue exists to prevent. The anchors go out as bytes from
@@ -246,6 +248,94 @@ between the last date that qualifies and the first that does not — one person 
 one day — so it is now asserted against the displayed string rather than against
 the SDK's source.
 
-**Running total for the age check: three request anchors, about 17.4 CCD, no
-audit anchor yet.** One wasted by the §4.1a finding, one spent cancelling on
-purpose to see what the wallet shows, one spent buying this finding.
+## The age check passed, end to end (2026-12-04, by hand)
+
+§4.2, third attempt. **A real wallet's proof was judged by the server and the
+gate unlocked** — the one thing `age-proof-browser` exists to demonstrate. The
+page showed `step: passed — the server judged the proof and it holds` and
+`age-restricted features: unlocked`.
+
+**Trust-log entry 19**, `server-observed`: `age check — passed, anchor
+d1cc708a…51ad, record 412173a0…2384`. No date of birth, no attribute value, no
+address, no session reference. Chain `intact` at 19 entries, anchored up to 18.
+
+**Both anchors, read back from the chain rather than from the server's claim:**
+
+| what     | transaction                                                        | when         |
+| -------- | ------------------------------------------------------------------ | ------------ |
+| `CCDVRA` | `d1cc708a06a184ffa0d56a1d7b903644cf78b3e8fb90e5d0da8200a7c16951ad` | 20:11:50 UTC |
+| `CCDVAA` | `79843c2e928181ad6975adcb942da37b4f06cef985c9ce95ff0ff9fbd90766db` | 20:12:04 UTC |
+
+The audit anchor's hash is
+`412173a070addee3a515a4a8e484420f03ced05dadd12b643153965e036c2384` — **exactly
+entry 19's record hash**, which is the equality the whole audit trail claims. It
+went out **14 s** after the request anchor. Both are 61-byte CBOR payloads,
+524 NRG.
+
+**The cost was wrong in this file, and the real figure is lower.** An age anchor
+costs **~4.43 CCD**, not 5.8, so a **passing check is ~8.85 CCD** and a refusal
+~4.43 — not the ~11.6 estimated above. The 5.8 figure was measured on the trust
+log's anchors, whose payload is 164–167 bytes of JSON; an age anchor's CBOR is
+61 bytes, and a register-data fee follows its payload. The estimate was honest
+and the arithmetic was right; the per-anchor input was from a different kind of
+anchor.
+
+**Every age anchor so far, oldest first**, from the facilitator's account
+history on testnet:
+
+| when (UTC)     | type     | fee           | what it bought                       |
+| -------------- | -------- | ------------- | ------------------------------------ |
+| 19:03:34       | `CCDVRA` | 4.439430      | §4.1 attempt 1 — wasted, unconnected |
+| 19:10:48       | `CCDVRA` | 4.439430      | §4.1 attempt 2 — the range observed  |
+| 19:45:32       | `CCDVRA` | 4.421784      | §4.2 attempt 1 — the 413 finding     |
+| 20:06:00       | `CCDVRA` | 4.426958      | §4.2 attempt 2 — the blocked prompt  |
+| 20:11:50       | `CCDVRA` | 4.426958      | §4.2 attempt 3 — the pass            |
+| 20:12:04       | `CCDVAA` | 4.426958      | the audit anchor for that pass       |
+| **six, total** |          | **26.581518** |                                      |
+
+**Not captured: the presentation's size.** The network panel was not read before
+the request was gone, so `age-proof-body-limit`'s 65,536-byte cap still rests on
+a lower bound of 4,096 rather than a measurement. Owed, and cheapest to take on
+§4.3's pass-confirming check.
+
+### The server wrote the audit anchor and told nobody where to look
+
+The operator watched `dev:server` and saw no transaction hash. The anchor had
+gone out correctly, 14 s later. Three things combine, and none is a bug on its
+own:
+
+1. `age-anchoring.ts:81` prints `an age check was anchored: <transaction>`
+   through a sink wired to **`console.error`** (`index.ts:117`) — one unprefixed
+   line on **stderr**, indistinguishable at a glance from an error.
+2. It is printed **after the submission returns**, which here was 14 s after the
+   page already said `passed`. By then nobody is watching that terminal.
+3. **Nothing else names it.** Entry 19's `anchor` field is the _request_ anchor
+   (`age-proof.ts:419`), the `AgeOutcome` carries the same, and
+   `.anchors.jsonl` indexes only the record's own anchors. The scrollback line
+   is the single pointer — which `age-anchoring.ts:78` already admitted in a
+   comment, pointing at `obligations.md`.
+
+So it is a reporting gap rather than a failure, and it was found by reading the
+chain. Options and a recommendation are in `obligations.md`; **nothing has been
+built** — see §4.2b.
+
+### A second finding: the wallet would not open a second window
+
+Before the pass, the previous attempt's extension window was still open showing
+its own success. The extension then threw `Another prompt is already open` for
+everything asked next. The console said so; the page said only "the wallet did
+not answer the request to connect" — true, and leaving the player with the
+remedy visible on screen and no reason to think closing it would help.
+
+Fixed browser-side in §4.2a: `prompt-open` is now its own answer on both the
+connect and the proof path, and the player is told to close the open window.
+
+**One thing it does not explain.** The chain shows a request anchor at 20:06:00
+for that attempt, so **something was spent while the page reported a connection
+failure** — and a blocked `connect` cannot spend, because `begin` comes after
+it. Either the block landed on the proof prompt and the message shown was the
+connect step's, or an earlier press had already begun a check. Recorded rather
+than guessed.
+
+**Running total for the age check: 26.58 CCD over six anchors.** Three bought
+findings, two bought the pass, one was the audit anchor.

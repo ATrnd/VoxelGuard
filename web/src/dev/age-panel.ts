@@ -95,6 +95,16 @@ const WHY = {
   /** Refusing to connect a site says nothing about anybody's age. */
   connectionDeclined: 'the wallet was not connected to this site',
   noConnection: 'the wallet did not answer the request to connect',
+  /**
+   * The one stop a player can act on, so it says what to do.
+   *
+   * Every other message here describes a state; this one gives an instruction,
+   * because the remedy is a window the player can see and close. Saying only
+   * "the wallet did not answer" — which is what happened on 2026-12-04 — is
+   * true and leaves them with nothing to try.
+   */
+  promptOpen:
+    'the wallet already has a window open and would not show another — close the open Concordium Wallet window, then try again',
 } as const;
 
 /**
@@ -281,6 +291,12 @@ export function createAgePanel(parts: {
         stop(WHY.connectionDeclined, 'nothing');
         return;
       }
+      if (connection === 'prompt-open') {
+        // Nothing has been asked of the server yet, so this costs nothing —
+        // which is the whole value of connecting before beginning.
+        stop(WHY.promptOpen, 'nothing');
+        return;
+      }
       if (connection === 'no-answer') {
         stop(WHY.noConnection, 'nothing');
         return;
@@ -394,6 +410,8 @@ function whyNotAProof(answer: ProofAnswer): string {
       return WHY.absent;
     case 'too-old':
       return WHY.tooOld;
+    case 'prompt-open':
+      return WHY.promptOpen;
     case 'no-answer':
       return answer.reason;
     case 'proof':

@@ -730,6 +730,101 @@ describe('the wallet is connected before the server is asked', () => {
     expect(step.step === 'stopped' && step.spend).toBe('nothing');
     expect(calls).not.toContain('begin');
   });
+});
+
+/**
+ * The second finding of the by-hand round on 2026-12-04.
+ *
+ * A previous check's extension window was still open, showing its own success,
+ * and the extension then refused every new prompt with `Another prompt is
+ * already open`. The console said so; the page said only that the wallet had
+ * not answered — true, and leaving the player with an open window two
+ * centimetres away and no reason to think closing it was the remedy.
+ *
+ * It is the only stop in the panel with an instruction rather than a
+ * description, because it is the only one with a remedy the player controls.
+ */
+describe('a wallet that already has a window open', () => {
+  const SAYS =
+    'the wallet already has a window open and would not show another — close the open Concordium Wallet window, then try again';
+
+  it('says what to do about it when connecting', async () => {
+    const { panel } = panelFor({ connected: false, connect: 'prompt-open' });
+
+    await panel.begin();
+
+    const step = panel.step();
+    expect(step.step === 'stopped' && step.why).toBe(SAYS);
+    expect(describeStep(step)).toContain('close the open Concordium Wallet window');
+  });
+
+  it('spends nothing and begins nothing when connecting is blocked', async () => {
+    const { panel, calls } = panelFor({ connected: false, connect: 'prompt-open' });
+
+    await panel.begin();
+
+    // Connecting happens before the server is asked, which is what makes this
+    // free — the whole value of §4.1a's reordering.
+    expect(calls).not.toContain('begin');
+    const step = panel.step();
+    expect(step.step === 'stopped' && step.spend).toBe('nothing');
+    expect(describeStep(step)).toContain('Nothing was recorded on chain');
+  });
+
+  it('says what to do about it when the proof prompt is blocked', async () => {
+    const { panel } = panelFor({ proof: { answered: 'prompt-open' } });
+
+    await panel.begin();
+
+    const step = panel.step();
+    expect(step.step === 'stopped' && step.why).toBe(SAYS);
+  });
+
+  it('admits the anchor is spent when the proof prompt is blocked', async () => {
+    const { panel } = panelFor({ proof: { answered: 'prompt-open' } });
+
+    await panel.begin();
+
+    const step = panel.step();
+    // By this point the request anchor is written and final. Saying otherwise
+    // is the one claim the panel must never make.
+    expect(step.step === 'stopped' && step.spend).toBe('yes');
+    expect(describeStep(step)).toContain('cannot be undone');
+  });
+
+  it('is never an age result, on either path', async () => {
+    for (const script of [
+      { connected: false, connect: 'prompt-open' as const },
+      { proof: { answered: 'prompt-open' as const } },
+    ]) {
+      const { panel } = panelFor(script);
+
+      await panel.begin();
+
+      const said = describeStep(panel.step());
+      expect(said).not.toContain('failed');
+      expect(said).not.toContain('too young');
+      expect(said).not.toContain('did not hold');
+      expect(said).not.toContain('unlocked');
+    }
+  });
+
+  it('is not called a cancel', async () => {
+    const { panel } = panelFor({ proof: { answered: 'prompt-open' } });
+
+    await panel.begin();
+
+    const step = panel.step();
+    expect(step.step === 'stopped' && step.cancelled).toBe(false);
+  });
+
+  it('submits no proof, so the server judges nothing', async () => {
+    const { panel, calls } = panelFor({ proof: { answered: 'prompt-open' } });
+
+    await panel.begin();
+
+    expect(calls.some((call) => call.startsWith('finish'))).toBe(false);
+  });
 
   it('asks for no connection when the site is already connected', async () => {
     const { panel, calls } = panelFor({ connected: true });

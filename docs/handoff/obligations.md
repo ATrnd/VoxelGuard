@@ -100,9 +100,52 @@
   documented, and what is missing is discovery. The record's anchors solved it
   with a back-link chaining each anchor to the one before; the obvious remedy
   here is the same, and the open question in `age-proof-unlock`'s `design.md`
-  about optional public info in the anchor is the other half of it. Not chased:
-  nothing the server says depends on the audit anchor, so it costs nothing
-  today.
+  about optional public info in the anchor is the other half of it.
+
+  **This happened, on 2026-12-04, exactly as written above.** §4.2's audit
+  anchor went out correctly — `79843c2e…66db`, 14 s after the request anchor,
+  its hash equal to entry 19's record hash — and the operator could not find it.
+  It took reading the facilitator's account history off the chain. So this is no
+  longer a theoretical gap: it cost a by-hand round its evidence, and the
+  recommendation below is now owed rather than optional.
+
+- **The audit anchor's transaction is not reported where anybody is looking**
+  (`age-proof-browser` §4.2b). Separate from the discovery gap above: this one
+  is about the moment it is written, not about finding it later. Three things
+  combine, and none is wrong alone —
+
+  1. `age-anchoring.ts:81` reports through a sink wired to `console.error`
+     (`index.ts:117`): one unprefixed line on **stderr**, which at a glance
+     reads as an error.
+  2. It is printed when the submission **returns**, 14 s after the player was
+     told `passed` and the operator stopped watching.
+  3. Nothing else names it, per the obligation above.
+
+  **Four options, and a recommendation.** Nothing is built; this needs a
+  decision first.
+
+  - **Prefix and label the line** so it is findable in scrollback and does not
+    read as a failure — `[voxel-guard] age check anchored (audit): <tx>`, and a
+    matching line for each failure the sink already reports. **Cheapest, and it
+    fixes the "looks like an error" half only.**
+  - **Print it on stdout rather than stderr**, keeping failures on stderr. Small,
+    and arguably more correct: a successful notarisation is not a diagnostic.
+  - **Add it to the pre-flight.** `preflight:anchor` already prints chain and
+    file state and spends nothing; it could list the recent `CCDVAA`
+    transactions with the record hash each one carries. **This is the one that
+    makes an anchor findable after the fact rather than only at the moment it is
+    written**, which is the half the two above do not touch.
+  - **Put it in the trust log or the outcome.** Rejected unless the shape
+    question is reopened deliberately: the entry and `AgeOutcome` field lists are
+    fixed by the same compile-time proofs that keep personal data out, and
+    widening them for an operator's convenience is how those proofs stop meaning
+    anything. The obligation above is the place that decision belongs.
+
+  **Recommended: the first and third together** — label the line so a watching
+  operator sees it, and teach the pre-flight to list recent audit anchors so one
+  can be found later without a block explorer. Both are additive, neither
+  touches a shape, and together they cover the moment _and_ the afterwards.
+  **Not started.**
 
 - **The EUDemo price lives in two places** — `server/src/price.ts` and the
   harness's `payAmountFor` — because the browser cannot import the server. Safe

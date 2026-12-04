@@ -3,15 +3,21 @@
 Four sections. **Stop after each one** — report, `npm run check`, commit, push,
 and wait for the go-ahead, per `CLAUDE.md`.
 
-**Where this stands: §1, §2, §3, §4.0, §4.1 and §4.1a are done. §4.2 has been
-attempted once and is blocked on `age-proof-body-limit`.** The extension accepts
-an anchored request, shows the proof as a date-of-birth range only, and **has
-now built and approved a real proof** — which the server refused for its size
-before judging it. See §4.2 for the finding. **About 17.4 CCD has been spent
-across three request anchors and no audit anchor**; one anchor was wasted by the
-finding §4.1a fixes and one bought the body-limit finding. Remaining: §4.2
-retried, §4.3 the refusal, §4.4 reading the record and the chain back, §4.5
-recording what the round found.
+**Where this stands: §1, §2, §3, §4.0, §4.1, §4.1a, §4.2 and §4.2a are done.
+§4.2 PASSED on 2026-12-04** — a real wallet's proof judged by the server, the
+gate unlocked, trust-log entry 19 written, and the audit anchor confirmed on
+chain. **§4.3 is next and spends ~4.43 CCD.**
+
+**Spent so far: 26.58 CCD over six age anchors** — five `CCDVRA` and one
+`CCDVAA`, every one read back from the chain. **An age anchor costs ~4.43 CCD,
+not the ~5.8 the docs assumed**, so a passing check is **~8.85 CCD** rather than
+~11.6; the 5.8 figure was measured on the trust log's larger JSON anchors. Three
+of those anchors bought findings (§4.1a, the body limit, §4.2a) and two bought
+the pass.
+
+Remaining: §4.2b making the audit anchor visible (proposed, not built), §4.3 the
+refusal, §4.4 reading the record and the chain back, §4.5 recording what the
+round found.
 
 **Sections 1 to 3 sign nothing and spend nothing.** The three server routes are
 stood in, so the browser is exercised with no extension and no network.
@@ -221,21 +227,35 @@ is a new check and a new fee**.
   already-connected site is not prompted again. `getMostRecentlySelectedAccount`
   answers without prompting and `requestAccounts` throws when declined, so both
   halves are browser-side.
-- [ ] 4.2 ⚠ **SPENDS ~11.6 CCD. The real pass.** Approve the request in the
-  extension with an identity old enough, and let the server judge it. Verify by
-  reporting the outcome, the request anchor's transaction, the audit anchor's
-  transaction from the server's own output, the record hash, and that the
-  age-restricted feature went from locked to unlocked in the harness.
+- [x] 4.2 ⚠ **SPENT ~8.85 CCD. PASSED on 2026-12-04, on the third attempt.**
+  A real wallet's proof was approved, judged by the server, and the gate
+  unlocked. **This is the thing the whole change exists to demonstrate**, and it
+  is now observed rather than built.
 
-  **Also report the presentation's size in bytes**, read off the browser's
-  network panel for the `POST /age-check/finish` request. That number is owed
-  by attempt 1's finding below and is not available any other way.
+  The page showed `step: passed — the server judged the proof and it holds` and
+  `age-restricted features: unlocked`. **Trust-log entry 19**, `server-observed`:
+  `age check — passed, anchor d1cc708a…51ad, record 412173a0…2384`, with no date
+  of birth, attribute value, address or session reference in it. The chain reads
+  `intact` at 19 entries, anchored up to 18.
 
-  **Attempt 1, 2026-12-04: a real proof was built and approved, and the server
-  refused it — `413 Payload Too Large`.** The first time a real wallet has
-  signed anything for this project. The extension reported "Proof of identity
-  request successful"; `POST /age-check/finish` never reached the judge. **Spent
-  one request anchor, ~5.8 CCD, and no audit anchor was written.**
+  **The audit anchor was written, and the server did not say so where anybody
+  could see it.** Read back from the chain rather than from the server's claim:
+  `79843c2e928181ad6975adcb942da37b4f06cef985c9ce95ff0ff9fbd90766db`, a
+  `CCDVAA` v1 anchor **14 s after** the request anchor, whose hash is
+  `412173a070addee3a515a4a8e484420f03ced05dadd12b643153965e036c2384` —
+  **exactly** entry 19's record hash. Entry 19's own `anchor` field is the
+  **request** anchor (`CCDVRA`), which is what `age-proof.ts:419` puts there, so
+  nothing in the log or the API answer ever names the audit anchor. See §4.2b.
+
+  **Not captured: the presentation's size in bytes.** The network panel was not
+  read before the request was gone, so `age-proof-body-limit`'s 65,536 still
+  rests on a lower bound of 4,096 rather than on a measurement. **Still owed** —
+  cheapest to take on §4.3's pass-confirming check.
+
+  **Attempt 1: `413 Payload Too Large`.** The first time a real wallet signed
+  anything for this project, and the server refused it unread. The extension
+  reported "Proof of identity request successful"; `POST /age-check/finish` never
+  reached the judge. **Spent one request anchor, ~4.42 CCD, no audit anchor.**
 
   **The finding: the server's body cap was smaller than a real presentation.**
   `readBody` capped every route at 4,096 bytes — ample for one token address or
@@ -250,9 +270,48 @@ is a new check and a new fee**.
 
   Fixed in its own change, **`age-proof-body-limit`** (server only, per the rule
   that a finding in work outside this change is recorded here and fixed
-  elsewhere). Recorded in `docs/handoff/concordium.md`. **This task stays open
-  until the retry passes end to end.**
-- [ ] 4.3 ⚠ **SPENDS ~5.8 CCD. The refusal, which is the more important half.**
+  elsewhere). Recorded in `docs/handoff/concordium.md`.
+
+  **Attempt 2: the extension refused to prompt at all.** The previous attempt's
+  wallet window was still open, showing its own success, and the extension threw
+  `Another prompt is already open` for everything asked after it. Fixed in §4.2a.
+  **One request anchor, ~4.43 CCD** — see §4.2a for why that was spent when the
+  page said nothing had been.
+- [x] 4.2a **The prompt that could not open. Browser side only, spending
+  nothing.** The console said `Uncaught Error: Another prompt is already open`;
+  the page said only "the wallet did not answer the request to connect". True,
+  and useless: the remedy was a window the player could see, and nothing told
+  them to close it.
+
+  `prompt-open` is now **its own member** of both `WalletConnection` and
+  `ProofAnswer`, recognised on both paths and reported as an instruction rather
+  than a description — the only stop in the panel that gives one, because it is
+  the only one with a remedy the player controls. **A departure from §1.2's
+  rule** that everything unusable folds into `no-answer`, and the departure is
+  the point: a caller cannot branch on a reason string, and this is the one
+  answer where a caller should.
+
+  Verified: recognised when connecting (**spending nothing**, because connecting
+  precedes `begin`) and when the proof prompt is blocked (**admitting the anchor
+  is spent**, since by then it is final); told apart from a decline, since no
+  prompt was ever shown; not called a cancel; **never an age result**; and no
+  proof submitted. The extension's own words are matched but **never passed
+  on**. §1.2's exhaustiveness guard did its job — adding the member broke both
+  the member list and `whyNotAProof`'s switch, which is how every reader got
+  revisited — and both guards were probed by disabling the matcher, against a
+  checksummed copy.
+
+  **What it does not explain**, and is worth not papering over: the chain shows a
+  request anchor at 20:06:00 for this attempt, so **something was spent while the
+  page reported a connection failure**. A blocked `connect` cannot spend —
+  `begin` comes after it. So either the block landed on the proof prompt and the
+  page's wording was the connect step's, or an earlier press had already begun.
+  Recorded rather than guessed; the fix makes the message right either way.
+- [ ] 4.2b **Make the audit anchor visible. Not built — proposed only.** §4.2's
+  audit anchor went out correctly and the operator could not find it. See
+  `docs/handoff/obligations.md` for the options and the recommendation; it needs
+  a decision before anything is written.
+- [ ] 4.3 ⚠ **SPENDS ~4.43 CCD. The refusal, which is the more important half.**
   Begin a check with an identity that cannot meet the age, approve it, and
   confirm the gate stays locked for the right reason — `failed`, not
   `unavailable`. A gate that never refuses anybody has not been tested.

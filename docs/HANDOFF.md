@@ -17,14 +17,14 @@ changes archived.
 **`age-proof-browser`** — the age check's browser half, part way through its
 by-hand round — and **`age-proof-body-limit`**, which unblocks it.
 
-**A real wallet has now built and approved a proof**, shown as a date-of-birth
-range only: no birthdate, no address, no other attribute. **Our own server then
-refused it for its size** — a 413, because every route was capped at 4 KiB and a
-real presentation is larger. So the checks, the audit anchor, the log entry and
-the unlock have **still only met stand-ins**. `age-proof-body-limit` fixes it
-server-side; **§4.2 is then retried and spends ~11.6 CCD**, on top of ~17.4
-already gone across three request anchors. `handoff/next.md` has what §4.2 and
-§4.3 need, including the `AGE_MINIMUM_YEARS=120` fallback §4.3 will use.
+**§4.2 passed on 2026-12-04: a real wallet's proof was judged by the server and
+the gate unlocked** — the checks, the audit anchor, the log entry and the unlock
+have now met a real proof rather than a stand-in. Entry 19 is written and the
+audit anchor is confirmed on chain, its hash equal to that entry's record hash.
+**An age anchor costs ~4.43 CCD, not the ~5.8 assumed**, so a check is ~8.85;
+26.58 has gone over six anchors, three of them buying findings. **§4.3, the
+refusal, is next at ~4.43 CCD** and will use the `AGE_MINIMUM_YEARS=120`
+fallback. Two things are owed first — see `handoff/obligations.md` §4.2b.
 
 ## Topic files
 

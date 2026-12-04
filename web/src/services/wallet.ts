@@ -7,13 +7,16 @@
  * the server cannot do: asking a wallet, and telling apart the ways a wallet
  * can say no.
  *
- * **Why five answers and not two.** `present` or `absent` is not enough, and
+ * **Why six answers and not two.** `present` or `absent` is not enough, and
  * collapsing any pair of these produces something untrue to tell somebody:
  *
  * - absent and too-old collapsed → "install a wallet", said to somebody who has
  *   one;
  * - declined and no-answer collapsed → "you declined", said to somebody who was
  *   never shown a prompt;
+ * - prompt-open and no-answer collapsed → "the wallet did not answer", said to
+ *   somebody whose wallet is waiting for them in another window. That one was
+ *   said for real on 2026-12-04, and it cost an anchor;
  * - **any of them collapsed into an age outcome** → a player told their proof
  *   failed because their extension is old.
  *
@@ -65,8 +68,12 @@ export type WalletAbility = 'able' | 'too-old' | 'absent';
  * anything. `declined` is kept apart from everything else for the usual
  * reason: a player who refuses to connect a site has said nothing whatever
  * about how old they are.
+ *
+ * `prompt-open` is the other finding of 2026-12-04 — see
+ * {@link promptAlreadyOpen}. It is the one member here a player can act on
+ * directly, which is exactly why it must not be folded into `no-answer`.
  */
-export type WalletConnection = 'connected' | 'declined' | 'no-answer';
+export type WalletConnection = 'connected' | 'declined' | 'no-answer' | 'prompt-open';
 
 /**
  * What came back from asking a wallet for a proof.
@@ -93,7 +100,18 @@ export type ProofAnswer =
   /** No extension at all. Nothing was asked. */
   | { readonly answered: 'absent' }
   /** An extension, but not one that can answer an anchored request. */
-  | { readonly answered: 'too-old' };
+  | { readonly answered: 'too-old' }
+  /**
+   * The extension already has a window open and will take no new prompt.
+   *
+   * **Its own member rather than a `no-answer` reason**, which is a departure
+   * from the rule stated above, and the departure is the point: every other way
+   * of not getting a proof leaves a player with nothing to do but try again,
+   * and this one has a specific remedy — close the window the wallet already
+   * has open. A reason string would say the same words, but a caller cannot
+   * branch on a string, and this is the one answer where a caller *should*.
+   */
+  | { readonly answered: 'prompt-open' };
 
 /** Short, written here, and never built from a wallet's own error. */
 const REASONS = {
@@ -226,7 +244,10 @@ export function createWalletPort(
             // The API's own documentation says the list may be empty. An empty
             // list is a connection that grants nothing, so it is not connected.
             accounts.length > 0 ? 'connected' : 'declined',
-          (error: unknown): WalletConnection => (declined(error) ? 'declined' : 'no-answer'),
+          (error: unknown): WalletConnection =>
+            // Asked before `declined`, because a blocked prompt is not a
+            // refusal and the player never saw one.
+            promptAlreadyOpen(error) ? 'prompt-open' : declined(error) ? 'declined' : 'no-answer',
         ),
         timer.expired,
       ]);
@@ -256,9 +277,13 @@ export function createWalletPort(
               ? { answered: 'proof', presentation }
               : { answered: 'no-answer', reason: REASONS.unreadable },
           (error: unknown): ProofAnswer =>
-            declined(error)
-              ? { answered: 'declined' }
-              : { answered: 'no-answer', reason: REASONS.threw },
+            // Before `declined` for the same reason as in `connect`: a prompt
+            // that could not open is not a prompt somebody refused.
+            promptAlreadyOpen(error)
+              ? { answered: 'prompt-open' }
+              : declined(error)
+                ? { answered: 'declined' }
+                : { answered: 'no-answer', reason: REASONS.threw },
         ),
         timer.expired,
       ]);
@@ -271,6 +296,36 @@ export function createWalletPort(
   };
 
   return { ability, connected, connect, requestProof };
+}
+
+/**
+ * Whether the wallet refused because it already has a window open.
+ *
+ * **Found by a by-hand round on 2026-12-04, and it cost an anchor.** A previous
+ * check's extension window was still open — showing its own success — and the
+ * extension then throws `Another prompt is already open` for anything asked
+ * next. The console showed it; the page could only say the wallet had not
+ * answered, which is true and useless: the player has an open window two
+ * centimetres away and no reason to think closing it is the remedy.
+ *
+ * **Matched on the message, which is the only signal there is.** The extension
+ * attaches no code to this one — it is not a user rejection, so 4001 does not
+ * apply — so the text is all that distinguishes it. Matched loosely on "prompt"
+ * near "already open" so a reworded message still lands, and the message itself
+ * is never passed on: {@link ProofAnswer} carries a member, and the words a
+ * player reads are the caller's.
+ *
+ * **Asked before {@link declined}.** The message contains none of the words
+ * `declined` looks for today, so the order does not change the answer now — it
+ * is fixed because a blocked prompt genuinely is not a refusal, and `declined`
+ * is a loose text match that somebody will widen one day.
+ */
+function promptAlreadyOpen(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) {
+    return false;
+  }
+  const { message } = error as { readonly message?: unknown };
+  return typeof message === 'string' && /prompt\b[\s\S]*already\s+open/i.test(message);
 }
 
 /**

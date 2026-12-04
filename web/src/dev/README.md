@@ -36,10 +36,12 @@ moment — so the steps can be watched one at a time.
 
 ### Proving an age against the real server and a real wallet
 
-**This spends real CCD, about 11.6 per check**, from the server's facilitator
-account: a request anchor before your wallet is asked, and an audit anchor after
-a pass. A session is judged once, so **every retry is a new check and a new
-fee**. Nothing in `npm run check` can reach any of this.
+**This spends real CCD, about 8.85 per passing check and 4.43 per refusal**,
+from the server's facilitator account: a request anchor before your wallet is
+asked, and an audit anchor after a pass. **Measured** over six anchors on
+2026-12-04 at ~4.43 CCD each — an earlier estimate of 11.6 per check was based
+on the trust log's larger anchors. A session is judged once, so **every retry is
+a new check and a new fee**. Nothing in `npm run check` can reach any of this.
 
 Two things are yours to have before starting, and neither is the repo's:
 
@@ -86,6 +88,12 @@ What a result means:
   result at all, and each says its own thing. Nothing is spent for the first
   two, because the wallet is asked what it can do before the server is asked
   for anything.
+- **the wallet already has a window open** — the extension will not show a
+  second prompt while one is open, including one left showing a previous
+  check's success. **Close the Concordium Wallet window and press again.** Found
+  by hand on 2026-12-04, when it cost an anchor and the page could only say the
+  wallet had not answered. Caught during connecting it costs nothing; caught at
+  the proof prompt the request anchor is already spent, and the panel says so.
 
 ### Verifying against the real server
 

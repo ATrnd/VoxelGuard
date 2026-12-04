@@ -1,5 +1,5 @@
 /**
- * That a wallet's four ways of saying no stay four, and that none is an age.
+ * That a wallet's five ways of saying no stay five, and that none is an age.
  *
  * The assertion the whole file exists for is the compile-time one near the top:
  * a `ProofAnswer` cannot be passed where an `AgeOutcome` is expected. Every
@@ -14,7 +14,13 @@ import type { VerificationRequestV1, VerifiablePresentationV1 } from '@concordiu
 import type { AgeOutcome } from '@voxel-guard/shared-types';
 import { describe, expect, it, vi } from 'vitest';
 
-import { createWalletPort, type FindWallet, type ProofAnswer, type WalletAbility } from './wallet';
+import {
+  createWalletPort,
+  type FindWallet,
+  type ProofAnswer,
+  type WalletAbility,
+  type WalletConnection,
+} from './wallet';
 
 /**
  * A wallet's answer is not an age, and the compiler says so.
@@ -55,10 +61,34 @@ const PRESENTATION = {
  */
 function providerThat(options: {
   readonly offersV1?: boolean;
-  readonly answers?: 'proof' | 'declined' | 'throws' | 'hangs' | 'nonsense';
+  readonly answers?: 'proof' | 'declined' | 'throws' | 'hangs' | 'nonsense' | 'prompt-open';
+  readonly connects?: 'yes' | 'declined' | 'prompt-open';
 }): WalletApi & { readonly asked: () => number } {
   let asked = 0;
   const api: Partial<WalletApi> & { asked: () => number } = { asked: () => asked };
+
+  /**
+   * The extension's own words, verbatim.
+   *
+   * Copied from the console on 2026-12-04 rather than paraphrased: the message
+   * is the only signal there is for this failure — the extension attaches no
+   * code to it — so a test that invented its own wording would prove nothing
+   * about the string the matcher has to survive.
+   */
+  const promptOpen = (): Promise<never> =>
+    Promise.reject(new Error('Another prompt is already open'));
+
+  api.requestAccounts = (): Promise<string[]> => {
+    asked += 1;
+    switch (options.connects) {
+      case 'declined':
+        return Promise.reject(Object.assign(new Error('User rejected'), { code: 4001 }));
+      case 'prompt-open':
+        return promptOpen();
+      default:
+        return Promise.resolve(['an-account']);
+    }
+  };
 
   if (options.offersV1 !== false) {
     api.requestVerifiablePresentationV1 = (): Promise<VerifiablePresentationV1.Type> => {
@@ -74,6 +104,8 @@ function providerThat(options: {
           });
         case 'nonsense':
           return Promise.resolve('a proof, honestly' as unknown as VerifiablePresentationV1.Type);
+        case 'prompt-open':
+          return promptOpen();
         default:
           return Promise.resolve(PRESENTATION);
       }
@@ -102,13 +134,17 @@ describe('the shapes', () => {
       'no-answer',
       'absent',
       'too-old',
+      // Added 2026-12-04. The guard did its job: adding the member broke this
+      // line and `whyNotAProof`'s switch, which is how both got revisited.
+      'prompt-open',
     ];
 
-    // A sixth member added without this list being revisited fails to compile,
-    // which sends whoever adds it to every reader that switches on an answer.
+    // A seventh member added without this list being revisited fails to
+    // compile, which sends whoever adds it to every reader that switches on an
+    // answer.
     const covered: ProofAnswer['answered'] extends (typeof every)[number] ? true : false = true;
     expect(covered).toBe(true);
-    expect(new Set(every).size).toBe(5);
+    expect(new Set(every).size).toBe(6);
   });
 });
 
@@ -242,14 +278,74 @@ describe('asking for a proof', () => {
     });
   });
 
+  /**
+   * The wallet already has a window open.
+   *
+   * Found by hand on 2026-12-04: a previous check's extension window was still
+   * showing its own success, and the extension refused everything asked after
+   * it. The console said why; the page could only say the wallet had not
+   * answered — true, and leaving the player with nothing to try.
+   */
+  describe('a prompt that could not open', () => {
+    it('is its own answer, not a wallet that did not answer', async () => {
+      const port = createWalletPort(finding(providerThat({ answers: 'prompt-open' })));
+
+      expect(await port.requestProof(REQUEST)).toEqual({ answered: 'prompt-open' });
+    });
+
+    it('is not a decline, because no prompt was ever shown', async () => {
+      const blocked = await createWalletPort(
+        finding(providerThat({ answers: 'prompt-open' })),
+      ).requestProof(REQUEST);
+      const declined = await createWalletPort(
+        finding(providerThat({ answers: 'declined' })),
+      ).requestProof(REQUEST);
+
+      expect(blocked.answered).not.toBe(declined.answered);
+    });
+
+    it('passes on none of the extension’s own words', async () => {
+      const port = createWalletPort(finding(providerThat({ answers: 'prompt-open' })));
+
+      // The member is the whole answer. The words a player reads are the
+      // caller's, as they are for every other way of not getting a proof.
+      expect(JSON.stringify(await port.requestProof(REQUEST))).not.toContain('Another prompt');
+    });
+
+    it('is recognised when connecting, before anything has been spent', async () => {
+      const port = createWalletPort(finding(providerThat({ connects: 'prompt-open' })));
+
+      // This is the path that matters most: connecting happens before the
+      // server is asked to begin, so recognising it here costs no anchor.
+      expect(await port.connect()).toBe<WalletConnection>('prompt-open');
+    });
+
+    it('is not a declined connection either', async () => {
+      const blocked = await createWalletPort(
+        finding(providerThat({ connects: 'prompt-open' })),
+      ).connect();
+      const declined = await createWalletPort(
+        finding(providerThat({ connects: 'declined' })),
+      ).connect();
+
+      expect(blocked).not.toBe(declined);
+      expect(declined).toBe<WalletConnection>('declined');
+    });
+
+    it('says nothing about an age, on either path', async () => {
+      const port = createWalletPort(finding(providerThat({ answers: 'prompt-open' })));
+      const asText = JSON.stringify([await port.requestProof(REQUEST), await port.connect()]);
+
+      expect(asText).not.toContain('passed');
+      expect(asText).not.toContain('failed');
+      expect(asText).not.toContain('age');
+    });
+  });
+
   it('never throws, whatever the wallet does', async () => {
-    const everyWay: readonly ('proof' | 'declined' | 'throws' | 'hangs' | 'nonsense')[] = [
-      'proof',
-      'declined',
-      'throws',
-      'hangs',
-      'nonsense',
-    ];
+    const everyWay: readonly (
+      'proof' | 'declined' | 'throws' | 'hangs' | 'nonsense' | 'prompt-open'
+    )[] = ['proof', 'declined', 'throws', 'hangs', 'nonsense', 'prompt-open'];
 
     for (const answers of everyWay) {
       const port = createWalletPort(finding(providerThat({ answers })), 10, 20);
@@ -265,6 +361,7 @@ describe('asking for a proof', () => {
       finding(providerThat({ answers: 'declined' })),
       finding(providerThat({ answers: 'throws' })),
       finding(providerThat({ answers: 'nonsense' })),
+      finding(providerThat({ answers: 'prompt-open' })),
     ];
 
     for (const find of ways) {
