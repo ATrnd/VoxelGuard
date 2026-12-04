@@ -11,7 +11,7 @@ breakable by hand. No player-facing UI.
 
 ## Capabilities
 
-**21 capabilities, 287 requirements.** Each one's requirements live in
+**22 capabilities, 303 requirements.** Each one's requirements live in
 `openspec/specs/<name>/spec.md` — read those, not a summary of them.
 
 | capability           | reqs | what it owns                                              |
@@ -37,17 +37,18 @@ breakable by hand. No player-facing UI.
 | `delivery`           | 4    | opaque reference, view and download                       |
 | `trust-anchor`       | 15   | the record's head on chain, where its holder cannot edit  |
 | `round-steps`        | 4    | the six-step journey                                      |
+| `wallet-connection`  | 7    | asking a real wallet; five ways it says no, none an age   |
 
 ## Tests
 
-1630 (448 web, 886 server, 276 agent, 20 registry), plus 11 read-only live
+1777 (590 web, 891 server, 276 agent, 20 registry), plus 11 read-only live
 checks run by hand per workspace (`npm run test:network --workspace …`,
 excluded from `npm run check`) and **2 that spend real EUDemo**, gated again
 behind `VG_ALLOW_LIVE_PAYMENT=yes`. The agent's live checks sit behind that
 same gate but spend nothing; the one that calls the Anthropic API needs
 `VG_ALLOW_LIVE_SUMMARY=yes` too.
 
-## The age check: a real wallet has now been asked
+## The age check: a real proof has now been judged
 
 `age-proof-unlock` is archived and built the **server half**: the claims a
 wallet is asked for (one range over date of birth, nothing disclosed), the
@@ -56,34 +57,59 @@ request anchored to Concordium before any wallet sees it, the judgement by
 server-observed log entry, the session gate with its expiry and its cap, and
 three routes. Nothing in that change ever signed or spent anything.
 
-`age-proof-browser` is **active and part way through its by-hand round**. The
-browser half is built; §4.0 and §4.1 have been run by hand.
+`age-proof-browser`'s **by-hand round is complete**, and so is
+`age-proof-body-limit`, the server-only change it turned up.
 
-**What a real wallet has now shown.** The extension accepts an anchored V1
-request and renders it as a zero-knowledge proof of age — a **date-of-birth
-range only**, with no birthdate, no account address and no other attribute.
-That was the claim the whole design rests on and it is now observed rather than
-inferred.
+**A real proof has been judged and passed, twice.** The extension accepts an
+anchored V1 request and renders it as a zero-knowledge proof of age — a
+**date-of-birth range only**, no birthdate, no account address, no other
+attribute — and the server's five checks, the audit anchor, the log entry and
+the unlock have now all run against a real one. Trust-log entries 19 and 20 are
+`server-observed`, the record is intact at 20 entries, and each pass's audit
+anchor was read back off the chain carrying **exactly** that entry's record
+hash. A real proof is **6,377 bytes**.
 
-**What is still not demonstrated**, and worth being exact about: **no proof has
-been approved, so none has been judged.** The server's five checks, the audit
-anchor, the log entry and the unlock have still only met stand-ins. §4.2 is the
-first task that will put a real proof through them, and it spends about 11.6
-CCD.
+**What is still not demonstrated, and matters: the server's `failed` verdict has
+never met a real proof.** §4.3 raised `AGE_MINIMUM_YEARS` to 120 to force a
+genuine refusal, and **the wallet refused first** — red text, Reject only, no
+presentation produced. No setting could have fixed that: any age a holder cannot
+meet is an age the wallet can see they cannot meet. So the gate is **proven to
+let the right people in, and proven only against stand-ins to keep the wrong
+ones out.** `handoff/obligations.md` names it and the cheapest way to close it.
 
-**§4.1a is the finding the round paid for.** An installed, able wallet answers
-nothing at all until the site has been connected — the first attempt recorded
-an anchor, paid its fee, and waited for a prompt that never opened. The browser
-now connects before the server is asked to begin, so an unconnected or declined
-wallet cannot cost an anchor. The server was right and was not touched. About
-11.6 CCD has been spent so far, on two request anchors, one of them wasted.
+**Four findings, each bought with a real anchor**, which is what the round was
+for:
+
+1. **§4.1a** — an installed, able wallet answers nothing until the site is
+   connected, and from the page's side that is indistinguishable from silence.
+   The browser now connects **before** the server is asked to begin, so an
+   unconnected wallet cannot cost an anchor.
+2. **`age-proof-body-limit`** — a real presentation is larger than the 4 KiB cap
+   every route shared, so the first approved proof came back `413`. Every
+   stand-in proof was a few hundred bytes: the right shape at the wrong
+   magnitude.
+3. **§4.2a** — the extension refuses a second window while one is open, and said
+   so only in the console. `prompt-open` is now its own answer with the remedy.
+4. **§4.3** — the wallet pre-filters an impossible request, so the server's
+   refusing path cannot be reached this way at all.
+
+**The round cost 39.887949 CCD over nine anchors** — seven `CCDVRA`, two
+`CCDVAA`, **~4.43 each**, so ~8.87 per passing check and ~4.43 per refusal. The
+~11.6-per-check figure the docs carried was an honest estimate from the trust
+log's larger anchors. Five request anchors have no audit anchor after them: four
+findings and one refusal.
 
 ## Archived changes
 
-**21 archived**, in `openspec/changes/archive/` — the dated directories there
-are the record of what was built and why. The most recent,
-`2026-12-04-age-proof-unlock`, is described above: two new capabilities,
-`age-proof` and `age-gate`, and 39 new requirements across seven.
+**23 archived**, in `openspec/changes/archive/` — the dated directories there
+are the record of what was built and why. The two most recent are
+`2026-12-04-age-proof-browser`, which brought the age check's browser half and
+the new `wallet-connection` capability, and `2026-12-04-age-proof-body-limit`,
+the server-only fix the round turned up. Together they added 16 requirements
+across four capabilities, and the by-hand evidence behind both is above.
+
+Before them, `2026-12-04-age-proof-unlock` built the server half: two new
+capabilities, `age-proof` and `age-gate`, and 39 new requirements across seven.
 
 Before it, `2026-12-03-log-anchor` put the trust record's latest hash on
 Concordium with a `register-data` transaction, where the party holding the
@@ -121,9 +147,10 @@ would have let the next attempt pay twice.
 
 ## Active change
 
-**None.** `unique-order-refs` was archived on 2026-12-02 with five new
-requirements promoted across two capabilities. Next up is
-`browser-reported-log` — see `handoff/next.md`.
+**None.** `age-proof-browser` and `age-proof-body-limit` were both archived on
+2026-12-04, once the by-hand round above had run end to end and been confirmed.
+Next up is `age-anchor-visibility`, deferred out of that round — see
+`handoff/next.md`.
 
 Its by-hand round on 2026-12-02 is the shortest evidence in this file and the
 most pointed: **the first and only Pay press went through.** Order

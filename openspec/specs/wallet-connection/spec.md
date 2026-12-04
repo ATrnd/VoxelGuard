@@ -1,4 +1,4 @@
-# Spec Delta
+# wallet-connection Specification
 
 ## Purpose
 
@@ -7,7 +7,7 @@ all, whether it offers the entrypoint being asked for, and what each way of
 declining means — so that a wallet which is missing, old, refused or silent is
 never mistaken for an answer about the player.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: The connection says whether a wallet is there before anything is asked
 
@@ -94,6 +94,36 @@ refusal, because a player who was never shown a prompt has declined nothing.
 
 - **WHEN** a wallet that threw and a player who declined are both reported
 - **THEN** the two are distinguishable
+
+### Requirement: A wallet that will not open a second window says so, with the remedy
+
+A wallet refusing because it already has a window open SHALL be reported as its
+own answer, distinct from not answering and from a refusal, on **both** the
+connecting and the proof-request paths. The report SHALL tell the player to
+close the open wallet window, because it is the one such answer whose remedy
+the player controls. It SHALL NOT be reported as any age result.
+
+The wallet's own message SHALL NOT be passed on; the answer carries which case
+it is, and the words shown are the caller's.
+
+#### Scenario: A blocked proof request
+
+- **GIVEN** a wallet that refuses because a window is already open
+- **WHEN** a proof request is put to it
+- **THEN** the browser reports that a window is already open, distinctly from a
+  wallet that did not answer, and says to close it
+
+#### Scenario: A blocked connection costs nothing
+
+- **GIVEN** a wallet that refuses to connect because a window is already open
+- **WHEN** the connection is attempted
+- **THEN** it is reported as a window already being open, and no age check is
+  begun, so nothing is spent
+
+#### Scenario: A blocked request is not an age result
+
+- **WHEN** either path is blocked by an open window
+- **THEN** nothing reported says anything about the player's age
 
 ### Requirement: The connection carries a proof and reads nothing out of it
 

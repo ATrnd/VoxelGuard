@@ -55,12 +55,12 @@ checksum matched.
 
 ## Workflow follow-up
 
-- Archive this change only once `age-proof-browser` §4.2 has passed end to end
-  with a real proof **and the operator has confirmed it.** The fix is not
-  demonstrated by its tests: a presentation padded to a realistic size is still
-  a fixture, and the only thing that proves the limit is right is a real wallet's
-  proof reaching the judge.
-- `age-proof-browser` §4.2 then reports the presentation's real size from the
-  browser's network panel, so **65,536** is confirmed against a measurement
-  instead of against a lower bound of 4,096. A real size anywhere near the cap
-  is a finding, not a tidy-up.
+- **Both conditions met, 2026-12-04.** `age-proof-browser` §4.2 passed end to
+  end with a real proof and §4.3 passed again after the refusal; the operator
+  confirmed both. The fix was never demonstrated by its tests — a presentation
+  padded to a realistic size is still a fixture — and what proves the limit is a
+  real wallet's proof reaching the judge, which has now happened twice.
+- **The real size is measured: 6,377 bytes** (`Content-Length` on
+  `POST /age-check/finish`, §4.3's confirming pass). So 65,536 is **~10×** a
+  real proof, and the old 4,096 was short by about 56%. The cap stands as
+  chosen; nothing here needs revisiting.

@@ -9,22 +9,22 @@ and downloaded. The selling agent is its own process, establishing its own
 payment on chain before parting with a report. The server hash-chains what it
 witnesses, and **that record's head is on Concordium where the server cannot
 rewrite it** — a record rehashed throughout reads `intact` and `CONTRADICTED` at
-once. No player-facing UI. 21 capabilities, 287 requirements, 1758 tests, 21
-changes archived.
+once. No player-facing UI. 22 capabilities, 303 reqs, 1777 tests, 23 archived.
 
-## The active changes
+## The active change
 
-**`age-proof-browser`** — the age check's browser half, part way through its
-by-hand round — and **`age-proof-body-limit`**, which unblocks it.
+**None.** `age-proof-browser` and `age-proof-body-limit` were both archived on
+2026-12-04, after the by-hand round ran end to end and was confirmed. Next is
+**`age-anchor-visibility`**, deferred out of that round — see `handoff/next.md`.
 
-**§4.2 passed on 2026-12-04: a real wallet's proof was judged by the server and
-the gate unlocked** — the checks, the audit anchor, the log entry and the unlock
-have now met a real proof rather than a stand-in. Entry 19 is written and the
-audit anchor is confirmed on chain, its hash equal to that entry's record hash.
-**An age anchor costs ~4.43 CCD, not the ~5.8 assumed**, so a check is ~8.85;
-26.58 has gone over six anchors, three of them buying findings. **§4.3, the
-refusal, is next at ~4.43 CCD** and will use the `AGE_MINIMUM_YEARS=120`
-fallback. Two things are owed first — see `handoff/obligations.md` §4.2b.
+**A real wallet's proof has been judged and passed, twice.** The checks, the
+audit anchor, the log entry and the unlock have all met a real proof; entries 19
+and 20 carry nothing personal, and each pass's audit anchor was read off the
+chain carrying exactly that entry's record hash. A real proof is 6,377 bytes;
+the round cost 39.89 CCD over nine anchors at ~4.43 each, four buying findings.
+**Still unproven: the server's `failed` verdict has never met a real proof**,
+because the wallet refuses an impossible request before producing one — see
+`handoff/obligations.md`.
 
 ## Topic files
 

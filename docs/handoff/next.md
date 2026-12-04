@@ -67,8 +67,10 @@ missing is reporting. **The decision is already made** — two parts, both
 additive, neither touching a shape:
 
 1. **Label the reported line** so a watching operator sees it and does not read
-   it as an error. It goes out through `console.error`, unprefixed, ~14 s after
-   the page already said `passed`.
+   it as an error. It goes out through `console.error`, unprefixed, well after
+   the page already said `passed` — **14 s on §4.2's pass and 72 s on §4.3's**.
+   That spread is the argument for part 2: there is no interval an operator can
+   learn to wait, so "nothing appeared" is never evidence.
 2. **List recent audit anchors from `preflight:anchor`**, with the record hash
    each carries. This is the half that makes an anchor findable _afterwards_
    rather than only at the moment it is written.

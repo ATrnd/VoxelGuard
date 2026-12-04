@@ -340,5 +340,77 @@ at **connect** and spent nothing, and is the one whose message was remembered.
 That fits both the chain and what was seen, and it is consistent with §4.2a's
 two paths needing separate handling rather than one.
 
-**Running total for the age check: 26.58 CCD over six anchors.** Three bought
-findings, two bought the pass, one was the audit anchor.
+## The refusal, and reading it all back (2026-12-04, by hand)
+
+§4.3 and §4.4, the end of the by-hand round.
+
+**The refusal did not reach the server, and that is the finding.** With
+`AGE_MINIMUM_YEARS=120` the extension showed `120 years or older` **in red**,
+said `One or more attributes do not meet the requirements from the verifier`,
+and offered **Reject only** — no approve control. **The wallet refused before
+any proof existed**, so nothing was submitted, nothing was judged, and
+`createChecked` was never reached. The request anchor was still written and
+paid for: `7a250b26…`, 4.435477 CCD, with **no audit anchor after it**.
+
+So the server's `failed` path is still proven only by stand-ins, and no setting
+could have fixed that: **any age a holder cannot meet is an age the wallet can
+see they cannot meet.** Recorded as a named gap in `handoff/obligations.md`,
+with the cheapest honest way to close it — submit one check's proof against
+another check's session.
+
+**The restore, confirmed by a full pass rather than a begin.** Back at
+`AGE_MINIMUM_YEARS=18` the wallet showed `18 years or older` with the range
+ending **Dec 05 2008** — the same exclusive bound §4.2 pinned, which is
+independent evidence the restore took. The check passed and the feature
+unlocked. **A real proof is `Content-Length` 6,377 bytes**, so
+`age-proof-body-limit`'s 65,536-byte cap is **~10×** a real proof and the old
+4,096 was short by about 56%.
+
+**§4.4, read back from the file and the chain rather than from the server:**
+
+- **The record holds together**: 20 entries, `prev` chaining intact throughout,
+  entry 1's `prev` sixty-four zeros.
+- **Both age entries are `server-observed`**, at positions 19 and 20, and their
+  payloads carry exactly four keys — `kind`, `outcome`, `anchorTransaction`,
+  `recordHash`. **No date of birth, no eight-digit date anywhere, no attribute
+  value, no account address, no session reference.** The only subject-adjacent
+  word in either is `passed`.
+- **The audit anchor matches**:
+  `0af95df827233a66e767390c7a953addb0f7c25df5f7c1fa85175424a6037f70` is a
+  `CCDVAA` carrying `d6c86cf830754f2205bae19ec9cdaaf2e40799109e9b754bbe13dfea4c647304`
+  — **exactly** entry 20's record hash.
+- **`3281a4ab…e11cb` is a `CCDVRA`**, carrying `0bc2376c…`, a different hash.
+  The record hash appears **only** in the audit anchor, which is the shape the
+  design intends and is worth stating because the two are easily conflated.
+
+**The request→audit gap was 72 s, against 14 s on §4.2.** Nothing depends on
+it — the audit anchor submits and does not wait for finalisation — and the
+variance is block inclusion plus the shared signing queue. It is recorded
+because it bears directly on `age-anchor-visibility`: an operator who learned to
+wait 14 s would conclude nothing was written.
+
+## Every age anchor, and what the round cost
+
+Nine `register-data` transactions on 2026-12-04, all v1, 61 bytes, 524 NRG,
+read off the facilitator's account history.
+
+| UTC      | type     | fee CCD  | bought                               |
+| -------- | -------- | -------- | ------------------------------------ |
+| 19:03:34 | `CCDVRA` | 4.439430 | §4.1 — wasted, wallet unconnected    |
+| 19:10:48 | `CCDVRA` | 4.439430 | §4.1 — the range observed            |
+| 19:45:32 | `CCDVRA` | 4.421784 | §4.2 — the 413 body-limit finding    |
+| 20:06:00 | `CCDVRA` | 4.426958 | §4.2 — the blocked-prompt finding    |
+| 20:11:50 | `CCDVRA` | 4.426958 | §4.2 — the first pass                |
+| 20:12:04 | `CCDVAA` | 4.426958 | §4.2 — its audit anchor              |
+| 20:43:22 | `CCDVRA` | 4.435477 | §4.3 — the refusal, no audit follows |
+| 20:46:34 | `CCDVRA` | 4.435477 | §4.3 — the confirming pass           |
+| 20:47:46 | `CCDVAA` | 4.435477 | §4.3 — its audit anchor              |
+
+**Seven `CCDVRA`, two `CCDVAA`, 39.887949 CCD, mean 4.431994 per anchor.**
+Five request anchors have no audit anchor after them — four findings and one
+refusal — which is exactly what a check that did not pass looks like from the
+chain alone, and is itself a readable fact about this account's history.
+
+**So: ~4.43 CCD per anchor, ~8.87 per passing check, ~4.43 per refusal.** The
+~5.8 and ~11.6 this file carried before the round were honest estimates taken
+from the trust log's larger JSON anchors; an age anchor's CBOR is 61 bytes.

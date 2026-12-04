@@ -109,10 +109,11 @@
   longer a theoretical gap: it cost a by-hand round its evidence, and the
   recommendation below is now owed rather than optional.
 
-- **The audit anchor's transaction is not reported where anybody is looking**
-  (`age-proof-browser` §4.2b). Separate from the discovery gap above: this one
-  is about the moment it is written, not about finding it later. Three things
-  combine, and none is wrong alone —
+- **The audit anchor's transaction is not reported where anybody is looking** —
+  scheduled as `age-anchor-visibility` in `handoff/next.md`, deferred out of
+  `age-proof-browser` rather than built inside it. Separate from the discovery
+  gap above: this one is about the moment it is written, not about finding it
+  later. Three things combine, and none is wrong alone —
 
   1. `age-anchoring.ts:81` reports through a sink wired to `console.error`
      (`index.ts:117`): one unprefixed line on **stderr**, which at a glance
@@ -252,6 +253,37 @@ faces anybody else.
   alone is still stood in; everything either side of it ran for real. If a real
   one occurs the ledger holds it as `pending-unknown` and `/payment-status`
   finishes it. See `openspec/changes/archive/2026-11-28-resolve-pending-payment`.
+
+- **The server's `failed` verdict on an age proof has never met a real proof.**
+  A real wallet's proof has now been judged and **passed**, twice — so
+  `createChecked`'s five checks, the audit anchor, the log entry and the unlock
+  all ran for real in the passing direction. The refusing direction did not.
+
+  `age-proof-browser` §4.3 set `AGE_MINIMUM_YEARS` to 120 precisely to force a
+  genuine refusal, and **the wallet refused first**: the extension showed
+  `120 years or older` in red, said the attributes did not meet the verifier's
+  requirements, and offered Reject only. No presentation was ever produced, so
+  nothing was submitted and nothing was judged. That is correct wallet
+  behaviour and it is also what makes the test impossible the way it was
+  designed — **any age a holder cannot meet is an age the wallet can see they
+  cannot meet**, so no setting and no second identity would have produced a
+  judged failure.
+
+  What is still only stood in: `failed` for a proof that **verifies as
+  well-formed and is wrong**. Reaching it for real needs a presentation the
+  wallet will produce but the server must reject — a proof answering a
+  _different_ request, a tampered one, or one whose credential has been revoked
+  since. The first is the cheapest and is the honest next step: begin two checks
+  and submit the first's proof against the second's session, which the gate's
+  context check should refuse. Deliberately **not** chased inside
+  `age-proof-browser`, whose §4 budget was for the happy path; it is a round of
+  its own and it spends anchors.
+
+  Until then, read the age gate as **proven to let the right people in, and
+  proven only against stand-ins to keep the wrong ones out.** The stand-in
+  coverage is real — `age-judging.test.ts` probes every refusing branch — but a
+  stand-in and a wallet have already disagreed twice in this change about what
+  decides an answer.
 
 ## Deferred questions
 

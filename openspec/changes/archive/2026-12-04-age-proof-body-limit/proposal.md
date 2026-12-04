@@ -53,19 +53,28 @@ was refused never reached any of them.
 **65,536 bytes (64 KiB) on `/age-check/finish`. 4,096 bytes everywhere else,
 unchanged.**
 
-What is actually known, and what is inferred, kept apart:
+**Measured on 2026-12-04, after this change shipped: a real
+`POST /age-check/finish` body is `Content-Length` 6,377 bytes.** Read off the
+browser's network panel on `age-proof-browser` §4.3's confirming pass. So:
 
-- **Observed:** a real single-statement presentation is **larger than 4,096
-  bytes.** That is the whole of the measurement — a 413 says the body passed the
-  cap, not how far past it went.
+- the old 4,096-byte cap was short by about 2.3 KiB — it refused a real proof by
+  a margin of roughly 56%, which is why nothing smaller than a real wallet
+  could have found it;
+- **64 KiB is ~10× the real size** (65,536 / 6,377 = 10.3), which is the
+  headroom this change aimed for and now has a measurement behind it rather than
+  an estimate.
+
+That confirms, rather than revises, the reasoning the number was picked on:
+
+- **Observed before the measurement:** only that a real presentation exceeds
+  4,096 bytes. A 413 says the body passed the cap, not how far past it went.
 - **Inferred from the protocol:** the body is dominated by the range proof over
   one attribute, plus the credential commitments and the echoed request, all
-  hex-encoded. That puts a one-statement presentation in **single-digit
-  kilobytes**, consistent with 4 KiB being just short.
+  hex-encoded, putting a one-statement presentation in **single-digit
+  kilobytes**. 6,377 is single-digit kilobytes, so the inference held.
 
-64 KiB is therefore **about an order of magnitude of headroom** over the
-expected size — enough for several statements, a longer issuer list, or a
-larger proof encoding, without a second round of this change.
+Ten times a real proof is enough for several statements, a longer issuer list,
+or a larger proof encoding, without a second round of this change.
 
 **Why not far larger.** `/age-check/finish` is reachable by anyone who can
 reach the server, and `readBody` buffers the body in memory before anything
@@ -75,11 +84,9 @@ is kilobytes. At 10 MiB it would be megabytes, for no gain — a presentation th
 large would mean we had misread the protocol, and failing loudly is better than
 buffering it.
 
-**The real size is still owed.** This change makes §4.2 possible; it does not
-measure what it let through. §4.2's steps now include reading the request's size
-off the browser's network panel and recording it, so the number above can be
-confirmed against a presentation rather than against its lower bound. If the
-real figure lands anywhere near 64 KiB, that is a finding and not a tidy-up.
+**The real size was owed and has been paid.** 6,377 bytes, measured on §4.3's
+confirming pass after it was missed on §4.2. It is nowhere near 64 KiB, so there
+is no finding here — the cap stands as chosen.
 
 ## The second thing the round put a number on
 

@@ -27,6 +27,13 @@ the only thing that can prove the server's half works.
 - **WHEN** the player declines it
 - **THEN** the harness says the request was declined, and shows no outcome
 
+#### Scenario: A check blocked by a wallet window already open
+
+- **GIVEN** a wallet that will not open a second window
+- **WHEN** a check is attempted
+- **THEN** the harness says to close the open wallet window, says it is not an
+  age result, and reports truthfully whether a request anchor was already spent
+
 ### Requirement: The wait for the request anchor is shown as a wait
 
 While the server is waiting for the request anchor to finalise, the harness

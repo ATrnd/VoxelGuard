@@ -3,21 +3,27 @@
 Four sections. **Stop after each one** — report, `npm run check`, commit, push,
 and wait for the go-ahead, per `CLAUDE.md`.
 
-**Where this stands: §1, §2, §3, §4.0, §4.1, §4.1a, §4.2 and §4.2a are done.
-§4.2 PASSED on 2026-12-04** — a real wallet's proof judged by the server, the
-gate unlocked, trust-log entry 19 written, and the audit anchor confirmed on
-chain. **§4.3 is next and spends ~4.43 CCD.**
+**COMPLETE. Every section is done and the by-hand round has been run end to end
+and confirmed by the operator on 2026-12-04.** A real wallet's proof was judged
+and passed twice, the gate unlocked, entries 19 and 20 written with nothing
+personal in them, and both audit anchors read back off the chain carrying
+exactly those entries' record hashes.
 
-**Spent so far: 26.58 CCD over six age anchors** — five `CCDVRA` and one
-`CCDVAA`, every one read back from the chain. **An age anchor costs ~4.43 CCD,
-not the ~5.8 the docs assumed**, so a passing check is **~8.85 CCD** rather than
-~11.6; the 5.8 figure was measured on the trust log's larger JSON anchors. Three
-of those anchors bought findings (§4.1a, the body limit, §4.2a) and two bought
-the pass.
+**The round cost 39.887949 CCD over nine age anchors** — seven `CCDVRA`, two
+`CCDVAA`, **~4.43 each**, so ~8.87 per passing check and ~4.43 per refusal. The
+~5.8-per-anchor figure the docs carried was an honest estimate taken from the
+trust log's larger JSON anchors; an age anchor's CBOR is 61 bytes. **Four of
+those anchors bought findings** (§4.1a, the body limit, §4.2a, §4.3), two bought
+the first pass, two the second, and one the refusal.
 
-Remaining: §4.2b making the audit anchor visible (proposed, not built), §4.3 the
-refusal, §4.4 reading the record and the chain back, §4.5 recording what the
-round found.
+**What this change did not demonstrate, stated here as plainly as in
+`obligations.md`: the server's `failed` verdict has never met a real proof.** The
+wallet refuses an impossible request before producing one, and no setting
+changes that. The gate is proven to let the right people in and proven only
+against stand-ins to keep the wrong ones out.
+
+**Deferred out, by decision**: making the audit anchor visible, now
+`age-anchor-visibility` in `handoff/next.md`.
 
 **Sections 1 to 3 sign nothing and spend nothing.** The three server routes are
 stood in, so the browser is exercised with no extension and no network.
@@ -316,57 +322,107 @@ is a new check and a new fee**.
   `docs/handoff/obligations.md`; what is deferred is building it. It is not a
   blocker for §4.3 or §4.4: the anchor is written correctly and is readable from
   the chain, which is how §4.4 reads it. Carried in `handoff/next.md`.
-- [ ] 4.3 ⚠ **SPENDS ~13.3 CCD, in two separately-stopped halves. The refusal,
-  which is the more important half.** Begin a check with an identity that cannot
-  meet the age, approve it, and confirm the gate stays locked for the right
-  reason — `failed`, not `unavailable`. A gate that never refuses anybody has not
-  been tested.
+- [x] 4.3 ⚠ **SPENT ~13.3 CCD. Run by hand on 2026-12-04, the fallback way.**
+  Two halves, each separately stopped.
 
-  **Run the `AGE_MINIMUM_YEARS=120` fallback**, confirmed in §4.0: raise it to
-  120 in `.env` for this round only and restart. No real identity can meet 120,
-  so a real proof is **genuinely refused** rather than a refusal being simulated
-  — which is the point, and why this beats declining the prompt. **~4.43 CCD**:
-  a request anchor, and no audit anchor, because a failure writes none.
+  **The refusal.** With `AGE_MINIMUM_YEARS=120` the extension showed
+  `120 years or older` **in red**, said `One or more attributes do not meet the
+  requirements from the verifier`, and offered **Reject only** — no approve
+  control at all. Rejected; the page said the request was declined in the
+  wallet, the feature stayed `not asked yet`, and nothing unlocked. **~4.43 CCD
+  for the request anchor; no audit anchor, as a check that does not pass writes
+  none.**
 
-  **Then restore it to 18, restart, and confirm the restore with a full pass —
-  not a begin.** Report the setting by name and status, and carry one further
-  check all the way to `passed` and `unlocked`. **~8.85 CCD**, and it is worth it
-  for two reasons rather than one: a required setting left at 120 would silently
-  refuse every player, and **a begin alone would not prove 18 was restored** —
-  only a judgement does, since the minimum age is applied when the proof is
-  checked and not when the request is built.
+  **⚠ The finding, and it is a real limitation of this task: the wallet refused
+  before any proof existed, so the server's `failed` path is STILL proven only
+  by stand-ins.** The extension evaluates the statement against its own
+  credential and declines to produce a presentation it knows cannot satisfy the
+  request — so nothing was ever submitted, nothing was judged, and
+  `createChecked` was never reached. What this round actually demonstrated is
+  that **a wallet refuses an impossible request legibly**, which is worth
+  knowing and is not what the task set out to prove. The server's five checks
+  have met a real proof **only in the passing direction**. Recorded in
+  `handoff/obligations.md` as a named gap rather than left to be discovered.
 
-  **Capture the presentation's size from the Network tab on that pass** — the
-  `POST /age-check/finish` request's size in bytes. Owed since §4.2, where it
-  was missed; `age-proof-body-limit`'s 65,536-byte cap still rests on a lower
-  bound of 4,096 rather than a measurement, and this is the cheapest pass left
-  to take it on.
+  **Why raising the minimum could never have closed it**, in hindsight: any age
+  the holder cannot meet is an age the *wallet* can see they cannot meet. A
+  genuinely-judged failure needs a presentation that is well-formed and wrong —
+  a proof answering a different request, a tampered one, or one whose credential
+  has since been revoked — which is a different kind of test and not one a
+  second identity would have provided either.
 
-  The restore is part of this task and not a tidy-up afterwards, because this is
-  the only place the setting is ever 120. Verify by reporting which way it was
-  run, the refusal's outcome and reason, that the feature stayed locked, the
-  confirmed restore with its passing check, and the proof size.
-- [ ] 4.4 ⚠ **SPENDS nothing beyond what 4.2 and 4.3 already did.** Read the
-  trust record and the chain back: the `age-verification` entries are there and
-  `server-observed`, the record still reads `intact`, the log entry carries no
-  date of birth, attribute value, address or session reference, and the anchored
-  bytes on chain decode to `CCDVRA` and `CCDVAA`. Verify by reporting each,
-  reading the chain rather than the server's claim about it.
-- [ ] 4.5 Record what the round found in `docs/handoff/` — `concordium.md` for
-  the transactions and the real per-check cost, `status.md` for the age check
-  now being demonstrated rather than only built, and `obligations.md` for
-  anything the round turned up. **If the round found something wrong in the
-  archived server half, record it as a finding and do not fix it here** — that
+  **The restore.** `.env` set back to `AGE_MINIMUM_YEARS=18`, server restarted,
+  and the wallet then showed `18 years or older` with the range ending
+  **Dec 05 2008** — the same exclusive bound §4.2 pinned, which is independent
+  confirmation that the restore took. **Full pass, not a begin**: `step: passed`
+  and the feature `unlocked`. `outcome: passed`, `anchorTransaction
+  3281a4ab…e11cb`, `recordHash d6c86cf8…7304`. **~8.85 CCD.** A begin alone
+  would not have proved the restore, because the minimum age is applied when the
+  proof is judged rather than when the request is built.
+
+  **The proof's real size: `Content-Length` 6,377 bytes**, owed since §4.2.
+  `age-proof-body-limit`'s 65,536-byte cap is therefore **~10×** a real proof,
+  and the old 4,096 was short by about 56%. Recorded there and in
+  `handoff/concordium.md`.
+- [x] 4.4 ⚠ **Spent nothing. Read back from the file and the chain on
+  2026-12-04**, never from the server's claim about either.
+
+  - **The record holds together**: 20 entries, `prev` chaining intact
+    throughout, entry 1's `prev` sixty-four zeros.
+  - **Both age entries are `server-observed`**, at positions 19 and 20. A naive
+    grep for "age" also hits four `verification` entries, on
+    `on_chain_agent_found` — worth knowing before trusting such a grep.
+  - **Nothing personal in either payload.** Their keys are exactly `kind`,
+    `outcome`, `anchorTransaction`, `recordHash`: no date of birth, no
+    eight-digit date anywhere in the file, no attribute value, no account
+    address, no session reference. The only subject-adjacent word is `passed`.
+  - **The audit anchors decode and match.**
+    `0af95df8…7f70` is a `CCDVAA` carrying
+    `d6c86cf830754f2205bae19ec9cdaaf2e40799109e9b754bbe13dfea4c647304` —
+    **exactly** entry 20's record hash; `79843c2e…66db` does the same for
+    entry 19. **`3281a4ab…e11cb` is a `CCDVRA`** carrying a different hash:
+    the record hash appears **only** in the audit anchor, which is the shape
+    intended and is easy to conflate.
+  - **Nine age anchors, 39.887949 CCD, mean 4.431994** — seven `CCDVRA`, two
+    `CCDVAA`. **Five request anchors have no audit anchor after them**: four
+    findings and one refusal, which is what a check that did not pass looks
+    like from the chain alone.
+  - **The request→audit gap was 72 s here against 14 s on §4.2.** Nothing
+    depends on it — the audit anchor does not wait for finalisation — but it
+    means there is no interval an operator can learn to wait, which strengthens
+    `age-anchor-visibility`.
+- [x] 4.5 **Recorded on 2026-12-04.** `concordium.md` has every one of the nine
+  anchors with its fee and what it bought, the real per-check cost, the 6,377-
+  byte proof, and the read-back; `status.md` says the age check is demonstrated
+  rather than built **and** says plainly which half of it is not; `obligations.md`
+  names the `failed`-path gap and the audit-anchor reporting gap; `next.md`
+  carries `age-anchor-visibility`.
+
+  **The round found nothing wrong in the archived server half.** The two code
+  findings were a server body limit outside both changes — fixed in its own
+  change, `age-proof-body-limit` — and a browser-side wallet message, fixed here
+  in §4.2a. `age-proof-unlock`'s judgement, anchoring, gate and routes behaved
+  exactly as specified every time they were reached.
+
+  **What the round could not demonstrate is recorded as a gap, not glossed**:
+  the server's `failed` verdict has never met a real proof, because the wallet
+  refuses an impossible request before producing one.
+
+  Original instruction kept for the record: **if the round found something wrong
+  in the archived server half, record it as a finding and do not fix it here** —
+  that
   is a separate change. Verify each file reads against what happened, not
   against what was expected.
 
 ## Workflow follow-up
 
-- Archive this change once `npm run check` passes, the by-hand round in section
-  4 has been run and reported, and the work has been reviewed. Unlike
-  `age-proof-unlock`, this change's by-hand browser step is the whole of section
-  4 — so archiving it before that round has run would record as demonstrated the
-  one thing it exists to demonstrate.
-- After archiving, `docs/handoff/next.md` moves on to the two items that were
-  always behind the age check: `browser-reported-log`, and the real game page
-  with the owed order-persistence item before it.
+- **Archived 2026-12-04**, with `npm run check` passing, the whole of section 4
+  run and reported, and the operator's confirmation. Unlike `age-proof-unlock`,
+  this change's by-hand browser step was the whole of section 4 — archiving
+  before that round would have recorded as demonstrated the one thing it exists
+  to demonstrate, which is why both this change and `age-proof-body-limit` were
+  held back until the round finished.
+- `docs/handoff/next.md` now leads with `age-anchor-visibility`, deferred out of
+  this round, then the two items that were always behind the age check:
+  `browser-reported-log`, and the real game page with the owed order-persistence
+  item before it.
