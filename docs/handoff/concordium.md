@@ -200,3 +200,52 @@ unconnected or declined wallet cannot cost an anchor; a declined connection is
 reported as a connection declined and never as an age result. The server was not
 touched — `getMostRecentlySelectedAccount` answers without prompting and
 `requestAccounts` throws when declined, so both halves are browser-side.
+
+## A real proof, refused by our own server (2026-12-04, by hand)
+
+§4.2, attempt 1. **The first time a real wallet has built and approved a proof
+for this project** — and it never reached the judge. The extension reported
+"Proof of identity request successful"; `POST /age-check/finish` answered **413
+Payload Too Large**. **One request anchor, about 5.8 CCD. No audit anchor, no
+outcome, nothing unlocked.**
+
+**The finding: the server's body cap was smaller than a real presentation.**
+`readBody` capped every route at **4,096 bytes**, which is ample for the bodies
+it was written for — one token address, one order reference, one session
+reference — and was never a size anybody chose for a zero-knowledge proof. The
+proof route inherited it. A `VerifiablePresentationV1` carries the echoed
+request, the credential DIDs, the commitments and the range proof itself,
+hex-encoded, and is larger than that.
+
+**Why no test caught it.** Every stand-in presentation in the suite is a few
+hundred bytes — the right _shape_ at the wrong _magnitude_, and magnitude was
+the one property no case asserted. That is the transferable lesson: a stand-in
+differing from the real thing only in size will pass everything and fail on the
+first real attempt.
+
+**What is known about the real size, and what is not.** Only that it exceeds
+4,096 bytes. A 413 says the body passed the cap, not how far past it went. The
+cap is now **65,536 bytes on `/age-check/finish` alone**, with every other route
+left at 4,096 — reasoned from the protocol's structure with roughly an order of
+magnitude of headroom, and bounded above by the fact that the body is buffered
+before anything authenticates. **The real figure is still owed**: §4.2's retry
+reports it from the browser's network panel, and a real size anywhere near
+65,536 is a finding rather than a tidy-up.
+
+**The browser was right.** The page showed "the server reported a problem" and
+unlocked nothing — the correct reading of a 413, which says nothing whatever
+about a player's age. Fixed server-side in `age-proof-body-limit`; the only
+browser change is a test pinning 413 by name, because that answer arrives
+through a catch-all branch rather than a case written for it.
+
+**A second number the round pinned down.** The extension displayed the range's
+late end as **`Dec 05 2008`**, with the minimum age at 18 and the check made on
+2026-12-04. That is the bound being **exclusive**: a holder born 2008-12-04
+meets 18, and one born 2008-12-05 does not. A date shown in a UI is ambiguous
+between the last date that qualifies and the first that does not — one person on
+one day — so it is now asserted against the displayed string rather than against
+the SDK's source.
+
+**Running total for the age check: three request anchors, about 17.4 CCD, no
+audit anchor yet.** One wasted by the §4.1a finding, one spent cancelling on
+purpose to see what the wallet shows, one spent buying this finding.

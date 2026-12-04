@@ -161,6 +161,29 @@ describe('the age cutoff', () => {
     expect(canProveAtomicStatement(statement, holderBornOn('20081204'))).toBe(false);
   });
 
+  /**
+   * The bound a real wallet displayed, pinned as exclusive.
+   *
+   * On 2026-12-04 the extension showed the range's late end as **Dec 05 2008**
+   * with the minimum age at 18. A date shown in a UI is ambiguous between "the
+   * last date that qualifies" and "the first date that does not", and those
+   * differ by one person on one day.
+   *
+   * The arithmetic is the same as the two cases above, so this proves nothing
+   * new about the SDK. What it pins is **our reading of the wallet**: against
+   * the displayed string rather than against the library's source.
+   */
+  it('treats the late end the wallet displayed as exclusive', () => {
+    on('2026-12-04T12:00:00');
+    const statement = onlyStatement(ageClaims('testnet', 18, [0]));
+
+    // The last date of birth that still meets 18 on the day the wallet was
+    // asked.
+    expect(canProveAtomicStatement(statement, holderBornOn('20081204'))).toBe(true);
+    // The date the extension printed. Exclusive, so this holder is refused.
+    expect(canProveAtomicStatement(statement, holderBornOn('20081205'))).toBe(false);
+  });
+
   it('lets through a holder well over the minimum age', () => {
     on('2026-12-03T12:00:00');
     const statement = onlyStatement(ageClaims('testnet', 18, [0]));

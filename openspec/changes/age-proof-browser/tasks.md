@@ -3,13 +3,15 @@
 Four sections. **Stop after each one** — report, `npm run check`, commit, push,
 and wait for the go-ahead, per `CLAUDE.md`.
 
-**Where this stands: §1, §2, §3, §4.0, §4.1 and §4.1a are done. §4.2 is next
-and spends about 11.6 CCD.** The extension has been confirmed by hand to accept
-an anchored request and to show the proof as a date-of-birth range only; no
-proof has yet been approved, so none has been judged. About 11.6 CCD has been
-spent so far on two request anchors, one of them wasted by the finding §4.1a
-fixes. Remaining: §4.2 the real pass, §4.3 the refusal, §4.4 reading the record
-and the chain back, §4.5 recording what the round found.
+**Where this stands: §1, §2, §3, §4.0, §4.1 and §4.1a are done. §4.2 has been
+attempted once and is blocked on `age-proof-body-limit`.** The extension accepts
+an anchored request, shows the proof as a date-of-birth range only, and **has
+now built and approved a real proof** — which the server refused for its size
+before judging it. See §4.2 for the finding. **About 17.4 CCD has been spent
+across three request anchors and no audit anchor**; one anchor was wasted by the
+finding §4.1a fixes and one bought the body-limit finding. Remaining: §4.2
+retried, §4.3 the refusal, §4.4 reading the record and the chain back, §4.5
+recording what the round found.
 
 **Sections 1 to 3 sign nothing and spend nothing.** The three server routes are
 stood in, so the browser is exercised with no extension and no network.
@@ -224,6 +226,32 @@ is a new check and a new fee**.
   reporting the outcome, the request anchor's transaction, the audit anchor's
   transaction from the server's own output, the record hash, and that the
   age-restricted feature went from locked to unlocked in the harness.
+
+  **Also report the presentation's size in bytes**, read off the browser's
+  network panel for the `POST /age-check/finish` request. That number is owed
+  by attempt 1's finding below and is not available any other way.
+
+  **Attempt 1, 2026-12-04: a real proof was built and approved, and the server
+  refused it — `413 Payload Too Large`.** The first time a real wallet has
+  signed anything for this project. The extension reported "Proof of identity
+  request successful"; `POST /age-check/finish` never reached the judge. **Spent
+  one request anchor, ~5.8 CCD, and no audit anchor was written.**
+
+  **The finding: the server's body cap was smaller than a real presentation.**
+  `readBody` capped every route at 4,096 bytes — ample for one token address or
+  one order reference, and never a size anybody chose for a zero-knowledge
+  proof. The proof route had simply inherited it. **No test caught it because
+  every stand-in presentation was a few hundred bytes**: the right shape at the
+  wrong magnitude, and magnitude was the one property no case asserted.
+
+  **The browser was right and is not changed.** The page showed "the server
+  reported a problem" and unlocked nothing, which is the correct reading of a
+  413 — a problem of ours, never a statement about the player's age.
+
+  Fixed in its own change, **`age-proof-body-limit`** (server only, per the rule
+  that a finding in work outside this change is recorded here and fixed
+  elsewhere). Recorded in `docs/handoff/concordium.md`. **This task stays open
+  until the retry passes end to end.**
 - [ ] 4.3 ⚠ **SPENDS ~5.8 CCD. The refusal, which is the more important half.**
   Begin a check with an identity that cannot meet the age, approve it, and
   confirm the gate stays locked for the right reason — `failed`, not

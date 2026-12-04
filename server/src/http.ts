@@ -74,8 +74,34 @@ function applyCors(request: IncomingMessage, response: ServerResponse, settings:
   }
 }
 
-/** The most a verification request may be. Anything longer is refused unread. */
+/**
+ * The most a request carrying an identifier may be. Anything longer is refused
+ * unread.
+ *
+ * Ample for the bodies it guards: one token address, one order reference, one
+ * session reference. It is **not** a size anybody chose for a zero-knowledge
+ * proof — see {@link MAX_PROOF_BODY_BYTES}.
+ */
 const MAX_BODY_BYTES = 4096;
+
+/**
+ * The most a request carrying a proof may be.
+ *
+ * A `VerifiablePresentationV1` carries the echoed request, the credential DIDs,
+ * the commitments and the range proof itself, hex-encoded — single-digit
+ * kilobytes for one statement over one attribute. {@link MAX_BODY_BYTES} is
+ * just short of that, which is how a real proof came back **413** on the first
+ * attempt at `age-proof-browser` §4.2: the proof route had inherited a cap
+ * sized for an order reference, and every stand-in proof was small enough that
+ * no test noticed.
+ *
+ * 64 KiB is about an order of magnitude of headroom — enough for several
+ * statements, a longer issuer list or a larger proof encoding. It is not larger
+ * because `readBody` buffers before anything parses or authenticates, so this
+ * cap times `ageMaxChecksInFlight` bounds what an unauthenticated caller can
+ * make the server hold; at 64 KiB that product is kilobytes.
+ */
+const MAX_PROOF_BODY_BYTES = 65536;
 
 /**
  * Read a verification request, or say what was wrong with it.
@@ -385,14 +411,22 @@ export function readDeliveryRequest(
   return { order };
 }
 
-/** Read the whole body, giving up if it is implausibly long. */
-async function readBody(request: IncomingMessage): Promise<string | null> {
+/**
+ * Read the whole body, giving up if it is longer than this route allows.
+ *
+ * **The limit is required and has no default**, which is the point rather than
+ * an oversight: a default is exactly how `/age-check/finish` came to be capped
+ * at a size chosen for an order reference. A route added later has to say what
+ * its own largest legitimate body is, and cannot quietly inherit an answer from
+ * a route that takes an identifier.
+ */
+async function readBody(request: IncomingMessage, limit: number): Promise<string | null> {
   let size = 0;
   const chunks: Buffer[] = [];
   for await (const chunk of request) {
     const buffer = chunk as Buffer;
     size += buffer.length;
-    if (size > MAX_BODY_BYTES) {
+    if (size > limit) {
       return null;
     }
     chunks.push(buffer);
@@ -543,7 +577,7 @@ export function createRequestHandler(
 
     if (request.method === 'POST' && path === '/verify') {
       void (async () => {
-        const body = await readBody(request);
+        const body = await readBody(request, MAX_BODY_BYTES);
         if (body === null) {
           writeJson(response, 413, { error: 'the request body is too large' });
           return;
@@ -576,7 +610,7 @@ export function createRequestHandler(
           return;
         }
 
-        const body = await readBody(request);
+        const body = await readBody(request, MAX_BODY_BYTES);
         if (body === null) {
           writeJson(response, 413, { error: 'the request body is too large' });
           return;
@@ -642,7 +676,7 @@ export function createRequestHandler(
           return;
         }
 
-        const body = await readBody(request);
+        const body = await readBody(request, MAX_BODY_BYTES);
         if (body === null) {
           writeJson(response, 413, { error: 'the request body is too large' });
           return;
@@ -669,7 +703,7 @@ export function createRequestHandler(
           return;
         }
 
-        const body = await readBody(request);
+        const body = await readBody(request, MAX_BODY_BYTES);
         if (body === null) {
           writeJson(response, 413, { error: 'the request body is too large' });
           return;
@@ -701,7 +735,7 @@ export function createRequestHandler(
         // there is nothing a caller could say about its own age check that the
         // server would believe — so a body proposing a session or an outcome is
         // refused rather than quietly ignored.
-        const body = await readBody(request);
+        const body = await readBody(request, MAX_BODY_BYTES);
         if (body === null) {
           writeJson(response, 413, { error: 'the request body is too large' });
           return;
@@ -742,8 +776,13 @@ export function createRequestHandler(
           return;
         }
 
-        const body = await readBody(request);
+        // The one route whose body is a proof rather than an identifier, and so
+        // the one route read to a different cap.
+        const body = await readBody(request, MAX_PROOF_BODY_BYTES);
         if (body === null) {
+          // Says neither the cap nor the size received: the cap bounds what an
+          // unauthenticated caller may make the server buffer, and is not a
+          // figure to publish.
           writeJson(response, 413, { error: 'the request body is too large' });
           return;
         }
@@ -788,7 +827,7 @@ export function createRequestHandler(
           return;
         }
 
-        const body = await readBody(request);
+        const body = await readBody(request, MAX_BODY_BYTES);
         if (body === null) {
           writeJson(response, 413, { error: 'the request body is too large' });
           return;
@@ -817,7 +856,7 @@ export function createRequestHandler(
           return;
         }
 
-        const body = await readBody(request);
+        const body = await readBody(request, MAX_BODY_BYTES);
         if (body === null) {
           writeJson(response, 413, { error: 'the request body is too large' });
           return;

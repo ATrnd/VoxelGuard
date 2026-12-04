@@ -12,19 +12,19 @@ rewrite it** — a record rehashed throughout reads `intact` and `CONTRADICTED` 
 once. No player-facing UI. 21 capabilities, 287 requirements, 1758 tests, 21
 changes archived.
 
-## The active change
+## The active changes
 
 **`age-proof-browser`** — the age check's browser half, part way through its
-by-hand round. The server half is archived; the browser half is built.
+by-hand round — and **`age-proof-body-limit`**, which unblocks it.
 
-**A real wallet has been asked, and shows a date-of-birth range only** — no
-birthdate, no address, no other attribute. **Nothing has been approved yet, so
-no proof has been judged**: the server's checks, the audit anchor, the log entry
-and the unlock have still only met stand-ins. **§4.2 is next and spends ~11.6
-CCD**; about 11.6 has gone already on two request anchors, one wasted by §4.1a's
-finding — an installed wallet answers nothing until the site is connected, so
-the browser now connects first. `handoff/next.md` has what §4.2 and §4.3 need,
-including the `AGE_MINIMUM_YEARS=120` fallback §4.3 is now confirmed to use.
+**A real wallet has now built and approved a proof**, shown as a date-of-birth
+range only: no birthdate, no address, no other attribute. **Our own server then
+refused it for its size** — a 413, because every route was capped at 4 KiB and a
+real presentation is larger. So the checks, the audit anchor, the log entry and
+the unlock have **still only met stand-ins**. `age-proof-body-limit` fixes it
+server-side; **§4.2 is then retried and spends ~11.6 CCD**, on top of ~17.4
+already gone across three request anchors. `handoff/next.md` has what §4.2 and
+§4.3 need, including the `AGE_MINIMUM_YEARS=120` fallback §4.3 will use.
 
 ## Topic files
 

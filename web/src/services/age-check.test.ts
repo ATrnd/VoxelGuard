@@ -312,6 +312,35 @@ describe('a server that cannot be reached', () => {
     expect((await port().finish(SESSION, PRESENTATION)).judged).toBe('unreachable');
   });
 
+  /**
+   * The 413 a real proof actually met.
+   *
+   * On 2026-12-04 a real wallet's presentation was refused by the server for
+   * its size, and the page was right about it: a problem with the server, not a
+   * statement about the player. The behaviour needed no change — but it arrives
+   * through the `!response.ok` catch-all rather than through a case anybody
+   * wrote for 413, and a catch-all is correct right up until a branch is added
+   * above it. So the status a real proof met is pinned by name.
+   *
+   * The server-side cap is fixed in `age-proof-body-limit`; this is the browser
+   * half of the same finding, and is test-only.
+   */
+  it('reads a 413 as a problem and never as a failed check', async () => {
+    serverThat([{ status: 413, json: { error: 'the request body is too large' } }]);
+
+    const judged = await port().finish(SESSION, PRESENTATION);
+
+    expect(judged).toEqual({
+      judged: 'unreachable',
+      reason: 'the server reported a problem',
+    });
+    // Each of these would refuse a player, or unlock a feature, for a reason
+    // that is entirely ours.
+    expect(JSON.stringify(judged)).not.toContain('failed');
+    expect(JSON.stringify(judged)).not.toContain('unavailable');
+    expect(JSON.stringify(judged)).not.toContain('passed');
+  });
+
   it('says nothing about a player, however it failed', async () => {
     for (const answer of [
       { throws: 'network' } as const,

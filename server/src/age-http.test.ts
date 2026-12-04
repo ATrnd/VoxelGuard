@@ -373,6 +373,141 @@ describe('finishing an age check', () => {
   });
 });
 
+/**
+ * How big a proof may be.
+ *
+ * These cases exist because of a real failure: on 2026-12-04 a real wallet's
+ * presentation came back **413** from this route, which was capped at 4 KiB —
+ * a size chosen for an order reference, inherited by a route that takes a
+ * zero-knowledge proof. Every case above posts `presentation: {}`, which is the
+ * right shape at the wrong magnitude, and size was the one property none of
+ * them asserted.
+ */
+describe('the size of a proof', () => {
+  /**
+   * A presentation-shaped object, padded to about `bytes` of JSON.
+   *
+   * Padded **in hex proof values**, where a real presentation's bulk actually
+   * sits, rather than as one long string: a 60 KiB string would satisfy a size
+   * assertion while resembling nothing, and `readAgeFinishRequest` still has to
+   * accept this as an object carrying the two fields it requires.
+   *
+   * It is not a claim to be byte-accurate against a real wallet. It is a
+   * fixture large enough to have caught the bug, which is what the old one was
+   * missing.
+   */
+  function presentationOfAbout(bytes: number): Record<string, unknown> {
+    const proofValue: string[] = [];
+    const presentation = {
+      '@context': ['https://www.w3.org/2018/credentials/v1'],
+      type: ['VerifiablePresentation', 'ConcordiumVerifiablePresentationV1'],
+      presentationContext: 'a'.repeat(64),
+      verifiableCredential: [
+        {
+          type: ['VerifiableCredential', 'ConcordiumVerifiableCredential'],
+          issuer: 'did:ccd:testnet:idp:0',
+          credentialSubject: {
+            id: `did:ccd:testnet:cred:${'b'.repeat(96)}`,
+            statement: [
+              {
+                type: 'AttributeInRange',
+                attributeTag: 'dob',
+                lower: '18000101',
+                upper: '20081205',
+              },
+            ],
+            proof: {
+              type: 'ConcordiumZKProofV3',
+              created: '2026-12-04T00:00:00.000Z',
+              proofValue,
+            },
+          },
+        },
+      ],
+    };
+
+    while (JSON.stringify(presentation).length < bytes) {
+      proofValue.push('c'.repeat(512));
+    }
+    return presentation;
+  }
+
+  /** Comfortably past the old 4 KiB cap, comfortably inside the new one. */
+  const REALISTIC = 12288;
+
+  /** Past the new cap, so raising a limit has not removed one. */
+  const TOO_LARGE = 70000;
+
+  async function begun(base: string): Promise<string> {
+    const body = (await (await post(base, AGE_BEGIN_ROUTE)).json()) as { session: string };
+    return body.session;
+  }
+
+  it('reads and judges a proof of the size a real one is', async () => {
+    const { age } = wired();
+    const base = await serve(age);
+    const session = await begun(base);
+
+    const answer = await post(base, AGE_FINISH_ROUTE, {
+      session,
+      presentation: presentationOfAbout(REALISTIC),
+    });
+
+    // Judged, not merely answered 200: this is the assertion whose absence let
+    // a cap sized for an identifier guard a route that takes a proof.
+    expect(answer.status).toBe(200);
+    expect(age.proof.judged()).toBe(1);
+    expect(await answer.json()).toEqual(PASSED);
+  });
+
+  it('still refuses a body larger than any proof could be, judging nothing', async () => {
+    const { age } = wired();
+    const base = await serve(age);
+    const session = await begun(base);
+
+    const answer = await post(base, AGE_FINISH_ROUTE, {
+      session,
+      presentation: presentationOfAbout(TOO_LARGE),
+    });
+
+    expect(answer.status).toBe(413);
+    expect(age.proof.judged()).toBe(0);
+  });
+
+  it('says neither the cap nor the size it received', async () => {
+    const { age } = wired();
+    const base = await serve(age);
+    const session = await begun(base);
+
+    const answer = await post(base, AGE_FINISH_ROUTE, {
+      session,
+      presentation: presentationOfAbout(TOO_LARGE),
+    });
+
+    // The cap bounds what an unauthenticated caller may make the server buffer,
+    // so it is not a figure to publish — and naming the size received is the
+    // first step towards echoing the body.
+    const { error } = (await answer.json()) as { error: string };
+    expect(error).toBe('the request body is too large');
+    expect(error).not.toContain('65536');
+    expect(error).not.toContain('64');
+  });
+
+  it('does not raise the cap for a route that takes an identifier', async () => {
+    const { age } = wired();
+    const base = await serve(age);
+
+    // The same body the proof route accepts above. This is the failing
+    // direction that matters: raising the limit globally would pass both cases
+    // above and fail here.
+    const answer = await post(base, AGE_STATE_ROUTE, {
+      session: JSON.stringify(presentationOfAbout(REALISTIC)),
+    });
+
+    expect(answer.status).toBe(413);
+  });
+});
+
 describe('asking whether a session is locked', () => {
   it('answers locked for a session that has proved nothing', async () => {
     const { age } = wired();
