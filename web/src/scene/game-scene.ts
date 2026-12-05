@@ -7,10 +7,10 @@
  * through a library that supplies its own defaults; this codebase has none, so
  * a setting left out would be three's default and not the brief's.
  *
- * Nothing in the scene yet but the lights. The grid floor, the torii gate, the
- * portal wall, the robots and the service window each arrive with their own
- * brief — until the gate exists a player sees the background colour, which is
- * what the brief says to expect.
+ * In the scene: the lights and the grid floor. The torii gate, the portal
+ * wall, the robots and the service window each arrive with their own brief —
+ * until the gate exists a player sees the floor and the background, which is
+ * what the briefs say to expect.
  *
  * The handle this returns carries plain numbers only. `web/src/game-page.ts`
  * composes the page and may import a service, but `eslint.config.mjs` forbids
@@ -50,6 +50,7 @@ import {
   pixelRatioFor,
   radiansToDegrees,
 } from './camera-limits';
+import { createGridFloor } from './grid-floor';
 import { createLightRig, stepHoverLight } from './light-rig';
 
 /** The one colour the page, the canvas and the scene all share. */
@@ -112,18 +113,6 @@ export interface CameraFrameLimits {
 }
 
 /**
- * The limits for one frame, as plain numbers.
- *
- * Exported and named so it can be tested: a renderer cannot be built under
- * Vitest, so the loop that uses this is judged by hand, but what the loop
- * *decides* is checked here.
- *
- * It is recomputed every frame rather than set once because the brief says a
- * plain minimum and maximum will not do — how far the camera may swing down
- * depends on where it is looking and how far away it is, and both change as
- * the player moves.
- */
-/**
  * The parts of one frame that touch the camera, as plain numbers.
  *
  * The frame's *order* is the thing worth testing, and it cannot be tested
@@ -171,6 +160,18 @@ export function runCameraFrame(ports: CameraFramePorts): void {
   ports.setFarPlane(limits.far);
 }
 
+/**
+ * The limits for one frame, as plain numbers.
+ *
+ * Exported and named so it can be tested: a renderer cannot be built under
+ * Vitest, so the loop that uses this is judged by hand, but what the loop
+ * *decides* is checked here.
+ *
+ * It is recomputed every frame rather than set once because the brief says a
+ * plain minimum and maximum will not do — how far the camera may swing down
+ * depends on where it is looking and how far away it is, and both change as
+ * the player moves.
+ */
 export function cameraFrameLimits(frame: CameraFrame): CameraFrameLimits {
   const panned = clampPanTarget(frame.targetX, frame.targetZ);
 
@@ -261,6 +262,12 @@ export function createGameScene(container: HTMLElement, options: GameSceneOption
   // The lights belong to the world, not the camera — so moving the camera
   // changes what is lit, never how.
   scene.add(rig.fill, rig.key, rig.rim, rig.hover);
+
+  // The floor. Added on its own line rather than folded in above, because it
+  // is not a light and nothing in the frame loop touches it: it is built once
+  // and stands still, which is the grid brief's second decision.
+  const floor = createGridFloor();
+  scene.add(floor.mesh);
 
   function currentPose(): ScenePose {
     return {
@@ -377,6 +384,7 @@ export function createGameScene(container: HTMLElement, options: GameSceneOption
 
       controls.removeEventListener('end', reportPose);
       controls.dispose();
+      floor.dispose();
       renderer.dispose();
       canvas.remove();
     },
