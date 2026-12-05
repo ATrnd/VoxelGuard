@@ -15,11 +15,20 @@ it. No change below can start its visual sections until it does.
 
 ## What has to be settled first
 
-- **Three open decisions in `openspec/config.yaml` block parts of this page**:
-  the agents' starting look (Change 2's models), whether paid agents leave by
-  themselves after delivery (Change 3's animation), and the delivered service's
-  exact content (Change 3's panel). The visual spec settles the first; the other
-  two are game decisions and need an answer, not a drawing.
+- **The three open decisions that blocked this page are answered** as of
+  2026-12-05; the reasoning is in `handoff/decisions.md`. A **paid agent stays
+  until the player presses "Send away"** — the order continues in the background
+  either way and the report lands in the delivery panel regardless, so sending
+  an agent away is never a step in the round. **What is sold is the market data
+  report already built, from agent 1309.** **The agents' starting look is
+  delegated to the visual spec**, so Change 2's models are still blocked on
+  `docs/visual-spec/` — the source is decided, the look is not.
+- **The age-gated service is a separate locked tile, and the lock is the
+  server's.** It stays locked until the age check passes and then reads
+  "coming soon", saying plainly that the service is not live yet. **The market
+  data report stays open to everyone, so the full round works with no age
+  check** — which keeps the gate off the path every other proof runs on. The
+  server enforces the lock, not the page.
 - **The composition root.** `eslint.config.mjs:25-31` lets `scene` and `ui`
   import `game`, `assets` and `shared` — but **not `services`** — and
   `eslint.config.mjs:65-79` lets only `scene` and `assets` import `three`. So
@@ -81,12 +90,13 @@ real page, the delivery panel and the order tracker.
 a reload, and the report they bought, viewable and downloadable.
 
 ~20 tasks over 6 sections: **orders surviving a page reload** — the one item
-`docs/handoff/obligations.md` owes before this page, taken here rather than
-earlier because Change 3 is the first point a player can lose a paid order ·
-paying through the runtime · the delivery panel (**from the visual spec**,
-blocked on the delivered-service-content decision) · the order tracker
-(**from the visual spec**) · agents leaving after delivery (**from the visual
-spec**, blocked on that open decision) · by hand against the real chain.
+`docs/handoff/obligations.md` owes before this page, **accepted here** rather
+than earlier because Change 3 is the first point a player can lose a paid
+order · paying through the runtime · the delivery panel carrying the market
+data report from agent 1309, its layout **from the visual spec** · the order
+tracker (**from the visual spec**) · the "Send away" control, with the order
+continuing in the background either way (its look **from the visual spec**) ·
+by hand against the real chain.
 
 **This one spends.** A by-hand paying round costs **0.25 EUDemo plus CCD fees**
 from the facilitator account (19896.854871 CCD as of 2026-12-05). Order
@@ -95,18 +105,21 @@ second payment. Gated behind `VG_ALLOW_LIVE_PAYMENT=yes`.
 
 ## Change 4 — the locked service, the guide hand and the first run (Mon)
 
-**Delivers** the age-gated service as a visibly locked thing that an unlock
-opens, the guide hand, and the first-time walkthrough.
+**Delivers** the age-gated service as its own locked tile that an unlock opens
+onto "coming soon", the guide hand, and the first-time walkthrough.
 
-**A player sees** a service they cannot buy yet, a check that unlocks it, a hand
-pointing at what to do next, and a walkthrough on a first visit.
+**A player sees** a second service tile they cannot buy, a check that unlocks it
+to reveal it is not live yet, a hand pointing at what to do next, and a
+walkthrough on a first visit. **The market data report stays open to everyone**,
+so nothing here is on the way to a complete round.
 
-~20 tasks over 5 sections: the locked service and its unlock, reusing
+~20 tasks over 6 sections: the locked tile and its **server-enforced** lock,
+which a page cannot talk its way past · the unlock, reusing
 `web/src/services/age-check.ts` and showing **no date of birth and no attribute
 value**, with an unreached judgement shown as "not checked", never "failed" ·
+the unlocked tile's "coming soon", saying plainly the service is not live ·
 the guide hand, what it points at and when (**from the visual spec**) · the
 first-time walkthrough, its steps and how it is dismissed (**from the visual
-spec**) · the locked and unlocked states of every panel (**from the visual
 spec**) · by hand against the real chain.
 
 **This one spends.** A real age check costs **~8.85 CCD** (two anchors at ~4.43;
@@ -182,33 +195,38 @@ a blank stops the task.
 
 - [ ] **Per animation**: what triggers it, **duration in ms**, easing, and what
       moves from where to where
-- [ ] Agent **arriving**, and **leaving** after delivery
+- [ ] Agent **arriving**, and **leaving** when the player presses "Send
+      away" — never by itself on delivery
 - [ ] Verifying, paying, and the report arriving
 - [ ] The **roadmap advancing** a step
 - [ ] **The guide hand**: how it points, its idle loop, and its timings
 - [ ] Walkthrough step transitions
 - [ ] **What plays while waiting** — a wallet prompt open, a payment in
-      flight,
-      an age check being judged — and what a player sees if it never answers
+      flight, an age check being judged — and what a player sees if it never
+      answers
 
 ## UI panel layout and states
 
 For **each** of: roadmap bar, wallet connect, agent card, delivery panel, order
-tracker, guide hand, first-time walkthrough, the age-gated service.
+tracker, guide hand, first-time walkthrough, the **two service tiles** (market
+data, open to everyone; the age-gated one, locked), and the **"Send away"**
+control.
 
 - [ ] **Every state it can be in, and a picture of each**
 - [ ] Its **empty / first-run** state
 - [ ] Its **error and refusal states** — the wallet's five refusals by name, a
       failed verification, a pending payment, and an age check that reached no
       judgement ("not checked", never "failed")
-- [ ] Its **locked** state, where it has one
+- [ ] Its **locked** state, where it has one — and for the age-gated tile,
+      all three: locked, unlocked-and-"coming soon", and the unlock in flight
 - [ ] What is clickable in each state, and **what a disabled control looks
       like**
 - [ ] **Whether the wording is the visual spec's or ours** — if the spec sets
-      the
-      text, give it verbatim
+      the text, give it verbatim
 
-## One thing that is not a drawing
+## The one item a decision has just handed you
 
-- [ ] **The agents' starting look** — neutral or player theme. Still open in
-      `openspec/config.yaml`, and Change 2 cannot start its models without it.
+- [ ] **The agents' starting look** — neutral or player theme. This was open in
+      `openspec/config.yaml` and is now **delegated to the visual spec** rather
+      than decided in this repo, so the spec is the only thing that can answer
+      it. Change 2's models stay blocked until it does.

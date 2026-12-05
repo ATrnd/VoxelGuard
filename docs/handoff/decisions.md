@@ -139,3 +139,39 @@ follows is only the _why_ that no spec states, and that would be guessed wrong.
   itself is checked by breaking the thing it guards and confirming that exactly
   the expected tests fail. That caught one of this project's own tests
   comparing a flag against itself and proving nothing.
+
+- **A paid agent stays until the player sends it away, and the order does not
+  wait for it.** Decided 2026-12-05 with the real game page, answering the open
+  decision. The order continues in the background either way and the report
+  lands in the delivery panel whichever the player does, so sending an agent
+  away is a gesture and never a step in the round. The alternative — an agent
+  that leaves by itself on delivery — makes a cosmetic exit load-bearing and
+  invites the report's arrival to be read as _caused_ by it; an order already
+  outlives its round by design, and that is the shape this preserves.
+
+- **What is sold is the market data report already built, from agent 1309.**
+  Decided 2026-12-05, answering the delivered-service-content decision. It
+  exists as a capability with both forms and the AI summary, it has been bought
+  over a real EUDemo payment, and it has been viewed and downloaded by hand. A
+  second kind of content would be a new thing to sell added underneath the first
+  page able to sell anything — the page is the unproven half here, not the
+  goods.
+
+- **The agents' starting look is delegated to the visual spec, not decided
+  here.** Decided 2026-12-05: of the four open decisions this is the only one
+  that is a drawing rather than a rule, so it is answered by whoever draws it.
+  Neither neutral nor player theme is chosen in this repo, and the models in the
+  game page's second change stay blocked until `docs/visual-spec/` lands. Naming
+  the source is the decision; guessing the look would still be guessing.
+
+- **The age gate stands on a service that is not live, and the lock is the
+  server's.** Decided 2026-12-05. The age-gated service is its own tile, locked
+  until the check passes and reading "coming soon" once it does, while the
+  market data report stays open to everyone — so a full round plays end to end
+  with no age check at all. That keeps the gate off the path every other proof
+  runs on, and keeps a by-hand paying round free of the ~8.85 CCD an age check
+  costs. The tile says plainly the service is not yet live, because a lock that
+  implies a product behind it is a promise the game cannot keep. The server
+  enforces it rather than the page because a page-only lock is not a gate:
+  `age-gate` already requires an unlock earned rather than claimed, and a
+  browser is the one party that must never be believed about it.
