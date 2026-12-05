@@ -68,7 +68,20 @@ context: |
     change at a time.
 
   ## Open decisions — never guessed in code or specs
-  - The agents' starting look (neutral or player theme).
-  - Whether paid agents leave by themselves after delivery.
   - How the villain's credentials are broken.
-  - The delivered service's exact content.
+  - The agents' starting look (neutral or player theme) — open here, and
+    settled by `docs/visual-spec/` rather than in this repo. Naming that source
+    is the only part decided; until the spec lands the look stays unguessed.
+
+  ## Decided — reasoning in `docs/handoff/decisions.md`
+  - Paid agents do not leave by themselves. An agent stays until the player
+    presses "Send away"; the order continues in the background either way and
+    the report lands in the delivery panel regardless, so sending an agent away
+    is never a step in the round. Decided 2026-12-05.
+  - The delivered service's content is the market data report already built,
+    from agent 1309 — both forms and the AI summary. Decided 2026-12-05.
+  - The age-gated service is its own locked tile, which stays locked until the
+    age check passes and then reads "coming soon", saying plainly that the
+    service is not live yet. The lock is enforced by the server, not the page.
+    The market data report stays open to everyone, so a full round plays end to
+    end with no age check. Decided 2026-12-05.
