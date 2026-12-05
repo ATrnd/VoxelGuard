@@ -181,44 +181,55 @@
   includes a real pass anyway. Until then this one line is proven by test and
   not by hand.
 
-- **Five of the scene's by-hand checks cannot be made until the gate exists.**
-  `game-scene` was checked by hand on 2026-12-05 and passed: flat #14171f with
-  no scroll bars, the start pose exact at `(34, 22, 86)` → `(0, 13, 14)`,
-  distance 80.1, polar 83.6°, zoom stopping at 20 and 400 with no bounce, the
-  camera's height floor holding at 1.0, straight down at 0.0°, the focus point
-  stopping at 60 units, and both the harness and the ordinary page unchanged.
+- **Two of the scene's five deferred by-hand checks are now cleared; three are
+  not.** `game-scene` was checked by hand on 2026-12-05 and passed: flat
+  #14171f with no scroll bars, the start pose exact at `(34, 22, 86)` →
+  `(0, 13, 14)`, distance 80.1, polar 83.6°, zoom stopping at 20 and 400 with no
+  bounce, the camera's height floor holding at 1.0, straight down at 0.0°, the
+  focus point stopping at 60 units, and both the harness and the ordinary page
+  unchanged. Five checks could not be judged then, because nothing was in frame
+  to judge them by. `game-torii`'s round on 2026-12-05 took two of them:
 
-  What could not be judged, because nothing was in frame to judge it by. Four
-  of the five are deferred by the brief itself, and **`game-grid` has since
-  made two of them possible** — a floor is something with proportions, which
-  is exactly what resize and the look-up limit needed to be judged against:
+  1. **Framing** against `01-first-load.png` — **CLEARED** at the start pose:
+     the top beam cut by the top edge, the navy beam ends in the top corners,
+     the slabs at the right height, a grid line through each pillar's centre,
+     the portal filling the opening down to the floor, pose
+     `(34, 22, 86)` → `(0, 13, 14)`, distance 80.1, polar 83.6°. What was
+     **not** compared is the front and side framing against
+     `03-gate-front.png` and `03-gate-side.png` — see the video-run list below.
+  2. **Light direction** — front and right faces brightest, undersides darkest.
+     **Looked at and not separately reported, so not claimed.** The orbit that
+     would have settled it turned into the front-view pose decision instead
+     (`decisions.md`). Still owed.
+  3. **Glow colours** — **CLEARED**, and they were the first real proof that an
+     unlit colour skips tone mapping: a pillar light sampled **exactly
+     #3ee07a**, the rim bright along both pillars and the beam's underside and
+     absent along the floor, the grid and the far side of the gate visible
+     through the portal, nothing behind it darkened, no bloom halo and hard
+     voxel edges.
+  4. **The look-up limit at 115°** — still owed. Checkable against the grid
+     since `game-grid`; it no longer needs the gate.
+  5. **Resize** — still owed, for "the proportions never change". Also
+     checkable since `game-grid`.
 
-  1. **Framing** against `01-first-load.png`: the pillar bases and the cut at
-     the top edge. Checked numerically instead.
-  2. **Light direction** — front and right faces brightest, undersides
-     darkest — which needs a lit surface.
-  3. **Glow colours**, which need a glowing part, and which will also be the
-     first real test that an unlit colour skips tone mapping.
-  4. **The look-up limit at 115°**, reachable only with the focus point high
-     relative to the distance. **Now checkable** against the grid.
-  5. **Resize**, which this repo could judge for scroll bars and letterboxing
-     but not for "the proportions never change" until something had
-     proportions. **Now checkable** against the grid.
+  Also still owed: **one more pan at the limits**, to confirm by eye the
+  clamp-order fix below.
 
-  The first three are owed with the gate's change. Items 4 and 5 are owed at
-  the next by-hand round of anything, whichever comes first — they no longer
-  need the gate. Also still owed: **one more pan at the limits**, to confirm
-  by eye the clamp-order fix below.
+  **How to sample a colour on this machine, learned the expensive way.** The
+  display is Display P3, so a raw screenshot sample of the pillar light reads
+  **#48de7e** — that is the display profile, not the render. Converted to sRGB
+  it is exactly #3ee07a. Any future pixel reading has to be converted before it
+  means anything, or the check cannot be judged at all.
 
-- **Three of the grid's own by-hand checks were not separately reported.**
-  `game-grid` passed by hand on 2026-12-05 at pixel ratio 1 — green lines in
-  two directions, brightest near the centre, wider toward the camera, fading
-  with no horizon line or band, matching `02-grid-start.png`. Not separately
-  reported, and so not claimed: the **pixel reading of about #296348** on
-  #14171f, which is the one measurement that would prove an unlit colour
-  reaches the screen unchanged; the **close-up**, where a line should grow on
-  screen while keeping its width on the floor; and the **rim at the far zoom
-  limit**.
+- **Three of the grid's own by-hand checks were not separately reported, and
+  still are not.** `game-grid` passed by hand on 2026-12-05 at pixel ratio 1 —
+  green lines in two directions, brightest near the centre, wider toward the
+  camera, fading with no horizon line or band, matching `02-grid-start.png`.
+  Not separately reported, and so not claimed: the **pixel reading of about
+  #296348** on #14171f, which is the one measurement that would prove an unlit
+  colour reaches the screen unchanged; the **close-up**, where a line should
+  grow on screen while keeping its width on the floor; and the **rim at the far
+  zoom limit**. `game-torii`'s round reached none of them.
 
   The rim matters most, because of what the change found. **The brief's prose
   says the wavy edge makes "about 10 bumps around the circle"; the brief's own
@@ -228,6 +239,30 @@
   mis-description — but **nobody has yet looked at the rim in this build** and
   confirmed it there. Cheap to settle: zoom to the far limit and orbit to
   straight down.
+
+- **Seven by-hand checks are owed at the video run, and were deliberately not
+  taken during `game-torii`.** The round settled what only the gate could
+  settle — framing, glow colours, hover, click and the portal's motion — and
+  stopped there by decision rather than by accident. The rest need one sitting
+  with the app open and nothing else:
+
+  1. **Front and side views** against `03-gate-front.png` and
+     `03-gate-side.png`, including the taller antenna on the +x side and the
+     machinery block at the back.
+  2. **Light direction** — item 2 above.
+  3. **The 115° look-up limit** with the gate in frame, against
+     `06-limit-look-up.png`.
+  4. **Resize** — it fills the window, nothing stretches, the proportions hold.
+  5. **One more pan at the limits** — the logged pose never exceeds one.
+  6. **The grid's rim from straight above at distance 400** — four broad lobes,
+     no hard edge.
+  7. **A grid line pixel reading about #296348**, converted out of Display P3
+     first.
+
+  Three of these — 1, 3 and 4 — will be looked at **after** `start-pose` lands,
+  so the look-up limit and the resize are judged at the pose the game will
+  actually open on. Items 1's screenshots stay valid regardless: they are orbit
+  views, not the start frame.
 
 - **The clamp was a frame late, and the fix is proven by test and not yet by
   hand.** Found during `game-scene`'s by-hand check: the logged focus point

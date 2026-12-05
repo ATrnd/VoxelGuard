@@ -7,55 +7,135 @@ real testnet EUDemo over x402 to the agent's own on-chain wallet confirmed by
 re-reading the chain, and the report the agent produced for that payment came
 back through the server to the browser. **The server now keeps a hash-chained
 record of everything it witnesses**, readable in the harness and provably
-breakable by hand. **The first player-facing page now exists and has been seen
-in a browser** — a lit floor on a dark stage, with nothing standing on it yet.
-The active change, `game-torii`, puts the gate on it; it is proposed and
-approved and **not yet applied**.
+breakable by hand. **The player-facing page now has the gate standing on its
+floor, and it has been clicked** — `game-torii` is built, checked by hand and
+archived. The next change is `start-pose`, decided during that round: the game
+will open on a front view.
 
 ## Capabilities
 
-**23 capabilities, 323 requirements.** Each one's requirements live in
+**23 capabilities, 330 requirements.** Each one's requirements live in
 `openspec/specs/<name>/spec.md` — read those, not a summary of them.
 
-| capability           | reqs | what it owns                                                    |
-| -------------------- | ---- | --------------------------------------------------------------- |
-| `round-progression`  | 23   | what may happen when; the core rules                            |
-| `trust-log`          | 17   | what the server witnessed, chained so an edit shows             |
-| `server-runtime`     | 49   | where the server listens, configured, and its routes            |
-| `round-runtime`      | 25   | the player's actions, guards, findings, unresolved              |
-| `dev-round-page`     | 29   | the harness: a round played by hand, and only in dev            |
-| `x402-payment`       | 15   | how EUDemo is priced, paid, and confirmed on chain              |
-| `agent-badge-check`  | 13   | what the registry is asked, what each answer means              |
-| `age-proof`          | 18   | a player's age proved, nothing disclosed, who decides           |
-| `age-gate`           | 8    | what a locked feature is; an unlock earned, never claimed       |
-| `agent-verification` | 12   | an outage is never a verdict; a verdict says why                |
-| `game-events`        | 11   | the fifteen events, recordable by construction                  |
-| `orders`             | 11   | a payment's promise, outliving its round                        |
-| `merchant-agent`     | 9    | the selling agent as its own party: price, payment, one         |
-| `agent-identity`     | 9    | who an agent is; the one reveal operation                       |
-| `market-data-report` | 8    | what is sold: chain figures, both forms, the AI summary         |
-| `fake-services`      | 6    | deterministic stand-ins, never in production                    |
-| `game-scene`         | 11   | the player's view: the stage, the camera, its limits, the floor |
-| `payment`            | 5    | only a verified-legit agent can be paid; three outcomes         |
-| `shared-types`       | 14   | the vocabulary the browser and the server share                 |
-| `delivery`           | 4    | opaque reference, view and download                             |
-| `trust-anchor`       | 15   | the record's head on chain, where its holder cannot edit        |
-| `round-steps`        | 4    | the six-step journey                                            |
-| `wallet-connection`  | 7    | asking a real wallet; five ways it says no, none an age         |
+| capability           | reqs | what it owns                                                 |
+| -------------------- | ---- | ------------------------------------------------------------ |
+| `round-progression`  | 23   | what may happen when; the core rules                         |
+| `trust-log`          | 17   | what the server witnessed, chained so an edit shows          |
+| `server-runtime`     | 49   | where the server listens, configured, and its routes         |
+| `round-runtime`      | 25   | the player's actions, guards, findings, unresolved           |
+| `dev-round-page`     | 29   | the harness: a round played by hand, and only in dev         |
+| `x402-payment`       | 15   | how EUDemo is priced, paid, and confirmed on chain           |
+| `agent-badge-check`  | 13   | what the registry is asked, what each answer means           |
+| `age-proof`          | 18   | a player's age proved, nothing disclosed, who decides        |
+| `age-gate`           | 8    | what a locked feature is; an unlock earned, never claimed    |
+| `agent-verification` | 12   | an outage is never a verdict; a verdict says why             |
+| `game-events`        | 11   | the fifteen events, recordable by construction               |
+| `orders`             | 11   | a payment's promise, outliving its round                     |
+| `merchant-agent`     | 9    | the selling agent as its own party: price, payment, one      |
+| `agent-identity`     | 9    | who an agent is; the one reveal operation                    |
+| `market-data-report` | 8    | what is sold: chain figures, both forms, the AI summary      |
+| `fake-services`      | 6    | deterministic stand-ins, never in production                 |
+| `game-scene`         | 18   | the player's view: the stage, camera, floor, gate and portal |
+| `payment`            | 5    | only a verified-legit agent can be paid; three outcomes      |
+| `shared-types`       | 14   | the vocabulary the browser and the server share              |
+| `delivery`           | 4    | opaque reference, view and download                          |
+| `trust-anchor`       | 15   | the record's head on chain, where its holder cannot edit     |
+| `round-steps`        | 4    | the six-step journey                                         |
+| `wallet-connection`  | 7    | asking a real wallet; five ways it says no, none an age      |
 
 ## Tests
 
-1950 (731 web, 923 server, 276 agent, 20 registry), plus 11 read-only live
+2082 (863 web, 923 server, 276 agent, 20 registry), plus 11 read-only live
 checks run by hand per workspace (`npm run test:network --workspace …`,
 excluded from `npm run check`) and **2 that spend real EUDemo**, gated again
 behind `VG_ALLOW_LIVE_PAYMENT=yes`. The agent's live checks sit behind that
 same gate but spend nothing; the one that calls the Anthropic API needs
 `VG_ALLOW_LIVE_SUMMARY=yes` too.
 
-## The active change: `game-torii`, proposed and not yet applied
+## `game-torii` — built, checked by hand, archived 2026-12-05
 
-**Proposed, approved, nothing built.** No file under `web/` has changed for it.
-Two commits carry it:
+**The gate stands on the floor and has been clicked.** 233 boxes as two
+instanced meshes over a unit cube, the portal wall flowing, hover and click
+over the whole gate. `web` went from 731 tests to **863**; the repo holds
+**2082**. It spent nothing — no chain call, no payment, no API key.
+
+**What the by-hand round settled**, at 1440 × 900 and pixel ratio 1:
+
+- **Framing at the start pose** against `03-gate-start.png` and
+  `01-first-load.png` — the top beam cut by the top edge, the navy beam ends in
+  the top corners, the slabs at the right height, **a grid line through each
+  pillar's centre**, the portal filling the opening down to the floor, pose
+  exact at distance 80.1 and polar 83.6°. This clears the framing check owed
+  since spec 01.
+- **Glow colours** — a pillar light sampled **exactly #3ee07a**. That is the
+  first proof in this project that an unlit colour reaches the screen untouched
+  by tone mapping, which no test could give. The rim runs bright along both
+  pillars and the beam's underside and **not** along the floor, the grid and the
+  far side of the gate show through the portal, nothing behind it is darkened,
+  and there is no bloom halo — hard voxel edges. Clears the glow-colour check
+  owed since spec 01.
+- **Hover** — the light fades in, the cursor becomes a pointer, and the lights,
+  portal and grid keep their colours.
+- **Click told from drag** — a click on the gate reports "gate clicked" once; a
+  drag only orbits. Two listeners share the canvas with `OrbitControls` and
+  neither fights the other.
+- **The portal moves** — folds drifting smoothly and continuously, nothing
+  pulsing or flashing.
+
+**What the round deliberately did not take.** Seven checks moved to the video
+run and are listed in `handoff/obligations.md`: the front and side views, light
+direction, the 115° look-up limit, resize, one more pan at the limits, the
+grid's rim from straight above, and the #296348 line-pixel reading. **Light
+direction was looked at but never separately reported, so it is not claimed** —
+the orbit that would have settled it turned into the pose decision below
+instead.
+
+**How to sample a colour on this machine.** The display is Display P3, so a raw
+screenshot sample of the pillar light reads **#48de7e** — the profile, not the
+render. Converted to sRGB it is exactly #3ee07a. Every future pixel reading
+needs that conversion first, or it cannot be judged at all. This is the single
+most reusable thing the round produced.
+
+**Two findings worth carrying.** `resolveJsonModule` was **already in force**:
+the installed TypeScript implies it from `moduleResolution: bundler`, so the
+typecheck passed before the option was added and fails only when it is set
+false. It is set anyway in `web/tsconfig.json`, but the task's premise that
+only `tsc` objects is a version out of date. And `.prettierignore` needed the
+**copy** as well as the source — prettier would rewrite the new
+`web/src/assets/torii-boxes.json` from 39,187 bytes to 34,655 without changing
+a value, breaking the byte-for-byte test that is the whole point of the
+decision. Formatting one side of a byte-for-byte pair breaks the pair.
+
+**One reading had to be settled where the brief says two things.** The portal's
+time is "seconds × 1.2, wrapped every 3600 s", and the spec says it "returns to
+zero every 3600 seconds … one jump an hour". Both hold only if the elapsed
+**seconds** wrap and the speed is applied after: wrapping the product would
+reset every 3000 seconds, which is not an hour. Recorded in `gate-maths.ts`
+beside the constant.
+
+**Two console items, neither a defect.** `game.html` asks for `/favicon.ico`
+and gets a 404 — noted in `handoff/next.md` with the page and build work, and
+flagged as a visual nobody may invent. And the first frame took 131 ms once:
+harmless by construction, because `lastFrameMs` starts null so the first frame's
+`dt` is 0, and any long frame is capped at 0.1 s so the hover ease can never
+jump because a frame was slow.
+
+**It is the first change to MODIFY a requirement rather than only add**, and the
+rewrite survived: `game-scene` now carries **18 requirements**, the eleven it
+had plus seven, with `Lighting` rewritten rather than duplicated. The scenario
+that read _"nothing in this change switches the hover light on"_ now says the
+pointer on a free gate is the only thing that asks for it. The guard behind it
+is intact — `game-scene.ts` still has `let hoverOn = false` and still never
+writes `hoverOn = true`, because the value is computed through
+`hoverLightTarget`.
+
+**A decision came out of the round, and is deliberately not in this change.**
+The game will open on a **front view**: camera (0, 17.5, 123) looking at
+(0, 32, 8.5), fov 40. It lands next as `start-pose`, because these checks
+compare the screen against six screenshots taken at the old pose. Reasoning in
+`handoff/decisions.md`; the change's shape is in `handoff/next.md`.
+
+Three commits carry the change, and two more carry the brief and the proposal:
 
 - **8cee447** — `docs/visual-spec/03-torii-gate.md` and
   `docs/visual-spec/data/03-torii-boxes.json`, the gate's 233 boxes (225 lit,
@@ -65,35 +145,34 @@ Two commits carry it:
   ties a byte-for-byte test to it, and prettier would rewrite 39,187 bytes into
   34,655 without changing a value.
 - **107ce60** — the proposal, design, spec delta and 22 tasks over six
-  sections. `openspec validate game-torii --strict` passes, as do
-  `--changes --strict` and `--specs --strict`.
+  sections.
+- **ccb5407** — sections 1–5: the data copy and its byte-for-byte guard,
+  `gate-maths.ts`, the two instanced meshes, the portal wall and its shader,
+  the collider and pointer, and the wiring into the scene, the barrel and the
+  page.
+- **2ac6982** — the front-view pose decision, recorded without touching this
+  change.
 
-**It is the first change to MODIFY a requirement rather than only add.**
-`game-scene`'s `Lighting` carries a scenario reading _"GIVEN nothing in this
-change switches the hover light on … nothing in the scene turns it on by
-itself"_, written when the light was built with no caller. `game-torii` adds
-the caller, so the GIVEN and half the THEN stop being true. The rewrite keeps
-"built dark" and replaces the no-caller clause with the brief's decision 5: the
-pointer on a free gate is the only thing that asks for it. Worth knowing before
-the next one — **OpenSpec refuses a MODIFIED block that drops a scenario, and
-renaming a scenario reads as dropping it**, so the heading stays byte-identical
-and only the bullets change.
+**Worth knowing before the next MODIFIED block:** OpenSpec refuses one that
+drops a scenario, **and renaming a scenario reads as dropping it** — so the
+heading stays byte-identical and only the bullets change. `start-pose` is the
+next change to need this.
+
+**And a tooling trap found while archiving: a bare `openspec validate --strict`
+is a silent no-op.** It prints "Nothing to validate" and exits **0**, so any
+script or habit relying on that form validates nothing and passes. Use
+`--all --strict`, or `--specs --strict` and `--changes --strict`. The archive
+above was verified with `--all --strict`: 23 passed, 0 failed.
 
 Three findings from the installed three@0.187 are recorded in the change's
 `design.md`: `colorspace_fragment` still exists and still works for a
-`ShaderMaterial` but not a `RawShaderMaterial`; `resolveJsonModule` is not set
-anywhere in the repo and the box data is the first `.json` import; and
-`OrbitControls` neither swallows pointer events nor touches the cursor unless
-its `cursorStyle` is set to `'grab'`.
+`ShaderMaterial` but not a `RawShaderMaterial`; `resolveJsonModule` and the box
+data as the repo's first `.json` import — now **corrected** above, since the
+option turned out to be implied already; and `OrbitControls` neither swallows
+pointer events nor touches the cursor unless its `cursorStyle` is set to
+`'grab'`, which held in the browser: a drag orbits and a click still clicks.
 
-**Section 6 is a by-hand round, and it is where the backlog is cleared.** It
-takes the gate's own checks — framing, front and side, light direction, glow
-colours, hover, click, the portal's motion — and with them everything owed from
-the two changes before it: the 115° look-up limit, resize, one more pan at the
-limits, the grid's rim from straight above at distance 400, and the #296348
-line-pixel reading. `handoff/obligations.md` is the list.
-
-## The game page: the stage is up, and empty on purpose
+## The game page: the stage is up, and the gate stands on it
 
 `game-scene` is built and was **checked by hand in a browser on 2026-12-05**.
 It is the scene half of the real game page: a full-window renderer on flat
@@ -110,10 +189,22 @@ the gate centre, and a wavy edge fading into the background. It was seen in a
 browser and matches `02-grid-start.png`. The grid is static by decision: it
 does not drift, and nothing in the frame loop touches it.
 
-**A player sees a lit floor and nothing standing on it, and that is correct.**
-The torii gate, the portal, the robots, the service window and every panel —
-the roadmap bar included — are out of both briefs' scope and each wait for a
-brief of their own.
+**And there is a gate on it now.** `game-torii`, archived the same day, built
+it from `docs/visual-spec/03-torii-gate.md`: 233 boxes as two instanced meshes,
+eight pillar lights at exactly #3ee07a, the portal wall flowing in two fold
+layers over a vertical ramp, and hover and click over the whole gate. The
+section above is the by-hand record.
+
+**A player now sees the gate standing on the lit floor, and nothing else, and
+that is correct.** The robots, the service window and every panel — the roadmap
+bar included — are out of all three briefs' scope and each wait for a brief of
+their own. A click on the gate logs "gate clicked" and opens nothing, by
+decision 6: there is no placeholder interface.
+
+**The pose a player first sees is about to change.** `start-pose` makes it a
+front view, camera (0, 17.5, 123) looking at (0, 32, 8.5) — so the numbers below
+and the brief's screenshots describe the pose the game opened on **until**
+that change. `handoff/decisions.md` has the reasoning.
 
 **What the by-hand check settled**: flat #14171f with no scroll bars and no
 error from our own code, the start pose exact to the brief's own numbers
@@ -123,10 +214,11 @@ height floor holding at y 1.0, straight down at 0°, the focus point stopping
 
 **What it could not settle, with nothing in frame**: framing against
 `01-first-load.png`, light direction, glow colours, the 115° look-up limit and
-resize — the brief defers the first three itself. **The floor has since made
-two of those five checkable**, because there is finally something in frame
-with proportions to judge them by: resize, and the look-up limit. The other
-three still wait for the gate. All of it is in `handoff/obligations.md`.
+resize — the brief defers the first three itself. **`game-torii`'s round took
+two of the five** — framing and glow colours, both passed. **Light direction,
+the look-up limit and resize are still owed**, and the last two will be judged
+after `start-pose` so they are seen at the pose the game opens on.
+`handoff/obligations.md` is the list.
 
 **It found one real bug.** The focus point's clamp ran before
 `controls.update()`, which is what applies the player's pan, so each frame
@@ -194,9 +286,9 @@ findings and one refusal.
 
 ## Archived changes
 
-**26 archived**, in `openspec/changes/archive/` — the dated directories there
-are the record of what was built and why. The most recent three are all
-2026-12-05: `game-grid`, `game-scene` and, before them,
+**27 archived**, in `openspec/changes/archive/` — the dated directories there
+are the record of what was built and why. The most recent four are all
+2026-12-05: `game-torii`, `game-grid`, `game-scene` and, before them,
 `age-anchor-visibility`, server-only and spending nothing: the
 labelled line, the server's own index of the audit anchors it submits, and the
 pre-flight that lists them and resolves one by hand. Before it,
@@ -244,10 +336,11 @@ would have let the next attempt pay twice.
 
 ## Where to look for the active change
 
-**`game-torii`, proposed and not yet applied** — described at the top of this
-file. `age-anchor-visibility` was archived on 2026-12-05 along with
-`game-scene` and `game-grid`, and `age-proof-browser` and
-`age-proof-body-limit` on 2026-12-04.
+**`start-pose` is next, and nothing is active before it.** `game-torii` was
+archived on 2026-12-05 along with `game-grid`, `game-scene` and
+`age-anchor-visibility`, and `age-proof-browser` and `age-proof-body-limit` on
+2026-12-04. `handoff/next.md` has `start-pose`'s shape; `handoff/decisions.md`
+has why it exists.
 
 **An audit anchor is now findable, and finding one cost nothing.**
 `age-anchor-visibility` labelled the success line so a watching operator sees

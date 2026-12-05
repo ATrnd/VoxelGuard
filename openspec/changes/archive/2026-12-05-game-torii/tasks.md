@@ -116,6 +116,19 @@ by hand in a browser and also clears the checks owed since specs 01 and 02.**
 
 ## 6. By hand in a browser — spends nothing
 
+**Done on 2026-12-05 at 1440 × 900, pixel ratio 1, and stopped deliberately
+short.** The round took what only the gate could settle — framing at the start
+pose, glow colours, hover, click and the portal's motion — and seven checks were
+moved to the video run, where they get one sitting with the app open.
+`docs/handoff/obligations.md` carries that list and is the authority on what is
+owed; the part-done tasks below stay unticked and say which half passed.
+
+**One decision came out of the round and is deliberately not in this change:**
+the game will open on a front view, camera (0, 17.5, 123) looking at
+(0, 32, 8.5). It lands afterwards as `start-pose`, because these checks compare
+the screen against six screenshots taken at the old pose. See
+`docs/handoff/decisions.md`.
+
 - [ ] 6.1 At 1440 × 900, pixel ratio 1, start pose: compare with
       `03-gate-start.png` and `01-first-load.png`. The top beam is cut by the
       top edge in the same place, the navy beam ends show at the top corners,
@@ -124,6 +137,10 @@ by hand in a browser and also clears the checks owed since specs 01 and 02.**
       compare with `03-gate-front.png` and `03-gate-side.png`, including the
       taller antenna on the +x side and the machinery block at the back.
       **This clears the framing check owed since spec 01.**
+      **PART DONE:** the start-pose comparison passed — beam cut, navy ends,
+      slab height, a grid line through each pillar's centre, the portal to the
+      floor, pose exact at distance 80.1 and polar 83.6°. **The front and side
+      comparison was not made** and is owed at the video run.
 - [ ] 6.2 Light direction and glow: front faces brightest, −x faces darker,
       undersides darkest, no shadows anywhere. A pillar light pixel reads
       exactly #3ee07a; the portal rim beside a pillar is bright green; the
@@ -131,7 +148,17 @@ by hand in a browser and also clears the checks owed since specs 01 and 02.**
       reads about #296348; no bloom halo. **This clears the light-direction
       and glow-colour checks owed since 01, and the #296348 reading owed since
       02.**
-- [ ] 6.3 Hover, click and the portal: the pointer into the opening brightens
+      **PART DONE: the glow colours cleared.** A pillar light sampled exactly
+      #3ee07a — the first proof in this project that an unlit colour reaches the
+      screen untouched by tone mapping — the rim bright along both pillars and
+      the beam's underside and absent along the floor, the grid and the far side
+      of the gate visible through the portal, nothing behind it darkened, no
+      bloom halo, hard voxel edges. Sampling needs care on this machine: the
+      display is Display P3 and the raw screenshot value is #48de7e, which
+      converts to #3ee07a in sRGB. **Light direction was looked at but not
+      separately reported, so it is not claimed**, and **the #296348 grid
+      reading was not taken.** Both owed at the video run.
+- [x] 6.3 Hover, click and the portal: the pointer into the opening brightens
       the gate within half a second as in `03-gate-hover.png`, cursor a
       pointer, lights, portal and grid unchanged; pointer off returns to
       `03-gate-start.png`; a click without dragging logs "gate clicked" once;
@@ -143,7 +170,11 @@ by hand in a browser and also clears the checks owed since specs 01 and 02.**
       limits, confirming the logged pose never exceeds one; and the grid's rim
       from straight above at distance 400 — four broad lobes, no hard edge,
       which is the finding `game-grid` left unseen.
-- [ ] 6.5 Record the result in `docs/handoff/status.md`, and strike from
+      **NOT DONE, by decision.** All four move to the video run, and the
+      look-up limit and the resize are better judged there anyway: they will be
+      looked at after `start-pose` lands, at the pose the game actually opens
+      on.
+- [x] 6.5 Record the result in `docs/handoff/status.md`, and strike from
       `docs/handoff/obligations.md` every by-hand check this round cleared.
 
 ## Workflow follow-up
