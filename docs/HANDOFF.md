@@ -13,16 +13,18 @@ browser. 23 capabilities, 318 reqs, 1887 tests, 25 archived.
 
 ## The active change
 
-**`game-scene`** — the player-facing 3D view, and the first player-facing code
-in the repo. The stage only: the renderer, the #14171f background, the camera
-at the brief's start pose, the orbit limits and the light rig. Every value comes
-from `docs/visual-spec/01-scene-camera-lighting.md`, which landed and was
-approved on 2026-12-05; nothing visual is guessed. It spends nothing, and
-**sections 1–4 are built — what is left is the by-hand browser check**, which
-is the only thing that can judge a scene.
-
-The grid, the gate, the portal, the robots, the service window and every panel
-— the roadmap bar included — each wait for a brief of their own.
+**None.** `game-scene` was archived on 2026-12-05 — the first player-facing
+code in the repo, and the stage only: the renderer, the #14171f background,
+the camera at the brief's start pose, the orbit limits and the light rig.
+Every value came from `docs/visual-spec/01-scene-camera-lighting.md`, approved
+the same day; nothing visual was guessed. It spent nothing. **Seen in a
+browser**, where the start pose, both zoom stops, the height floor, straight
+down and the pan circle all held — and where a by-hand pan found the focus
+point's clamp running a frame late, now fixed and held by the order of a named
+frame function. **A player sees an empty dark page, and that is correct**: the
+grid, the gate, the portal, the robots, the service window and every panel —
+the roadmap bar included — each wait for a brief of their own. Five by-hand
+checks wait with them; `handoff/obligations.md` lists them.
 
 Before it, `age-anchor-visibility` was archived on 2026-12-05 — the audit
 anchor's success line is labelled, the server indexes the anchors it submits,
