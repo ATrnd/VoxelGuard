@@ -201,10 +201,12 @@
      navy tips in frame, pose exact at distance 115.4 and polar 97.2°. What was
      **not** compared either time is the front and side framing against
      `03-gate-front.png` and `03-gate-side.png` — see the video-run list below.
-  2. **Light direction** — front and right faces brightest, undersides darkest.
-     **Looked at and not separately reported, so not claimed.** The orbit that
-     would have settled it turned into the front-view pose decision instead
-     (`decisions.md`). Still owed.
+  2. **Light direction** — **CLEARED**, confirmed by hand on 2026-12-05 after
+     the fact: front faces brightest, −x faces distinctly darker, undersides
+     darkest but **not** black (the hemisphere's ground tone lifts them), no
+     shadows anywhere and the grid unbroken under the feet, each face one flat
+     tone — and from behind the gate the near faces are the dark ones, which is
+     what proves the rig is fixed to the **world** and not to the camera.
   3. **Glow colours** — **CLEARED**, and they were the first real proof that an
      unlit colour skips tone mapping: a pillar light sampled **exactly
      #3ee07a**, the rim bright along both pillars and the beam's underside and
@@ -218,8 +220,10 @@
      every width, nothing stretches, the gate's proportions hold, no scroll
      bars.
 
-  **Four of the five are now done.** Only light direction is left, and it needs
-  no particular pose — any by-hand round can take it.
+  **Settled: all five are now done.** The three the brief deferred itself —
+  framing, light direction and glow colours — plus the two the floor made
+  possible, resize and the look-up limit. Nothing in `game-scene`'s by-hand
+  backlog is outstanding.
 
   **One more pan at the limits is also CLEARED**, and with it the last owed
   confirmation of the clamp-order fix below: at the edge of the pan circle the
@@ -250,26 +254,24 @@
   confirmed it there. Cheap to settle: zoom to the far limit and orbit to
   straight down.
 
-- **Four by-hand checks are owed at the video run.** Seven were owed after
+- **Three by-hand checks are owed at the video run.** Seven were owed after
   `game-torii`; `start-pose`'s round took three of them — resize, the 115°
   look-up limit and one more pan at the limits — at the pose the game now
-  actually opens on, which is where they were always better taken. What is
+  actually opens on, and light direction was confirmed after the fact. What is
   left:
 
   1. **Front and side views** against `03-gate-front.png` and
      `03-gate-side.png`, including the taller antenna on the +x side and the
      machinery block at the back. Those two screenshots are orbit views, so the
      new start pose does not affect them.
-  2. **Light direction** — front and +x faces brightest, −x faces darker,
-     undersides darkest, no shadows anywhere. Owed since spec 01 and still not
-     claimed.
-  3. **The grid's rim from straight above at distance 400** — four broad lobes,
+  2. **The grid's rim from straight above at distance 400** — four broad lobes,
      no hard edge.
-  4. **A grid line pixel reading about #296348**, converted out of Display P3
+  3. **A grid line pixel reading about #296348**, converted out of Display P3
      first.
 
-  None of the four depends on the start pose, so none of them is waiting on
-  anything. They need one sitting with the app open.
+  None of the three depends on the start pose, so none of them is waiting on
+  anything. All three are `game-grid`'s or the gate's own silhouette — nothing
+  from `game-scene` is left. They need one sitting with the app open.
 
 - **Settled: the clamp was a frame late, and the fix has now been watched.**
   Found during `game-scene`'s by-hand check: the logged focus point reached y

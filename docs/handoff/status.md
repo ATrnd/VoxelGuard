@@ -138,13 +138,19 @@ over the whole gate. `web` went from 731 tests to **863**; the repo holds
 - **The portal moves** — folds drifting smoothly and continuously, nothing
   pulsing or flashing.
 
-**What the round deliberately did not take.** Seven checks moved to the video
-run and are listed in `handoff/obligations.md`: the front and side views, light
-direction, the 115° look-up limit, resize, one more pan at the limits, the
-grid's rim from straight above, and the #296348 line-pixel reading. **Light
-direction was looked at but never separately reported, so it is not claimed** —
-the orbit that would have settled it turned into the pose decision below
-instead.
+- **Light direction** — confirmed after the round rather than during it,
+  because the orbit that would have settled it turned into the pose decision
+  below instead. Front faces brightest, −x faces distinctly darker, undersides
+  darkest but not black, no shadows anywhere and the grid unbroken under the
+  feet, each face one flat tone — and from behind the gate the near faces are
+  the dark ones, which is what proves the rig is fixed to the **world** and not
+  the camera. Clears the last of spec 01's five deferred checks.
+
+**What the round deliberately did not take.** Four checks moved to the video
+run and are listed in `handoff/obligations.md`: the front and side views, the
+grid's rim from straight above, and the #296348 line-pixel reading — plus the
+limits and resize, which `start-pose` has since taken. Nothing from
+`game-scene`'s backlog is outstanding.
 
 **How to sample a colour on this machine.** The display is Display P3, so a raw
 screenshot sample of the pillar light reads **#48de7e** — the profile, not the
@@ -273,11 +279,11 @@ height floor holding at y 1.0, straight down at 0°, the focus point stopping
 
 **What it could not settle, with nothing in frame**: framing against
 `01-first-load.png`, light direction, glow colours, the 115° look-up limit and
-resize — the brief defers the first three itself. **`game-torii`'s round took
-two of the five** — framing and glow colours, both passed. **Light direction,
-the look-up limit and resize are still owed**, and the last two will be judged
-after `start-pose` so they are seen at the pose the game opens on.
-`handoff/obligations.md` is the list.
+resize — the brief defers the first three itself. **All five are now settled**:
+`game-torii`'s round took framing and glow colours and light direction was
+confirmed just after it; `start-pose`'s round took the look-up limit and resize,
+at the pose the game actually opens on. `handoff/obligations.md` keeps the
+record.
 
 **It found one real bug.** The focus point's clamp ran before
 `controls.update()`, which is what applies the player's pan, so each frame

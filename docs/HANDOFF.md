@@ -29,11 +29,12 @@ re-shooting them, and cleared **resize**, the **115° look-up limit** and **one
 more pan at the limits**. **The framing gets one more look when the robots
 arrive.**
 
-**Four by-hand checks are owed at the video run**, listed in
-`handoff/obligations.md`: the front and side views, light direction, the grid's
-rim from straight above at distance 400, and a line pixel reading about #296348.
-None depends on the start pose. **Sampling a colour on this machine needs a
-Display-P3-to-sRGB conversion first** — raw, the pillar light reads #48de7e.
+**Three by-hand checks are owed at the video run**, listed in
+`handoff/obligations.md`: the front and side views, the grid's rim from straight
+above at distance 400, and a line pixel reading about #296348. None depends on
+the start pose, and **nothing from `game-scene`'s own backlog is left** — its
+five deferred checks are all settled. **Sampling a colour on this machine needs
+a Display-P3-to-sRGB conversion first** — raw, the pillar light reads #48de7e.
 
 ## Topic files — read only the ones your task needs
 
