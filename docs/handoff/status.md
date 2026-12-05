@@ -13,38 +13,38 @@ and the lights.
 
 ## Capabilities
 
-**23 capabilities, 318 requirements.** Each one's requirements live in
+**23 capabilities, 323 requirements.** Each one's requirements live in
 `openspec/specs/<name>/spec.md` — read those, not a summary of them.
 
-| capability           | reqs | what it owns                                              |
-| -------------------- | ---- | --------------------------------------------------------- |
-| `round-progression`  | 23   | what may happen when; the core rules                      |
-| `trust-log`          | 17   | what the server witnessed, chained so an edit shows       |
-| `server-runtime`     | 48   | where the server listens, configured, and its routes      |
-| `round-runtime`      | 25   | the player's actions, guards, findings, unresolved        |
-| `dev-round-page`     | 25   | the harness: a round played by hand, and only in dev      |
-| `x402-payment`       | 15   | how EUDemo is priced, paid, and confirmed on chain        |
-| `agent-badge-check`  | 13   | what the registry is asked, what each answer means        |
-| `age-proof`          | 14   | a player's age proved, nothing disclosed, who decides     |
-| `age-gate`           | 8    | what a locked feature is; an unlock earned, never claimed |
-| `agent-verification` | 12   | an outage is never a verdict; a verdict says why          |
-| `game-events`        | 11   | the fifteen events, recordable by construction            |
-| `orders`             | 11   | a payment's promise, outliving its round                  |
-| `merchant-agent`     | 9    | the selling agent as its own party: price, payment, one   |
-| `agent-identity`     | 9    | who an agent is; the one reveal operation                 |
-| `market-data-report` | 8    | what is sold: chain figures, both forms, the AI summary   |
-| `fake-services`      | 6    | deterministic stand-ins, never in production              |
-| `game-scene`         | 6    | the player's view: the stage, the camera and its limits   |
-| `payment`            | 5    | only a verified-legit agent can be paid; three outcomes   |
-| `shared-types`       | 14   | the vocabulary the browser and the server share           |
-| `delivery`           | 4    | opaque reference, view and download                       |
-| `trust-anchor`       | 15   | the record's head on chain, where its holder cannot edit  |
-| `round-steps`        | 4    | the six-step journey                                      |
-| `wallet-connection`  | 7    | asking a real wallet; five ways it says no, none an age   |
+| capability           | reqs | what it owns                                                    |
+| -------------------- | ---- | --------------------------------------------------------------- |
+| `round-progression`  | 23   | what may happen when; the core rules                            |
+| `trust-log`          | 17   | what the server witnessed, chained so an edit shows             |
+| `server-runtime`     | 48   | where the server listens, configured, and its routes            |
+| `round-runtime`      | 25   | the player's actions, guards, findings, unresolved              |
+| `dev-round-page`     | 25   | the harness: a round played by hand, and only in dev            |
+| `x402-payment`       | 15   | how EUDemo is priced, paid, and confirmed on chain              |
+| `agent-badge-check`  | 13   | what the registry is asked, what each answer means              |
+| `age-proof`          | 14   | a player's age proved, nothing disclosed, who decides           |
+| `age-gate`           | 8    | what a locked feature is; an unlock earned, never claimed       |
+| `agent-verification` | 12   | an outage is never a verdict; a verdict says why                |
+| `game-events`        | 11   | the fifteen events, recordable by construction                  |
+| `orders`             | 11   | a payment's promise, outliving its round                        |
+| `merchant-agent`     | 9    | the selling agent as its own party: price, payment, one         |
+| `agent-identity`     | 9    | who an agent is; the one reveal operation                       |
+| `market-data-report` | 8    | what is sold: chain figures, both forms, the AI summary         |
+| `fake-services`      | 6    | deterministic stand-ins, never in production                    |
+| `game-scene`         | 11   | the player's view: the stage, the camera, its limits, the floor |
+| `payment`            | 5    | only a verified-legit agent can be paid; three outcomes         |
+| `shared-types`       | 14   | the vocabulary the browser and the server share                 |
+| `delivery`           | 4    | opaque reference, view and download                             |
+| `trust-anchor`       | 15   | the record's head on chain, where its holder cannot edit        |
+| `round-steps`        | 4    | the six-step journey                                            |
+| `wallet-connection`  | 7    | asking a real wallet; five ways it says no, none an age         |
 
 ## Tests
 
-1887 (668 web, 923 server, 276 agent, 20 registry), plus 11 read-only live
+1950 (731 web, 923 server, 276 agent, 20 registry), plus 11 read-only live
 checks run by hand per workspace (`npm run test:network --workspace …`,
 excluded from `npm run check`) and **2 that spend real EUDemo**, gated again
 behind `VG_ALLOW_LIVE_PAYMENT=yes`. The agent's live checks sit behind that
@@ -61,11 +61,17 @@ value comes from `docs/visual-spec/01-scene-camera-lighting.md`, the first
 brief to land; nothing visual was guessed, and where the brief stops, the work
 stops.
 
-**A player sees an empty dark page, and that is correct.** The grid, the torii
-gate, the portal, the robots, the service window and every panel — the roadmap
-bar included — are out of this brief's scope and each wait for a brief of
-their own. Until the gate exists the scene is the background colour and the
-lights, which is what the brief says to expect.
+**There is a floor now.** `game-grid` followed on the same day, built from
+`docs/visual-spec/02-grid.md`: one flat plane with a custom unlit shader —
+lines every 47⅓ voxels in #3ee07a at brightness 0.25, a halo, a glow pool at
+the gate centre, and a wavy edge fading into the background. It was seen in a
+browser and matches `02-grid-start.png`. The grid is static by decision: it
+does not drift, and nothing in the frame loop touches it.
+
+**A player sees a lit floor and nothing standing on it, and that is correct.**
+The torii gate, the portal, the robots, the service window and every panel —
+the roadmap bar included — are out of both briefs' scope and each wait for a
+brief of their own.
 
 **What the by-hand check settled**: flat #14171f with no scroll bars and no
 error from our own code, the start pose exact to the brief's own numbers
@@ -75,8 +81,10 @@ height floor holding at y 1.0, straight down at 0°, the focus point stopping
 
 **What it could not settle, with nothing in frame**: framing against
 `01-first-load.png`, light direction, glow colours, the 115° look-up limit and
-resize — the brief defers the first three itself. All five are owed with the
-gate's change and recorded in `handoff/obligations.md`.
+resize — the brief defers the first three itself. **The floor has since made
+two of those five checkable**, because there is finally something in frame
+with proportions to judge them by: resize, and the look-up limit. The other
+three still wait for the gate. All of it is in `handoff/obligations.md`.
 
 **It found one real bug.** The focus point's clamp ran before
 `controls.update()`, which is what applies the player's pan, so each frame

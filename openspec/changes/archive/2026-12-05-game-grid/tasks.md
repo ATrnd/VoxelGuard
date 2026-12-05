@@ -102,7 +102,7 @@ a browser.**
 
 ## 5. By hand in a browser — spends nothing
 
-- [ ] 5.1 Run the module's tests first (the automated half of the brief's
+- [x] 5.1 Run the module's tests first (the automated half of the brief's
       check), then open `/game.html` at 1440 × 900, start pose, pointer off the
       canvas, and compare with `img/02-grid-start.png`, ignoring the gate it
       also shows. **Expect distant lines about a third thinner than the
@@ -111,20 +111,20 @@ a browser.**
       and through x = ± 22.72 units, and — with no pillars to check against —
       count the cells from the centre line to the bottom edge of the window
       against the screenshot.
-- [ ] 5.2 Colour and width: a line pixel near the centre reads about #296348 on
+- [x] 5.2 Colour and width: a line pixel near the centre reads about #296348 on
       #14171f, with a soft halo a few pixels either side; lines at the bottom
       of the screen are visibly wider than those in the middle.
-- [ ] 5.3 Falloff, fade and moiré: lines brightest around the centre and dim
+- [x] 5.3 Falloff, fade and moiré: lines brightest around the centre and dim
       outward; at the far zoom limit the disc's rim is wavy and fades with no
       hard edge (`02-grid-far.png`, taken from slightly further out, and
       `02-grid-top-down.png`); toward the distance lines merge into a smooth
       faint haze with no flicker while orbiting slowly.
-- [ ] 5.4 No reaction: nothing about the grid changes over time. The hover
+- [x] 5.4 No reaction: nothing about the grid changes over time. The hover
       light cannot be switched on yet — there is no gate to hover over — so
       confirm instead that the light is still at rest and the grid is
       unchanged after a minute at the start pose, and record the hover-light
       half as owed with the gate.
-- [ ] 5.5 Record the result in `docs/handoff/status.md`, and in
+- [x] 5.5 Record the result in `docs/handoff/status.md`, and in
       `docs/handoff/obligations.md` note which of the scene's deferred by-hand
       checks the floor has now made possible and which still wait for the gate.
 
@@ -151,6 +151,27 @@ asserted as the relationship now, with the rounded figure checked to five.
 
 **Section 1–4 checks**: `npm run check` passes all four stages. The scene layer
 is 7 test files and 134 tests, of which 63 are new here.
+
+**Section 5 — by hand, 2026-12-05, on `/game.html`. Passed.** Green lines in
+two directions, brightest near the centre, wider toward the camera, fading out
+with no horizon line and no band; it matches `02-grid-start.png` by eye.
+
+**It was compared at pixel ratio 1, the same as the screenshots**, so the
+caveat this plan carried — distant lines about a third thinner at the 1.5 cap
+— did not arise, and the dev-only pixel-ratio flag the brief offered and
+`design.md` declined was not needed on this machine. On a denser screen the
+caveat would still apply.
+
+**What the report covers and what it does not.** It confirms the look at the
+start pose. It does not separately report the pixel reading of about #296348,
+the close-up, or the rim at the far zoom limit — so the four-lobe finding
+above still rests on the formula and on `02-grid-top-down.png`, and not yet on
+anybody having seen the rim in this build. Those are recorded in
+`docs/handoff/obligations.md` rather than claimed here.
+
+**Deferred: the hover-light half of "nothing moves".** The light cannot be
+switched on until there is a gate to hover over. The rest of 5.4 — that
+nothing about the grid changes over time — held.
 
 ## Workflow follow-up
 

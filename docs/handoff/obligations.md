@@ -188,8 +188,10 @@
   camera's height floor holding at 1.0, straight down at 0.0°, the focus point
   stopping at 60 units, and both the harness and the ordinary page unchanged.
 
-  What could not be judged, because nothing is in frame to judge it by — four
-  of the five are deferred by the brief itself:
+  What could not be judged, because nothing was in frame to judge it by. Four
+  of the five are deferred by the brief itself, and **`game-grid` has since
+  made two of them possible** — a floor is something with proportions, which
+  is exactly what resize and the look-up limit needed to be judged against:
 
   1. **Framing** against `01-first-load.png`: the pillar bases and the cut at
      the top edge. Checked numerically instead.
@@ -198,12 +200,34 @@
   3. **Glow colours**, which need a glowing part, and which will also be the
      first real test that an unlit colour skips tone mapping.
   4. **The look-up limit at 115°**, reachable only with the focus point high
-     relative to the distance.
-  5. **Resize**, which this repo can judge for scroll bars and letterboxing but
-     not for "the proportions never change" until something has proportions.
+     relative to the distance. **Now checkable** against the grid.
+  5. **Resize**, which this repo could judge for scroll bars and letterboxing
+     but not for "the proportions never change" until something had
+     proportions. **Now checkable** against the grid.
 
-  Owed with the gate's change, not before. Also owed there: **one more pan at
-  the limits**, to confirm by eye the clamp-order fix below.
+  The first three are owed with the gate's change. Items 4 and 5 are owed at
+  the next by-hand round of anything, whichever comes first — they no longer
+  need the gate. Also still owed: **one more pan at the limits**, to confirm
+  by eye the clamp-order fix below.
+
+- **Three of the grid's own by-hand checks were not separately reported.**
+  `game-grid` passed by hand on 2026-12-05 at pixel ratio 1 — green lines in
+  two directions, brightest near the centre, wider toward the camera, fading
+  with no horizon line or band, matching `02-grid-start.png`. Not separately
+  reported, and so not claimed: the **pixel reading of about #296348** on
+  #14171f, which is the one measurement that would prove an unlit colour
+  reaches the screen unchanged; the **close-up**, where a line should grow on
+  screen while keeping its width on the floor; and the **rim at the far zoom
+  limit**.
+
+  The rim matters most, because of what the change found. **The brief's prose
+  says the wavy edge makes "about 10 bumps around the circle"; the brief's own
+  formula makes four**, stable at every sampling density from 360 to 7200, and
+  `02-grid-top-down.png` shows a few broad lobes rather than ten ripples. The
+  formula was built and the screenshot agrees with it, so the prose is a
+  mis-description — but **nobody has yet looked at the rim in this build** and
+  confirmed it there. Cheap to settle: zoom to the far limit and orbit to
+  straight down.
 
 - **The clamp was a frame late, and the fix is proven by test and not yet by
   hand.** Found during `game-scene`'s by-hand check: the logged focus point

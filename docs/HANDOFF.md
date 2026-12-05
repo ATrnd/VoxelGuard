@@ -8,23 +8,33 @@ A whole round has been played by hand, ending in a real report the player viewed
 and downloaded. The selling agent is its own process, establishing its own
 payment on chain before parting with a report. The server hash-chains what it
 witnesses, and **that head is on Concordium where the server cannot rewrite
-it**. The first player-facing page exists but has not yet been seen in a
-browser. 23 capabilities, 318 reqs, 1887 tests, 25 archived.
+it**. The first player-facing page exists, has been seen in a browser, and
+now has a floor. 23 capabilities, 323 reqs, 1950 tests, 26 archived.
 
 ## The active change
 
-**None.** `game-scene` was archived on 2026-12-05 — the first player-facing
-code in the repo, and the stage only: the renderer, the #14171f background,
-the camera at the brief's start pose, the orbit limits and the light rig.
-Every value came from `docs/visual-spec/01-scene-camera-lighting.md`, approved
-the same day; nothing visual was guessed. It spent nothing. **Seen in a
-browser**, where the start pose, both zoom stops, the height floor, straight
+**None.** `game-grid` was archived on 2026-12-05, straight after
+`game-scene`, and both spent nothing.
+
+`game-scene` built the stage: the renderer, the #14171f background, the camera
+at the brief's start pose, the orbit limits and the light rig. Seen in a
+browser, where the start pose, both zoom stops, the height floor, straight
 down and the pan circle all held — and where a by-hand pan found the focus
 point's clamp running a frame late, now fixed and held by the order of a named
-frame function. **A player sees an empty dark page, and that is correct**: the
-grid, the gate, the portal, the robots, the service window and every panel —
-the roadmap bar included — each wait for a brief of their own. Five by-hand
-checks wait with them; `handoff/obligations.md` lists them.
+frame function.
+
+`game-grid` put a floor on it, from `docs/visual-spec/02-grid.md`: #3ee07a
+lines every 47⅓ voxels with a halo, a glow pool at the gate centre and a wavy
+edge fading out with no horizon. Its arithmetic lives in a three-free module
+and the shader is assembled from it, so a number the tests pin is the number
+the screen draws. It found that **the brief's prose and the brief's own
+formula disagree about the wavy edge** — ten bumps against four — and the
+screenshot sides with the formula.
+
+**A player sees a lit floor with nothing standing on it, and that is
+correct**: the gate, the portal, the robots, the service window and every
+panel — the roadmap bar included — each wait for a brief of their own. Some
+by-hand checks wait with them; `handoff/obligations.md` lists them.
 
 Before it, `age-anchor-visibility` was archived on 2026-12-05 — the audit
 anchor's success line is labelled, the server indexes the anchors it submits,
