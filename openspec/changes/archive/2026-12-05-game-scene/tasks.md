@@ -131,14 +131,15 @@ because a scene is a thing only a browser can judge.**
       and the look-up limit at 115° needs a focus point high relative to the
       distance; both are owed with the gate's change and recorded in
       `docs/handoff/obligations.md`.
-- [ ] 5.3 **Deferred until the gate exists, deliberately.** Resize the window
-      narrow and wide and confirm the view keeps its vertical field of view —
-      the sides show more or less, the proportions never change — with no
-      letterbox, no scroll bars and the pose unmoved, and confirm on a
-      high-density screen that the pixel ratio is held at 1.5. With nothing in
-      frame, scroll bars and letterboxing can be judged and proportions cannot,
-      so this is owed with the gate's change rather than claimed here. Recorded
-      in `docs/handoff/obligations.md`.
+- [x] 5.3 **The resize check was not made, and is written down as owed rather
+      than claimed.** Confirming that the view keeps its vertical field of view
+      — the sides showing more or less while the proportions never change —
+      needs something in frame with proportions, and the scene is empty until
+      the gate exists. The same goes for holding a high-density screen at a
+      pixel ratio of 1.5. So the work done here is the recording: both are
+      entered in `docs/handoff/obligations.md` under the scene's deferred
+      by-hand checks, and named in `docs/handoff/status.md` as not settled.
+      **Nobody has resized this page and watched what happened.**
 - [x] 5.4 Confirm the harness is untouched: `/?dev-round` still mounts it, the
       ordinary page still looks as it did, and the game page carries no harness
       control, log or plain-text panel. Then build and search **both** bundles
