@@ -385,9 +385,20 @@ server's own verification entry, with no event changed. See
 ## Open decisions — never guessed in code or specs
 
 The list is in `openspec/config.yaml` under "Open decisions" and that file is
-authoritative. In short: the agents' starting look, whether paid agents leave by
-themselves after delivery, how the villain's credentials are broken, and the
-delivered service's exact content.
+authoritative. **Two are open**: how the villain's credentials are broken, and
+the agents' starting look — the latter open here but delegated to
+`docs/visual-spec/` rather than decided in this repo, so naming the source is
+the only part settled. The first brief landed on 2026-12-05 and covers the
+scene, the camera and the lighting; the one that answers the agents' look has
+not, so it stays unguessed and Change 2's models stay blocked.
+
+**Three were decided on 2026-12-05** and are no longer open — reasoning in
+`handoff/decisions.md`, and they now sit under "Decided" in `config.yaml`:
+paid agents do not leave by themselves but stay until the player presses "Send
+away"; the delivered service's content is the market data report already
+built, from agent 1309; and the age-gated service is its own locked tile that
+opens onto "coming soon", with the lock enforced by the server and the market
+data report open to everyone, so a full round plays with no age check.
 
 **One UI spec exists; the rest do not.**
 `docs/visual-spec/01-scene-camera-lighting.md` covers the renderer, the camera,
