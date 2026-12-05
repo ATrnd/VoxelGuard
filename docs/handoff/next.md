@@ -126,6 +126,37 @@ Still unbriefed, and so unbuilt: the service window (spec 03b), the robots, the
 roadmap bar, the Agent Card, the delivery panel, the order tracker, the guide
 hand and the walkthrough. Never invent their layout — `openspec/config.yaml`.
 
+**Next after `game-torii` is archived: `start-pose`.** Decided 2026-12-05 while
+the gate was being checked by hand — the reasoning is in
+[`decisions.md`](decisions.md). The game opens on a **front view**: camera
+**(0, 17.5, 123)** looking at **(0, 32, 8.5)**, field of view unchanged at 40°
+(distance ≈ 115.4, polar ≈ 97.2°, azimuth 0), replacing `(34, 22, 86)` →
+`(0, 13, 14)`.
+
+It is a small change and its shape is already known. It **MODIFIES**
+`game-scene`'s start-pose requirement rather than adding one, and it rewrites
+the tests that assert the old numbers — `camera-limits.ts`'s
+`START_CAMERA_POSITION` and `START_TARGET`, and every test and scenario quoting
+distance 80.1 or polar 83.6°. The pose was checked against the limits already
+built and nothing clamps it, so no limit needs to move with it.
+
+**Deliberately not folded into `game-torii`**: that change's by-hand round
+compares the screen against six reference screenshots taken at the old pose.
+Two consequences to carry. The brief's screenshots and
+`openspec/specs/game-scene/spec.md`'s own references will then describe a pose
+the game no longer opens on, so the change has to say which pose each
+screenshot was taken at rather than quietly leave them looking wrong. And
+**the framing gets one more look when the robots arrive** — a front view is
+judged on where the agents stand, and there are none yet, so this is the right
+pose for a gate standing alone and not yet a verdict on a round being played.
+
+**The page has no favicon.** Seen in the console during `game-torii`'s by-hand
+round on 2026-12-05: `game.html` asks for `/favicon.ico` and gets a 404. It
+costs nothing and shows up in any recording, so it belongs with the page and
+build work below rather than with a scene brief. Nothing in the visual spec
+says what the icon should be, so it is a decision, not a task — do not invent
+one.
+
 **Owed before the video: the root URL must open the game page, with the harness
 behind `?dev-round`.** `game-scene` does the opposite on purpose — the game
 page is `game.html` and the root still opens the ordinary page — because the

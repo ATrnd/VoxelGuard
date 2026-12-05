@@ -164,6 +164,41 @@ follows is only the _why_ that no spec states, and that would be guessed wrong.
   game page's second change stay blocked until `docs/visual-spec/` lands. Naming
   the source is the decision; guessing the look would still be guessing.
 
+- **The game opens on a front view of the gate, not the brief's three-quarter
+  one.** Decided 2026-12-05 while checking `game-torii` by hand, which is the
+  first time anybody had seen the gate at the brief's own start pose. The new
+  pose is camera **(0, 17.5, 123)** looking at **(0, 32, 8.5)**, field of view
+  unchanged at 40° — distance ≈ 115.4, polar ≈ 97.2°, azimuth 0. It replaces
+  `(34, 22, 86)` → `(0, 13, 14)`.
+
+  The reasoning is about what the first frame is for. Square on and further
+  back, the gate reads as a gate and the opening reads as a way through, which
+  is what a player has to understand before anything else on the page means
+  anything. The old pose is a better photograph of the model — it shows depth,
+  the machinery block and the taller antenna — and a worse first frame, because
+  it puts the gate at an angle a newcomer has to interpret.
+
+  **It is deliberately not part of `game-torii`.** That change's by-hand round
+  compares the screen against six reference screenshots taken at the old pose,
+  so moving the camera mid-round would mean nothing matched and nothing could be
+  concluded. It lands afterwards as its own small change, `start-pose`, which
+  **modifies** `game-scene`'s start-pose requirement and the tests that assert
+  the old numbers — the first requirement this project rewrites for a reason
+  that is neither a bug nor a new capability.
+
+  Checked against the limits already built, because a start pose outside one of
+  them would be snapped back on the first frame and the brief's numbers would
+  silently not be the brief's: distance 115.4 sits inside 20–400, polar 97.2° is
+  under both the hard 115° and the floor-derived limit at this distance
+  (≈ 105.6°), the camera's y of 17.5 clears the height floor of 1, and the focus
+  point is 8.5 units from the origin against a pan radius of 60. Nothing clamps.
+
+  **The framing gets one more look when the robots arrive.** A front view is
+  judged on where the agents stand and walk, and there are none yet — so this is
+  the right pose for a gate standing alone, and it is not yet the right pose for
+  a round being played. Expect to revisit it, and do not treat this entry as
+  settling it for good.
+
 - **The age gate stands on a service that is not live, and the lock is the
   server's.** Decided 2026-12-05. The age-gated service is its own tile, locked
   until the check passes and reading "coming soon" once it does, while the
