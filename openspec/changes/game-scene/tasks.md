@@ -143,6 +143,38 @@ because a scene is a thing only a browser can judge.**
       `docs/handoff/game-page-plan.md` that Change 1's scene half is done and
       its roadmap half still waits for a brief.
 
+## Verification evidence
+
+**Task 1.1 — the entry split, probed both ways.** With a temporary
+`import './dev/index'` at the top of `web/src/game-page.ts`, eslint refused it:
+`1:8 error There is no policy allowing dependencies from file of category
+"entry" to elements of type "dev"  boundaries/dependencies`. In the same run
+`web/src/main.ts`, which imports `dev` for real, passed with exit 0 — so the
+ordered patterns do pick `main.ts` out, and the harness is now unreachable from
+any entry but the one that hosts it.
+
+**Task 1.4 — the two-entry build, probed both ways.** Naming both pages built
+`dist/index.html` and `dist/game.html`. With `main` removed from
+`build.rollupOptions.input`, the same build produced `dist/game.html` alone:
+`index.html` and with it the harness's host page vanished without a word, which
+is the silence the two-entry config exists to prevent. The game page's chunk is
+556 kB before gzip (138 kB after) — that is three, and the first time anything
+in `web` has shipped it.
+
+**Task 5.4's searchable half — the dev sentinels are absent from both
+bundles.** Over all five files of a production build:
+`VG_DEV_ONLY_SENTINEL_4f1c9a` 0, `VG_DEV_ROUND_PAGE_ONLY_3c7d04` 0,
+`VG_FAKE_SERVICES_ONLY_7b2e51` 0 — which `openspec/specs/dev-round-page/spec.md:14`
+and `openspec/specs/fake-services/spec.md:121` require and no script checks.
+`WebGLRenderer` is present in the game chunk, so the search was looking at a
+bundle that really has the scene in it. The rest of 5.4 is by hand.
+
+**Task 2.4 — one claim in this plan was wrong and the test says so.** The ease
+does not land within a sliver of 2500 after 125 ms; an eighth of a second is
+its time constant, so 125 ms covers about two thirds of the gap, 375 ms gets
+within a few percent, and a single frame of exactly 125 ms lands on the target
+because `min(1, dt × 8)` reaches 1 there. The task above now says that.
+
 ## Workflow follow-up
 
 - Stop after each section: report, `npm run check`, commit, push, and wait for
