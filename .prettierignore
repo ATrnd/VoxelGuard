@@ -17,3 +17,9 @@ openspec/specs/
 # that copy's test for a reason that has nothing to do with the game.
 # The briefs themselves are NOT ignored — they are prose and stay formatted.
 docs/visual-spec/data/
+
+# The copy itself, for the same reason read the other way round: the game may
+# not import from `docs/`, so `web/src/assets/` holds a byte-for-byte duplicate
+# with a test that says so. Formatting one side of a byte-for-byte pair breaks
+# the pair.
+web/src/assets/torii-boxes.json

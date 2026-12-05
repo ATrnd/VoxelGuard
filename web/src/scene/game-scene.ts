@@ -7,10 +7,10 @@
  * through a library that supplies its own defaults; this codebase has none, so
  * a setting left out would be three's default and not the brief's.
  *
- * In the scene: the lights and the grid floor. The torii gate, the portal
- * wall, the robots and the service window each arrive with their own brief —
- * until the gate exists a player sees the floor and the background, which is
- * what the briefs say to expect.
+ * In the scene: the lights, the grid floor, the torii gate and its portal wall.
+ * The robots and the service window each arrive with their own brief — until
+ * they do a player sees the gate standing on the floor, which is what the
+ * briefs say to expect.
  *
  * The handle this returns carries plain numbers only. `web/src/game-page.ts`
  * composes the page and may import a service, but `eslint.config.mjs` forbids
@@ -36,6 +36,7 @@ import {
   BASE_FAR_PLANE,
   DAMPING_FACTOR,
   FIELD_OF_VIEW,
+  HOVER_LIGHT_INTENSITY,
   MAX_DISTANCE,
   MAX_POLAR_ANGLE,
   MIN_DISTANCE,
@@ -50,8 +51,12 @@ import {
   pixelRatioFor,
   radiansToDegrees,
 } from './camera-limits';
+import { hoverLightTarget, type GateState } from './gate-maths';
+import { createGatePointer } from './gate-pointer';
+import { createGatePortal } from './gate-portal';
 import { createGridFloor } from './grid-floor';
 import { createLightRig, stepHoverLight } from './light-rig';
+import { createToriiGate } from './torii-gate';
 
 /** The one colour the page, the canvas and the scene all share. */
 export const BACKGROUND_COLOUR = 0x14171f;
@@ -81,6 +86,15 @@ export interface GameSceneOptions {
    * the console, which is how the by-hand check reads a limit off the screen.
    */
   readonly onPoseSettled?: (pose: ScenePose) => void;
+  /**
+   * Called once when the player clicks the free gate.
+   *
+   * A plain event with no payload: the scene says what happened and forms no
+   * opinion about what it means. Decision 6 — until the service window exists
+   * the page only logs it, because `openspec/config.yaml` forbids inventing a
+   * placeholder interface.
+   */
+  readonly onGateClicked?: () => void;
 }
 
 export interface GameScene {
@@ -89,8 +103,19 @@ export interface GameScene {
   /** Fit the view to the window, on the next frame. */
   resize(): void;
   /**
-   * Ask the gate's hover light to come up or go down. Nothing in this change
-   * calls it: there is no gate to hover over yet.
+   * Tell the scene whether the gate is free or a round is running.
+   *
+   * A plain value, by decision 7: the portal's colour switches instantly and
+   * the hover is re-decided, so a round starting under a resting pointer turns
+   * the light and the cursor off without the pointer moving.
+   */
+  setGateState(state: GateState): void;
+  /**
+   * Ask the gate's hover light to come up or go down.
+   *
+   * The pointer drives this itself now. It stays on the handle because it is
+   * the one way to see the rig's ease without a pointer, which is what the
+   * by-hand check uses it for.
    */
   setHoverLight(on: boolean): void;
   /** Stop the frame loop and give up the context. */
@@ -269,6 +294,20 @@ export function createGameScene(container: HTMLElement, options: GameSceneOption
   const floor = createGridFloor();
   scene.add(floor.mesh);
 
+  // The gate always shows free until the round flow exists — decision 7. The
+  // page can change it; nothing in here does.
+  let gateState: GateState = 'free';
+
+  // The gate: 225 lit boxes and 8 lights, two draw calls, every position from
+  // the brief's own data file.
+  const gate = createToriiGate();
+  scene.add(gate.lit, gate.lights);
+
+  // The portal wall, drawn last and added on its own line: it is the one thing
+  // in this scene that moves every frame.
+  const portal = createGatePortal(gateState);
+  scene.add(portal.mesh);
+
   function currentPose(): ScenePose {
     return {
       camera: { x: camera.position.x, y: camera.position.y, z: camera.position.z },
@@ -303,6 +342,36 @@ export function createGameScene(container: HTMLElement, options: GameSceneOption
   let pendingResize = false;
   let lastFrameMs: number | null = null;
   let frameHandle: number | null = null;
+
+  /**
+   * Decision 5's rule, in one place: the pointer resting on a **free** gate is
+   * the only thing that ever asks for the hover light. Written through
+   * `hoverLightTarget` rather than as a condition here, so the rule the tests
+   * prove is the rule the light obeys.
+   */
+  function askForHoverLight(pointerOnGate: boolean): void {
+    hoverOn = hoverLightTarget(pointerOnGate, gateState) === HOVER_LIGHT_INTENSITY;
+  }
+
+  // Listening on the canvas beside the controls. Checked against the installed
+  // three 0.187: `OrbitControls` calls `preventDefault()` on no pointer event
+  // and `stopPropagation()` nowhere, so both sets of listeners see everything
+  // — a drag still orbits while a release in place still clicks.
+  const pointer = createGatePointer({
+    element: canvas,
+    camera,
+    state: () => gateState,
+    size: () => ({
+      // The canvas's own CSS size: the frame `offsetX` is measured in. It
+      // fills the window, so the window stands in before the style lands.
+      width: canvas.clientWidth || window.innerWidth,
+      height: canvas.clientHeight || window.innerHeight,
+    }),
+    onHoverChange: askForHoverLight,
+    onClick: () => {
+      options.onGateClicked?.();
+    },
+  });
 
   const framePorts: CameraFramePorts = {
     readFrame: () => ({
@@ -355,6 +424,9 @@ export function createGameScene(container: HTMLElement, options: GameSceneOption
     lastFrameMs = nowMs;
 
     stepHoverLight(rig, hoverOn, dt);
+    // The portal's own clock: seconds since the page opened, wrapped hourly by
+    // the maths module. Not `dt`, so a long frame cannot lose it time.
+    portal.setElapsedSeconds(nowMs / 1000);
     // Sets the angle limit, steps the controls, then pulls the focus point
     // back inside — in that order, so nothing renders from outside a limit.
     runCameraFrame(framePorts);
@@ -372,6 +444,16 @@ export function createGameScene(container: HTMLElement, options: GameSceneOption
       pendingResize = true;
     },
 
+    setGateState(state: GateState): void {
+      // The portal refuses a state it has no colour for, and it is asked
+      // first — so an unknown state changes nothing rather than half of it.
+      portal.setState(state);
+      gateState = state;
+      // Re-decides the hover from where the pointer already is, which is what
+      // turns the light and the cursor off without the pointer moving.
+      pointer.refresh();
+    },
+
     setHoverLight(on: boolean): void {
       hoverOn = on;
     },
@@ -383,8 +465,11 @@ export function createGameScene(container: HTMLElement, options: GameSceneOption
       }
 
       controls.removeEventListener('end', reportPose);
+      pointer.dispose();
       controls.dispose();
       floor.dispose();
+      gate.dispose();
+      portal.dispose();
       renderer.dispose();
       canvas.remove();
     },

@@ -40,7 +40,15 @@ const root = document.querySelector<HTMLElement>('#game');
 if (root === null) {
   console.error('[voxel-guard/web] game.html is missing its #game element; the view has no home');
 } else {
-  const scene = createGameScene(root, { onPoseSettled: reportPose });
+  const scene = createGameScene(root, {
+    onPoseSettled: reportPose,
+    // Decision 6: the click is reported and logged, and nothing opens. The
+    // service window is spec 03b's, and `openspec/config.yaml` forbids
+    // inventing a placeholder for it here.
+    onGateClicked: () => {
+      console.info('[voxel-guard/web] gate clicked');
+    },
+  });
 
   window.addEventListener('resize', () => {
     scene.resize();
