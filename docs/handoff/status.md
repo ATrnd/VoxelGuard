@@ -8,8 +8,9 @@ re-reading the chain, and the report the agent produced for that payment came
 back through the server to the browser. **The server now keeps a hash-chained
 record of everything it witnesses**, readable in the harness and provably
 breakable by hand. **The first player-facing page now exists and has been seen
-in a browser** — the 3D stage only, with nothing in it yet but the background
-and the lights.
+in a browser** — a lit floor on a dark stage, with nothing standing on it yet.
+The active change, `game-torii`, puts the gate on it; it is proposed and
+approved and **not yet applied**.
 
 ## Capabilities
 
@@ -50,6 +51,47 @@ excluded from `npm run check`) and **2 that spend real EUDemo**, gated again
 behind `VG_ALLOW_LIVE_PAYMENT=yes`. The agent's live checks sit behind that
 same gate but spend nothing; the one that calls the Anthropic API needs
 `VG_ALLOW_LIVE_SUMMARY=yes` too.
+
+## The active change: `game-torii`, proposed and not yet applied
+
+**Proposed, approved, nothing built.** No file under `web/` has changed for it.
+Two commits carry it:
+
+- **8cee447** — `docs/visual-spec/03-torii-gate.md` and
+  `docs/visual-spec/data/03-torii-boxes.json`, the gate's 233 boxes (225 lit,
+  8 lights, 12 materials, 51 plaque boxes tilted −0.105 rad about (0, 352, 36)).
+  That commit also added `docs/visual-spec/data/` to `.prettierignore`: the
+  brief's first decision keeps a copy of the data inside `web/src/assets/` and
+  ties a byte-for-byte test to it, and prettier would rewrite 39,187 bytes into
+  34,655 without changing a value.
+- **107ce60** — the proposal, design, spec delta and 22 tasks over six
+  sections. `openspec validate game-torii --strict` passes, as do
+  `--changes --strict` and `--specs --strict`.
+
+**It is the first change to MODIFY a requirement rather than only add.**
+`game-scene`'s `Lighting` carries a scenario reading _"GIVEN nothing in this
+change switches the hover light on … nothing in the scene turns it on by
+itself"_, written when the light was built with no caller. `game-torii` adds
+the caller, so the GIVEN and half the THEN stop being true. The rewrite keeps
+"built dark" and replaces the no-caller clause with the brief's decision 5: the
+pointer on a free gate is the only thing that asks for it. Worth knowing before
+the next one — **OpenSpec refuses a MODIFIED block that drops a scenario, and
+renaming a scenario reads as dropping it**, so the heading stays byte-identical
+and only the bullets change.
+
+Three findings from the installed three@0.187 are recorded in the change's
+`design.md`: `colorspace_fragment` still exists and still works for a
+`ShaderMaterial` but not a `RawShaderMaterial`; `resolveJsonModule` is not set
+anywhere in the repo and the box data is the first `.json` import; and
+`OrbitControls` neither swallows pointer events nor touches the cursor unless
+its `cursorStyle` is set to `'grab'`.
+
+**Section 6 is a by-hand round, and it is where the backlog is cleared.** It
+takes the gate's own checks — framing, front and side, light direction, glow
+colours, hover, click, the portal's motion — and with them everything owed from
+the two changes before it: the 115° look-up limit, resize, one more pan at the
+limits, the grid's rim from straight above at distance 400, and the #296348
+line-pixel reading. `handoff/obligations.md` is the list.
 
 ## The game page: the stage is up, and empty on purpose
 

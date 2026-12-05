@@ -13,10 +13,11 @@ verification".
    section was probed in the failing direction with the chain stood in, and
    **nothing in it has signed, submitted or spent anything**. What it has never
    met is a real wallet — see `handoff/status.md`.
-2. **`age-proof-browser`** — **the active change, part way through its by-hand
-   round.** The browser half is built: two pinned dependencies in `web`, the
-   wallet port, the age-check service over the three routes, and a harness
-   panel with four named waits and a Cancel at each.
+2. **`age-proof-browser`** — **archived, its by-hand round complete**, along
+   with `age-proof-body-limit`, the server-only change it turned up. The
+   browser half: two pinned dependencies in `web`, the wallet port, the
+   age-check service over the three routes, and a harness panel with four
+   named waits and a Cancel at each.
 
    **Done by hand: §4.0 through §4.2a. §4.2 PASSED on 2026-12-04** — a real
    wallet's proof judged by the server, the gate unlocked, trust-log entry 19
@@ -30,13 +31,13 @@ verification".
    larger than the 4 KiB cap every route shared. §4.2a: the extension refuses a
    second window while one is open, and now says so with the remedy.
 
-   **Next is §4.3, the refusal, at ~13.3 CCD** in two separately-stopped halves:
-   the `AGE_MINIMUM_YEARS=120` fallback confirmed in §4.0 (~4.43, no audit
-   anchor, since a failure writes none), then the setting restored to 18 and the
-   restore confirmed with a **full pass** rather than a begin (~8.85) — only a
-   judgement proves the restore, because the minimum age is applied when the
-   proof is checked. That pass also captures the presentation's size, owed since
-   §4.2. Then §4.4 reads the record and chain back, and §4.5 records it.
+   **§4.3, the refusal, could not be bought at any price.** Raising
+   `AGE_MINIMUM_YEARS` to 120 made the wallet refuse first — red text, Reject
+   only, no presentation produced — so nothing was ever submitted or judged.
+   Any age a holder cannot meet is an age the wallet can see they cannot meet,
+   so no setting would have worked. **The server's `failed` verdict has still
+   never met a real proof**; `handoff/obligations.md` names the cheapest way
+   left to reach it.
 
    **An age anchor costs ~4.43 CCD, not the ~5.8 assumed** — measured over six —
    so a passing check is ~8.85 rather than ~11.6. **26.58 CCD spent so far.**
@@ -104,10 +105,24 @@ The player-facing interface. **`handoff/obligations.md` has one item owed
 before it** — orders surviving a page reload, whose precondition
 `unique-order-refs` has met.
 
-`game-scene` is the first part: the stage only — renderer, background, camera,
-orbit limits and the light rig — built from
-`docs/visual-spec/01-scene-camera-lighting.md`, the first brief to land. The
-roadmap bar waits for a brief of its own.
+It arrives one brief at a time, and three have landed. **`game-scene`**
+(archived 2026-12-05) built the stage — renderer, background, camera, orbit
+limits, light rig. **`game-grid`** (archived the same day) put the floor on it.
+**`game-torii`** is **proposed, approved and not yet applied**: the gate and
+its portal wall, 22 tasks over six sections, from
+`docs/visual-spec/03-torii-gate.md` with the gate's shape as a 233-box data
+file. Nothing under `web/` has changed for it yet — `107ce60` is the proposal,
+`8cee447` the brief and the data.
+
+**Start there.** Its section 6 is a by-hand round that also clears what the two
+archived changes left owed: framing against `01-first-load.png`, light
+direction, the 115° look-up limit, resize, one more pan at the limits, the
+grid's rim from straight above at distance 400, and a grid line pixel reading
+about #296348. `handoff/obligations.md` carries the full list.
+
+Still unbriefed, and so unbuilt: the service window (spec 03b), the robots, the
+roadmap bar, the Agent Card, the delivery panel, the order tracker, the guide
+hand and the walkthrough. Never invent their layout — `openspec/config.yaml`.
 
 **Owed before the video: the root URL must open the game page, with the harness
 behind `?dev-round`.** `game-scene` does the opposite on purpose — the game
