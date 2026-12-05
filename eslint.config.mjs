@@ -7,11 +7,14 @@ import tseslint from 'typescript-eslint';
 
 const ALL_LAYERS = ['game', 'services', 'assets', 'shared', 'scene', 'ui', 'dev'];
 
+/** Every layer a page the player can reach may import: all of them but `dev`. */
+const PLAYER_LAYERS = ALL_LAYERS.filter((layer) => layer !== 'dev');
+
 /**
  * Layer policies for web/src. Every layer may import itself; anything not listed
  * is denied by `default: 'disallow'`. Note that `dev` appears in no layer's allow
- * list — the only module permitted to import it is the entry file (web/src/main.ts),
- * which loads it behind import.meta.env.DEV via the `entryPolicy` below.
+ * list — the only module permitted to import it is web/src/main.ts, which loads
+ * it behind import.meta.env.DEV via the `devEntryPolicy` below.
  *
  * `shared-types` is the workspace package both the browser and the server share.
  * It is an element rather than an external module on purpose: npm links it into
@@ -34,10 +37,27 @@ const layerPolicies = [
   allow: { to: { element: { types } } },
 }));
 
-/** web/src/main.ts: the sole sanctioned importer of every layer, `dev` included. */
+/**
+ * Entry files — the top level of `web/src` — are the only place that may see
+ * both a layer that draws and a layer that talks to the server, which is what
+ * makes them the composition roots.
+ *
+ * There are two kinds, because `dev` must not be one of those layers for all of
+ * them. `web/src/main.ts` hosts the development harness behind
+ * import.meta.env.DEV and so keeps every layer. Every other entry — the game
+ * page's root among them — gets the same list without `dev`, because
+ * `openspec/specs/dev-round-page/spec.md` requires that the real interface
+ * cannot reach the harness, and a second entry would otherwise be handed it by
+ * default. The narrower policy is the one a file added later falls into.
+ */
+const devEntryPolicy = {
+  from: { file: { categories: ['dev-entry'] } },
+  allow: { to: { element: { types: ALL_LAYERS } } },
+};
+
 const entryPolicy = {
   from: { file: { categories: ['entry'] } },
-  allow: { to: { element: { types: ALL_LAYERS } } },
+  allow: { to: { element: { types: PLAYER_LAYERS } } },
 };
 
 const THREE_MODULES = ['three', 'three/*', 'three/**'];
@@ -89,7 +109,13 @@ export default defineConfig([
       // come back "unknown". Resolve against web's tsconfig instead.
       'import/resolver': { typescript: { project: 'web/tsconfig.json' } },
       'boundaries/include': ['web/src/**/*.ts', 'packages/shared-types/src/**/*.ts'],
-      'boundaries/files': [{ pattern: 'web/src/*.ts', category: 'entry' }],
+      // Ordered: the first pattern that matches wins, so `main.ts` is the only
+      // file that lands in `dev-entry`. Every other top-level file falls
+      // through to `entry`, which cannot import `dev`.
+      'boundaries/files': [
+        { pattern: 'web/src/main.ts', category: 'dev-entry' },
+        { pattern: 'web/src/*.ts', category: 'entry' },
+      ],
       'boundaries/elements': [
         { type: 'game', pattern: 'web/src/game' },
         { type: 'services', pattern: 'web/src/services' },
@@ -107,7 +133,7 @@ export default defineConfig([
         {
           default: 'disallow',
           checkAllOrigins: true,
-          policies: [entryPolicy, ...layerPolicies, ...externalPolicies],
+          policies: [devEntryPolicy, entryPolicy, ...layerPolicies, ...externalPolicies],
         },
       ],
       'boundaries/no-unknown-dependencies': 'error',

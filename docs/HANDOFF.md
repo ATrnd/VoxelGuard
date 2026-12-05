@@ -8,11 +8,23 @@ A whole round has been played by hand, ending in a real report the player viewed
 and downloaded. The selling agent is its own process, establishing its own
 payment on chain before parting with a report. The server hash-chains what it
 witnesses, and **that head is on Concordium where the server cannot rewrite
-it**. No player-facing UI. 22 capabilities, 312 reqs, 1809 tests, 24 archived.
+it**. The first player-facing page exists but has not yet been seen in a
+browser. 22 capabilities, 312 reqs, 1877 tests, 24 archived.
 
 ## The active change
 
-**None.** `age-anchor-visibility` was archived on 2026-12-05 — the audit
+**`game-scene`** — the player-facing 3D view, and the first player-facing code
+in the repo. The stage only: the renderer, the #14171f background, the camera
+at the brief's start pose, the orbit limits and the light rig. Every value comes
+from `docs/visual-spec/01-scene-camera-lighting.md`, which landed and was
+approved on 2026-12-05; nothing visual is guessed. It spends nothing, and
+**sections 1–4 are built — what is left is the by-hand browser check**, which
+is the only thing that can judge a scene.
+
+The grid, the gate, the portal, the robots, the service window and every panel
+— the roadmap bar included — each wait for a brief of their own.
+
+Before it, `age-anchor-visibility` was archived on 2026-12-05 — the audit
 anchor's success line is labelled, the server indexes the anchors it submits,
 and `preflight:anchor` lists them and resolves any transaction by hand. It
 spent nothing, and by hand read `79843c2e…66db` and `0af95df8…7f70` off the

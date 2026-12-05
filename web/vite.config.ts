@@ -1,8 +1,20 @@
+import { resolve } from 'node:path';
+
 import { defineConfig } from 'vite';
 
 export default defineConfig({
   build: {
     target: 'es2023',
+    rollupOptions: {
+      // Two pages. Naming any input replaces Vite's default of index.html
+      // alone, so both have to be listed — leaving index.html out would drop
+      // the ordinary page, and with it the development harness's host page,
+      // from the build without saying so.
+      input: {
+        main: resolve(import.meta.dirname, 'index.html'),
+        game: resolve(import.meta.dirname, 'game.html'),
+      },
+    },
   },
   server: {
     // Pinned, and strict about it. Vite's default is to take the next free

@@ -103,3 +103,17 @@ shape the anchors have already committed to.
 The player-facing interface. **`handoff/obligations.md` has one item owed
 before it** — orders surviving a page reload, whose precondition
 `unique-order-refs` has met.
+
+`game-scene` is the first part: the stage only — renderer, background, camera,
+orbit limits and the light rig — built from
+`docs/visual-spec/01-scene-camera-lighting.md`, the first brief to land. The
+roadmap bar waits for a brief of its own.
+
+**Owed before the video: the root URL must open the game page, with the harness
+behind `?dev-round`.** `game-scene` does the opposite on purpose — the game
+page is `game.html` and the root still opens the ordinary page — because the
+brief's full-window chrome would otherwise redress the harness's own host page,
+which `openspec/specs/dev-round-page/spec.md` forbids. Swapping them means
+moving the harness's host out of `index.html` so the harness keeps a plain,
+undecorated page to mount into while the root becomes the game. It is a page
+and build change, not a scene change, and nothing in the brief settles it.

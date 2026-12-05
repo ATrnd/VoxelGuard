@@ -1,8 +1,11 @@
-import { ASSET_BASE_PATH } from '../assets/index';
-import { createGuardState } from '../game/index';
-import { clamp } from '../shared/index';
+/**
+ * What the scene layer offers the page.
+ *
+ * Deliberately narrow. `eslint.config.mjs` forbids three to every layer but
+ * this one and `assets`, so everything published here speaks in plain numbers:
+ * the composition root can build the view and read a pose back without ever
+ * importing three itself.
+ */
 
-export function describeScene(): string {
-  const guard = createGuardState(clamp(120, 0, 100));
-  return `scene: assets at ${ASSET_BASE_PATH}, guard at ${guard.health} hp`;
-}
+export { BACKGROUND_COLOUR, createGameScene } from './game-scene';
+export type { GameScene, GameSceneOptions, ScenePoint, ScenePose } from './game-scene';

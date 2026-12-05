@@ -1,0 +1,325 @@
+/**
+ * The stage: one full-window renderer, the background, the camera, the orbit
+ * controls and the light rig.
+ *
+ * Every setting is from `docs/visual-spec/01-scene-camera-lighting.md`, and
+ * every one is set here rather than inherited. The brief's values were measured
+ * through a library that supplies its own defaults; this codebase has none, so
+ * a setting left out would be three's default and not the brief's.
+ *
+ * Nothing in the scene yet but the lights. The grid floor, the torii gate, the
+ * portal wall, the robots and the service window each arrive with their own
+ * brief — until the gate exists a player sees the background colour, which is
+ * what the brief says to expect.
+ *
+ * The handle this returns carries plain numbers only. `web/src/game-page.ts`
+ * composes the page and may import a service, but `eslint.config.mjs` forbids
+ * it three — so no camera, vector or object from three crosses this boundary,
+ * and a later change can hand a round's step in and read a pose back without
+ * the composition root ever meeting three.
+ */
+
+import {
+  ACESFilmicToneMapping,
+  Color,
+  ColorManagement,
+  MOUSE,
+  PerspectiveCamera,
+  SRGBColorSpace,
+  Scene,
+  TOUCH,
+  WebGLRenderer,
+} from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+
+import {
+  BASE_FAR_PLANE,
+  DAMPING_FACTOR,
+  FIELD_OF_VIEW,
+  MAX_DISTANCE,
+  MAX_POLAR_ANGLE,
+  MIN_DISTANCE,
+  MIN_POLAR_ANGLE,
+  NEAR_PLANE,
+  START_CAMERA_POSITION,
+  START_TARGET,
+  allowedMaxPolarAngle,
+  clampPanTarget,
+  clampTargetHeight,
+  farPlaneFor,
+  pixelRatioFor,
+  radiansToDegrees,
+} from './camera-limits';
+import { createLightRig, stepHoverLight } from './light-rig';
+
+/** The one colour the page, the canvas and the scene all share. */
+export const BACKGROUND_COLOUR = 0x14171f;
+
+/** The longest frame the hover light's ease is allowed to see, in seconds. */
+const MAX_FRAME_SECONDS = 0.1;
+
+export interface ScenePoint {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+}
+
+/** Where the camera is, in plain numbers — no three types. */
+export interface ScenePose {
+  readonly camera: ScenePoint;
+  readonly target: ScenePoint;
+  readonly distance: number;
+  readonly polarDegrees: number;
+  readonly azimuthDegrees: number;
+}
+
+export interface GameSceneOptions {
+  /**
+   * Called when the player stops moving the camera. The scene reports a pose
+   * and forms no opinion about what to do with it; today the page writes it to
+   * the console, which is how the by-hand check reads a limit off the screen.
+   */
+  readonly onPoseSettled?: (pose: ScenePose) => void;
+}
+
+export interface GameScene {
+  /** Where the camera is now. */
+  pose(): ScenePose;
+  /** Fit the view to the window, on the next frame. */
+  resize(): void;
+  /**
+   * Ask the gate's hover light to come up or go down. Nothing in this change
+   * calls it: there is no gate to hover over yet.
+   */
+  setHoverLight(on: boolean): void;
+  /** Stop the frame loop and give up the context. */
+  dispose(): void;
+}
+
+export interface CameraFrame {
+  readonly targetX: number;
+  readonly targetY: number;
+  readonly targetZ: number;
+  readonly distance: number;
+}
+
+export interface CameraFrameLimits {
+  readonly maxPolarAngle: number;
+  readonly targetX: number;
+  readonly targetY: number;
+  readonly targetZ: number;
+  readonly far: number;
+}
+
+/**
+ * The limits for one frame, as plain numbers.
+ *
+ * Exported and named so it can be tested: a renderer cannot be built under
+ * Vitest, so the loop that uses this is judged by hand, but what the loop
+ * *decides* is checked here.
+ *
+ * It is recomputed every frame rather than set once because the brief says a
+ * plain minimum and maximum will not do — how far the camera may swing down
+ * depends on where it is looking and how far away it is, and both change as
+ * the player moves.
+ */
+export function cameraFrameLimits(frame: CameraFrame): CameraFrameLimits {
+  const panned = clampPanTarget(frame.targetX, frame.targetZ);
+
+  return {
+    maxPolarAngle: allowedMaxPolarAngle(frame.targetY, frame.distance),
+    targetX: panned.x,
+    targetY: clampTargetHeight(frame.targetY),
+    targetZ: panned.z,
+    far: farPlaneFor(frame.distance),
+  };
+}
+
+export function createGameScene(container: HTMLElement, options: GameSceneOptions = {}): GameScene {
+  // Colour management on. It is three's default, but the brief names it, and a
+  // default is exactly what this module exists not to rely on.
+  ColorManagement.enabled = true;
+
+  const renderer = new WebGLRenderer({
+    antialias: true,
+    alpha: true,
+    powerPreference: 'high-performance',
+  });
+  renderer.outputColorSpace = SRGBColorSpace;
+  renderer.toneMapping = ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1;
+  // No shadows anywhere: nothing casts and nothing receives. A glowing part
+  // added later skips tone mapping per material, which is what keeps an unlit
+  // colour exact while the rig above it stays filmic.
+  renderer.shadowMap.enabled = false;
+
+  const canvas = renderer.domElement;
+  // Fixed and inset 0, so the view fills the window whatever the page around
+  // it does. The background matches the page's own, set in game.html, so the
+  // first paint is already the right colour.
+  canvas.style.position = 'fixed';
+  canvas.style.inset = '0';
+  canvas.style.display = 'block';
+  canvas.style.background = '#14171f';
+  container.append(canvas);
+
+  const scene = new Scene();
+  scene.background = new Color(BACKGROUND_COLOUR);
+  // No fog, no sky, no horizon, no environment map. Named so that adding one
+  // is a deliberate edit here.
+  scene.fog = null;
+  scene.environment = null;
+
+  const camera = new PerspectiveCamera(FIELD_OF_VIEW, 1, NEAR_PLANE, BASE_FAR_PLANE);
+  camera.up.set(0, 1, 0);
+  camera.zoom = 1;
+  // The final pose from the first frame, so no frame ever looks at the wrong
+  // point.
+  camera.position.set(START_CAMERA_POSITION.x, START_CAMERA_POSITION.y, START_CAMERA_POSITION.z);
+
+  const controls = new OrbitControls(camera, canvas);
+  // Constructed with the canvas on purpose: three 0.187's `connect()` requires
+  // an element, and passing the element here connects and updates already.
+  controls.target.set(START_TARGET.x, START_TARGET.y, START_TARGET.z);
+  controls.enableDamping = true;
+  controls.dampingFactor = DAMPING_FACTOR;
+  controls.rotateSpeed = 1;
+  controls.zoomSpeed = 1;
+  controls.panSpeed = 1;
+  controls.enableRotate = true;
+  controls.enableZoom = true;
+  controls.enablePan = true;
+  controls.screenSpacePanning = true;
+  controls.mouseButtons = { LEFT: MOUSE.ROTATE, MIDDLE: MOUSE.DOLLY, RIGHT: MOUSE.PAN };
+  controls.touches = { ONE: TOUCH.ROTATE, TWO: TOUCH.DOLLY_PAN };
+  controls.autoRotate = false;
+  controls.zoomToCursor = false;
+  // Unlimited sideways: the player can go all the way around.
+  controls.minAzimuthAngle = Number.NEGATIVE_INFINITY;
+  controls.maxAzimuthAngle = Number.POSITIVE_INFINITY;
+  controls.minDistance = MIN_DISTANCE;
+  controls.maxDistance = MAX_DISTANCE;
+  controls.minPolarAngle = MIN_POLAR_ANGLE;
+  controls.maxPolarAngle = MAX_POLAR_ANGLE;
+  // Keys are off, which in three 0.187 means never calling
+  // `listenToKeyEvents`. There is no `enableKeys` to set false any more.
+
+  // The constructor already updated once, against the default target. Updating
+  // again now settles the camera on the brief's actual target before anything
+  // renders, so no frame ever looks at the wrong point.
+  controls.update();
+
+  const rig = createLightRig();
+  // The lights belong to the world, not the camera — so moving the camera
+  // changes what is lit, never how.
+  scene.add(rig.fill, rig.key, rig.rim, rig.hover);
+
+  function currentPose(): ScenePose {
+    return {
+      camera: { x: camera.position.x, y: camera.position.y, z: camera.position.z },
+      target: { x: controls.target.x, y: controls.target.y, z: controls.target.z },
+      distance: controls.getDistance(),
+      polarDegrees: radiansToDegrees(controls.getPolarAngle()),
+      azimuthDegrees: radiansToDegrees(controls.getAzimuthalAngle()),
+    };
+  }
+
+  const reportPose = (): void => {
+    options.onPoseSettled?.(currentPose());
+  };
+  controls.addEventListener('end', reportPose);
+
+  function fitToWindow(): void {
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+
+    renderer.setPixelRatio(pixelRatioFor(window.devicePixelRatio));
+    renderer.setSize(width, height);
+    // The vertical field of view is kept and only the aspect changes, so a
+    // wider window shows more at the sides rather than stretching what is
+    // already there.
+    camera.aspect = height > 0 ? width / height : 1;
+    camera.updateProjectionMatrix();
+  }
+
+  fitToWindow();
+
+  let hoverOn = false;
+  let pendingResize = false;
+  let lastFrameMs: number | null = null;
+  let frameHandle: number | null = null;
+
+  function applyFrameLimits(): void {
+    const limits = cameraFrameLimits({
+      targetX: controls.target.x,
+      targetY: controls.target.y,
+      targetZ: controls.target.z,
+      distance: controls.getDistance(),
+    });
+
+    controls.maxPolarAngle = limits.maxPolarAngle;
+
+    // The pan and height limits snap back, and the camera slides along with
+    // the focus point by the same amount — so hitting the edge of the pan
+    // circle stops the view rather than swinging it round.
+    const dx = limits.targetX - controls.target.x;
+    const dy = limits.targetY - controls.target.y;
+    const dz = limits.targetZ - controls.target.z;
+    if (dx !== 0 || dy !== 0 || dz !== 0) {
+      controls.target.set(limits.targetX, limits.targetY, limits.targetZ);
+      camera.position.set(camera.position.x + dx, camera.position.y + dy, camera.position.z + dz);
+    }
+
+    if (camera.far !== limits.far) {
+      camera.far = limits.far;
+      camera.updateProjectionMatrix();
+    }
+  }
+
+  function frame(nowMs: number): void {
+    frameHandle = window.requestAnimationFrame(frame);
+
+    if (pendingResize) {
+      pendingResize = false;
+      fitToWindow();
+    }
+
+    // A long frame — a tab waking up — is capped rather than handed on, so the
+    // ease cannot jump the whole way because the page was in the background.
+    const dt = lastFrameMs === null ? 0 : Math.min((nowMs - lastFrameMs) / 1000, MAX_FRAME_SECONDS);
+    lastFrameMs = nowMs;
+
+    stepHoverLight(rig, hoverOn, dt);
+    applyFrameLimits();
+    controls.update();
+    renderer.render(scene, camera);
+  }
+
+  frameHandle = window.requestAnimationFrame(frame);
+
+  return {
+    pose: currentPose,
+
+    resize(): void {
+      // Taken on the next frame, not here: a burst of resize events would
+      // otherwise rebuild the drawing buffer once per event.
+      pendingResize = true;
+    },
+
+    setHoverLight(on: boolean): void {
+      hoverOn = on;
+    },
+
+    dispose(): void {
+      if (frameHandle !== null) {
+        window.cancelAnimationFrame(frameHandle);
+        frameHandle = null;
+      }
+
+      controls.removeEventListener('end', reportPose);
+      controls.dispose();
+      renderer.dispose();
+      canvas.remove();
+    },
+  };
+}

@@ -8,27 +8,27 @@ because a scene is a thing only a browser can judge.**
 
 ## 1. A page of its own, and where it is composed
 
-- [ ] 1.1 Split the entry category in `eslint.config.mjs` so `web/src/main.ts`
+- [x] 1.1 Split the entry category in `eslint.config.mjs` so `web/src/main.ts`
       keeps the policy that includes `dev` and every other top-level
       `web/src/*.ts` file gets the same policy without it, matching `main.ts`
       first. Verify in the failing direction: a temporary `import './dev/index'`
       in the new root fails lint with the boundaries error, and `main.ts`'s own
       dev import still passes.
-- [ ] 1.2 Add `web/game.html` beside `web/index.html`, loading
+- [x] 1.2 Add `web/game.html` beside `web/index.html`, loading
       `/src/game-page.ts`, with a `<style>` block carrying only the brief's page
       chrome — `html`, `body` and the root element at margin 0, height 100%,
       background #14171f — and a root element for the canvas. Verify
       `web/index.html` is byte-identical to before.
-- [ ] 1.3 Add the composition root `web/src/game-page.ts`: it finds the root
+- [x] 1.3 Add the composition root `web/src/game-page.ts`: it finds the root
       element, calls the scene's entry point, subscribes the resize handler and
       nothing else. It imports no `three` (an entry may not) and no service
       (there is no game state to show yet). Verify lint passes and the file's
       imports are only `./scene/index`.
-- [ ] 1.4 Name both pages in `build.rollupOptions.input` in
+- [x] 1.4 Name both pages in `build.rollupOptions.input` in
       `web/vite.config.ts`. Verify in the failing direction that naming only
       `game.html` drops `index.html` from `dist`, then verify the two-entry
       build produces both `dist/index.html` and `dist/game.html`.
-- [ ] 1.5 Guard the page chrome with a source-text test over `web/game.html`,
+- [x] 1.5 Guard the page chrome with a source-text test over `web/game.html`,
       the pattern `web/src/services/wallet.source.test.ts:1-16` already uses:
       the four chrome values are present, there is no stylesheet link, and the
       script is `/src/game-page.ts`. Verify by removing one value and seeing the
@@ -36,7 +36,7 @@ because a scene is a thing only a browser can judge.**
 
 ## 2. The limits, as plain arithmetic that needs no browser
 
-- [ ] 2.1 Add `web/src/scene/camera-limits.ts`, importing no `three` so it runs
+- [x] 2.1 Add `web/src/scene/camera-limits.ts`, importing no `three` so it runs
       under the plain node test environment. Give it the allowed maximum polar
       angle for a target height, a distance and the height floor —
       `acos((floorY − targetY) / distance)`, clamped into 0°…115°. Verify with
@@ -44,39 +44,41 @@ because a scene is a thing only a browser can judge.**
       direction: a case where 115° would put the camera under the floor returns
       the smaller angle, and a case where the floor cannot be reached returns
       115° and never more.
-- [ ] 2.2 Add the pan clamp — the focus point's x and z held within 60 units of
+- [x] 2.2 Add the pan clamp — the focus point's x and z held within 60 units of
       the origin — and the target-height clamp, 0 to 67.2. Verify both at the
       limit, past it on each side, and that a clamped focus point keeps its
       direction rather than snapping to an axis.
-- [ ] 2.3 Add the far-plane rule, `max(1000, distance × 1.5)`, and the
+- [x] 2.3 Add the far-plane rule, `max(1000, distance × 1.5)`, and the
       pixel-ratio clamp, 1 to 1.5. Verify the far plane at distances 20, 400 and
       1000, and the pixel ratio at 0.5, 1, 1.5 and 3.
-- [ ] 2.4 Add the hover-light ease step,
-      `intensity += (target − intensity) × min(1, dt × 8)`. Verify it reaches
-      about half of 2500 in ≈ 90 ms of steps, lands within a sliver of the
-      target after ≈ 125 ms, never overshoots at an absurd `dt`, and eases back
-      down to 0 the same way.
-- [ ] 2.5 Write the delta's `Camera limits` and `Window resize` requirements
+- [x] 2.4 Add the hover-light ease step,
+      `intensity += (target − intensity) × min(1, dt × 8)`. Verify it covers
+      about half the gap in ≈ 90 ms of steps and about two thirds in the brief's
+      ≈ 125 ms — an eighth of a second is the ease's time constant, not the
+      moment it arrives — that a single frame of exactly 125 ms lands on the
+      target and never past it however long the frame was, and that it eases
+      back down to 0 the same way.
+- [x] 2.5 Write the delta's `Camera limits` and `Window resize` requirements
       into `openspec/changes/game-scene/specs/game-scene/spec.md` as the tests'
       given/when/then, and confirm `openspec validate game-scene --strict`
       reports no warning on them.
 
 ## 3. The renderer, the stage and the camera
 
-- [ ] 3.1 Add `web/src/scene/game-scene.ts` with the renderer: antialias on,
+- [x] 3.1 Add `web/src/scene/game-scene.ts` with the renderer: antialias on,
       alpha on, power preference high-performance, output colour space sRGB with
       colour management on, ACES Filmic tone mapping, exposure 1.0, shadows off,
       pixel ratio from 2.3, continuous frame loop, canvas fixed at inset 0.
       Verify with a source-text test that each setting is set explicitly, since
       no test here can construct a WebGL context — and verify in the failing
       direction by deleting one line.
-- [ ] 3.2 Build the scene with background #14171f and no fog, and the
+- [x] 3.2 Build the scene with background #14171f and no fog, and the
       perspective camera with field of view 40°, near 0.1, far from 2.3, and its
       final position `(34, 22, 86)` and target `(0, 13, 14)` set before the
       first frame. Verify the camera's own numbers in a test — a
       `PerspectiveCamera` needs no renderer — including that distance is ≈ 80.1
       and polar ≈ 83.6°.
-- [ ] 3.3 Add the orbit controls with every setting from the brief: damping on
+- [x] 3.3 Add the orbit controls with every setting from the brief: damping on
       at 0.05, rotate, zoom and pan speeds 1, all three enabled, screen-space
       panning on, left rotate, middle zoom, right pan, one finger rotate and two
       fingers zoom and pan, no auto-rotate, no zoom-to-cursor, no azimuth limit,
@@ -85,12 +87,12 @@ because a scene is a thing only a browser can judge.**
       `connect()` is never called bare. Verify by source-text test plus a
       failing-direction check that the three-free handle exposes no control
       object.
-- [ ] 3.4 Apply the per-frame limits before each `update()`: the recomputed
+- [x] 3.4 Apply the per-frame limits before each `update()`: the recomputed
       maximum polar angle from 2.1, the pan clamp and target-height clamp from
       2.2 snapping back with the camera sliding along with the target, and the
       far plane from 2.3. Verify the frame step is a named, exported function
       taking plain numbers so it is tested without a renderer.
-- [ ] 3.5 Give the scene its handle — resize, hover light, camera pose as plain
+- [x] 3.5 Give the scene its handle — resize, hover light, camera pose as plain
       `{ x, y, z }` numbers, and dispose — and replace the stub
       `describeScene()` in `web/src/scene/index.ts`, updating `web/src/main.ts`
       if it still refers to it. Verify no `three` type appears in the handle's
@@ -99,17 +101,17 @@ because a scene is a thing only a browser can judge.**
 
 ## 4. The light rig
 
-- [ ] 4.1 Add `web/src/scene/light-rig.ts`: hemisphere fill, sky #ffffff, ground
+- [x] 4.1 Add `web/src/scene/light-rig.ts`: hemisphere fill, sky #ffffff, ground
       #20222a, intensity 0.7, up +y; key directional #ffffff at 1.0 from
       `(8, 16, 10)` aimed at the origin; rim directional #ffffff at 0.35 from
       `(-10, 6, -6)` aimed at the origin. Verify in a test — lights need no
       renderer — that exactly these three exist with these colours, intensities
       and positions, and that none is attached to the camera.
-- [ ] 4.2 Add the gate hover light: point light #c8ffe0, intensity 0, distance
+- [x] 4.2 Add the gate hover light: point light #c8ffe0, intensity 0, distance
       140, decay 2, at `(0, 30.2, 10)`, with the ease from 2.4 driving it
       between 0 and 2500. Verify it is built at 0, that nothing in this change
       calls the switch, and that asking for on and then off returns it to 0.
-- [ ] 4.3 Verify no shadows anywhere, in the failing direction: every light's
+- [x] 4.3 Verify no shadows anywhere, in the failing direction: every light's
       shadow flag is off, the renderer's shadow map is off, and a test fails if
       any light in the rig is given `castShadow`.
 
