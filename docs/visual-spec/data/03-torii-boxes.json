@@ -1,0 +1,3711 @@
+{
+ "description": "Torii gate (game variant: size 10, TORII_DEFAULT_VARIANTS) as a flat list of boxes.",
+ "units": "Orbit voxels; 1 voxel = 0.16 scene units",
+ "axes": "y up; origin at the gate centre on the floor; x across the gate (pillar to pillar), +z toward the front (the camera side)",
+ "position": "box centre (x, y, z)",
+ "size": "w, h, d along x, y, z",
+ "material": "body colour hex (lit, rough 0.75, flat shaded) or \"light\" (unlit, #3ee07a, not tone mapped)",
+ "tiltX": "optional: rotation about the x axis by angleRad around pivot (voxels), applied after placing the box",
+ "lightColor": "#3ee07a",
+ "boxCount": 233,
+ "lightCount": 8,
+ "boundingBox": {
+  "min": [
+   -252,
+   0,
+   -94
+  ],
+  "max": [
+   252,
+   552,
+   48
+  ]
+ },
+ "materialCount": 12,
+ "boxesPerMaterial": {
+  "#f0f0f0": 3,
+  "#c4581c": 26,
+  "#7a2418": 6,
+  "#26346a": 9,
+  "#8b8e94": 16,
+  "#1c2633": 13,
+  "#3c3d42": 46,
+  "#e3c13c": 16,
+  "light": 8,
+  "#e8a33c": 49,
+  "#c6c9ce": 30,
+  "#2f86f5": 11
+ },
+ "boxes": [
+  {
+   "position": [
+    142,
+    206,
+    0
+   ],
+   "size": [
+    60,
+    236,
+    60
+   ],
+   "material": "#f0f0f0",
+   "role": "primary"
+  },
+  {
+   "position": [
+    -142,
+    206,
+    0
+   ],
+   "size": [
+    60,
+    236,
+    60
+   ],
+   "material": "#f0f0f0",
+   "role": "primary"
+  },
+  {
+   "position": [
+    0,
+    266,
+    0
+   ],
+   "size": [
+    224,
+    44,
+    44
+   ],
+   "material": "#c4581c",
+   "role": "tertiary"
+  },
+  {
+   "position": [
+    192,
+    266,
+    0
+   ],
+   "size": [
+    40,
+    44,
+    44
+   ],
+   "material": "#c4581c",
+   "role": "tertiary"
+  },
+  {
+   "position": [
+    -192,
+    266,
+    0
+   ],
+   "size": [
+    40,
+    44,
+    44
+   ],
+   "material": "#c4581c",
+   "role": "tertiary"
+  },
+  {
+   "position": [
+    142,
+    333,
+    0
+   ],
+   "size": [
+    68,
+    18,
+    68
+   ],
+   "material": "#7a2418",
+   "role": "dark"
+  },
+  {
+   "position": [
+    -142,
+    333,
+    0
+   ],
+   "size": [
+    68,
+    18,
+    68
+   ],
+   "material": "#7a2418",
+   "role": "dark"
+  },
+  {
+   "position": [
+    0,
+    348,
+    0
+   ],
+   "size": [
+    420,
+    12,
+    72
+   ],
+   "material": "#c4581c",
+   "role": "tertiary"
+  },
+  {
+   "position": [
+    0,
+    361,
+    0
+   ],
+   "size": [
+    472,
+    14,
+    72
+   ],
+   "material": "#c4581c",
+   "role": "tertiary"
+  },
+  {
+   "position": [
+    0,
+    386,
+    0
+   ],
+   "size": [
+    224,
+    36,
+    76
+   ],
+   "material": "#f0f0f0",
+   "role": "primary"
+  },
+  {
+   "position": [
+    182,
+    386,
+    0
+   ],
+   "size": [
+    140,
+    36,
+    76
+   ],
+   "material": "#26346a",
+   "role": "trim"
+  },
+  {
+   "position": [
+    232,
+    408,
+    0
+   ],
+   "size": [
+    40,
+    8,
+    76
+   ],
+   "material": "#26346a",
+   "role": "trim"
+  },
+  {
+   "position": [
+    240,
+    416,
+    0
+   ],
+   "size": [
+    24,
+    8,
+    76
+   ],
+   "material": "#26346a",
+   "role": "trim"
+  },
+  {
+   "position": [
+    -182,
+    386,
+    0
+   ],
+   "size": [
+    140,
+    36,
+    76
+   ],
+   "material": "#26346a",
+   "role": "trim"
+  },
+  {
+   "position": [
+    -232,
+    408,
+    0
+   ],
+   "size": [
+    40,
+    8,
+    76
+   ],
+   "material": "#26346a",
+   "role": "trim"
+  },
+  {
+   "position": [
+    -240,
+    416,
+    0
+   ],
+   "size": [
+    24,
+    8,
+    76
+   ],
+   "material": "#26346a",
+   "role": "trim"
+  },
+  {
+   "position": [
+    142,
+    180,
+    32
+   ],
+   "size": [
+    36,
+    72,
+    4
+   ],
+   "material": "#8b8e94",
+   "role": "metal"
+  },
+  {
+   "position": [
+    138,
+    200,
+    36
+   ],
+   "size": [
+    20,
+    16,
+    4
+   ],
+   "material": "#1c2633",
+   "role": "visor"
+  },
+  {
+   "position": [
+    154,
+    206,
+    36
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#c4581c",
+   "role": "tertiary"
+  },
+  {
+   "position": [
+    142,
+    182,
+    36
+   ],
+   "size": [
+    28,
+    4,
+    4
+   ],
+   "material": "#3c3d42",
+   "role": "metalDark"
+  },
+  {
+   "position": [
+    142,
+    174,
+    36
+   ],
+   "size": [
+    28,
+    4,
+    4
+   ],
+   "material": "#3c3d42",
+   "role": "metalDark"
+  },
+  {
+   "position": [
+    130,
+    150,
+    36
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e3c13c",
+   "role": "accent"
+  },
+  {
+   "position": [
+    130,
+    154,
+    36
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e3c13c",
+   "role": "accent"
+  },
+  {
+   "position": [
+    130,
+    158,
+    36
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#3c3d42",
+   "role": "metalDark"
+  },
+  {
+   "position": [
+    130,
+    162,
+    36
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#3c3d42",
+   "role": "metalDark"
+  },
+  {
+   "position": [
+    134,
+    150,
+    36
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e3c13c",
+   "role": "accent"
+  },
+  {
+   "position": [
+    134,
+    154,
+    36
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#3c3d42",
+   "role": "metalDark"
+  },
+  {
+   "position": [
+    134,
+    158,
+    36
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#3c3d42",
+   "role": "metalDark"
+  },
+  {
+   "position": [
+    134,
+    162,
+    36
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e3c13c",
+   "role": "accent"
+  },
+  {
+   "position": [
+    138,
+    150,
+    36
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#3c3d42",
+   "role": "metalDark"
+  },
+  {
+   "position": [
+    138,
+    154,
+    36
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#3c3d42",
+   "role": "metalDark"
+  },
+  {
+   "position": [
+    138,
+    158,
+    36
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e3c13c",
+   "role": "accent"
+  },
+  {
+   "position": [
+    138,
+    162,
+    36
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e3c13c",
+   "role": "accent"
+  },
+  {
+   "position": [
+    142,
+    150,
+    36
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#3c3d42",
+   "role": "metalDark"
+  },
+  {
+   "position": [
+    142,
+    154,
+    36
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e3c13c",
+   "role": "accent"
+  },
+  {
+   "position": [
+    142,
+    158,
+    36
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e3c13c",
+   "role": "accent"
+  },
+  {
+   "position": [
+    142,
+    162,
+    36
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#3c3d42",
+   "role": "metalDark"
+  },
+  {
+   "position": [
+    -142,
+    180,
+    32
+   ],
+   "size": [
+    36,
+    72,
+    4
+   ],
+   "material": "#8b8e94",
+   "role": "metal"
+  },
+  {
+   "position": [
+    -138,
+    200,
+    36
+   ],
+   "size": [
+    20,
+    16,
+    4
+   ],
+   "material": "#1c2633",
+   "role": "visor"
+  },
+  {
+   "position": [
+    -154,
+    206,
+    36
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#c4581c",
+   "role": "tertiary"
+  },
+  {
+   "position": [
+    -142,
+    182,
+    36
+   ],
+   "size": [
+    28,
+    4,
+    4
+   ],
+   "material": "#3c3d42",
+   "role": "metalDark"
+  },
+  {
+   "position": [
+    -142,
+    174,
+    36
+   ],
+   "size": [
+    28,
+    4,
+    4
+   ],
+   "material": "#3c3d42",
+   "role": "metalDark"
+  },
+  {
+   "position": [
+    -130,
+    150,
+    36
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e3c13c",
+   "role": "accent"
+  },
+  {
+   "position": [
+    -130,
+    154,
+    36
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e3c13c",
+   "role": "accent"
+  },
+  {
+   "position": [
+    -130,
+    158,
+    36
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#3c3d42",
+   "role": "metalDark"
+  },
+  {
+   "position": [
+    -130,
+    162,
+    36
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#3c3d42",
+   "role": "metalDark"
+  },
+  {
+   "position": [
+    -134,
+    150,
+    36
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e3c13c",
+   "role": "accent"
+  },
+  {
+   "position": [
+    -134,
+    154,
+    36
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#3c3d42",
+   "role": "metalDark"
+  },
+  {
+   "position": [
+    -134,
+    158,
+    36
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#3c3d42",
+   "role": "metalDark"
+  },
+  {
+   "position": [
+    -134,
+    162,
+    36
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e3c13c",
+   "role": "accent"
+  },
+  {
+   "position": [
+    -138,
+    150,
+    36
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#3c3d42",
+   "role": "metalDark"
+  },
+  {
+   "position": [
+    -138,
+    154,
+    36
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#3c3d42",
+   "role": "metalDark"
+  },
+  {
+   "position": [
+    -138,
+    158,
+    36
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e3c13c",
+   "role": "accent"
+  },
+  {
+   "position": [
+    -138,
+    162,
+    36
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e3c13c",
+   "role": "accent"
+  },
+  {
+   "position": [
+    -142,
+    150,
+    36
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#3c3d42",
+   "role": "metalDark"
+  },
+  {
+   "position": [
+    -142,
+    154,
+    36
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e3c13c",
+   "role": "accent"
+  },
+  {
+   "position": [
+    -142,
+    158,
+    36
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e3c13c",
+   "role": "accent"
+  },
+  {
+   "position": [
+    -142,
+    162,
+    36
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#3c3d42",
+   "role": "metalDark"
+  },
+  {
+   "position": [
+    110,
+    174,
+    0
+   ],
+   "size": [
+    4,
+    124,
+    16
+   ],
+   "material": "#3c3d42",
+   "role": "metalDark"
+  },
+  {
+   "position": [
+    106,
+    120,
+    0
+   ],
+   "size": [
+    4,
+    8,
+    8
+   ],
+   "material": "light",
+   "role": "glow"
+  },
+  {
+   "position": [
+    106,
+    156,
+    0
+   ],
+   "size": [
+    4,
+    8,
+    8
+   ],
+   "material": "light",
+   "role": "glow"
+  },
+  {
+   "position": [
+    106,
+    192,
+    0
+   ],
+   "size": [
+    4,
+    8,
+    8
+   ],
+   "material": "light",
+   "role": "glow"
+  },
+  {
+   "position": [
+    106,
+    228,
+    0
+   ],
+   "size": [
+    4,
+    8,
+    8
+   ],
+   "material": "light",
+   "role": "glow"
+  },
+  {
+   "position": [
+    -110,
+    174,
+    0
+   ],
+   "size": [
+    4,
+    124,
+    16
+   ],
+   "material": "#3c3d42",
+   "role": "metalDark"
+  },
+  {
+   "position": [
+    -106,
+    120,
+    0
+   ],
+   "size": [
+    4,
+    8,
+    8
+   ],
+   "material": "light",
+   "role": "glow"
+  },
+  {
+   "position": [
+    -106,
+    156,
+    0
+   ],
+   "size": [
+    4,
+    8,
+    8
+   ],
+   "material": "light",
+   "role": "glow"
+  },
+  {
+   "position": [
+    -106,
+    192,
+    0
+   ],
+   "size": [
+    4,
+    8,
+    8
+   ],
+   "material": "light",
+   "role": "glow"
+  },
+  {
+   "position": [
+    -106,
+    228,
+    0
+   ],
+   "size": [
+    4,
+    8,
+    8
+   ],
+   "material": "light",
+   "role": "glow"
+  },
+  {
+   "position": [
+    174,
+    186,
+    0
+   ],
+   "size": [
+    4,
+    100,
+    16
+   ],
+   "material": "#8b8e94",
+   "role": "metal"
+  },
+  {
+   "position": [
+    178,
+    208,
+    0
+   ],
+   "size": [
+    4,
+    8,
+    8
+   ],
+   "material": "#3c3d42",
+   "role": "metalDark"
+  },
+  {
+   "position": [
+    178,
+    164,
+    0
+   ],
+   "size": [
+    4,
+    8,
+    8
+   ],
+   "material": "#3c3d42",
+   "role": "metalDark"
+  },
+  {
+   "position": [
+    -174,
+    186,
+    0
+   ],
+   "size": [
+    4,
+    100,
+    16
+   ],
+   "material": "#8b8e94",
+   "role": "metal"
+  },
+  {
+   "position": [
+    -178,
+    208,
+    0
+   ],
+   "size": [
+    4,
+    8,
+    8
+   ],
+   "material": "#3c3d42",
+   "role": "metalDark"
+  },
+  {
+   "position": [
+    -178,
+    164,
+    0
+   ],
+   "size": [
+    4,
+    8,
+    8
+   ],
+   "material": "#3c3d42",
+   "role": "metalDark"
+  },
+  {
+   "position": [
+    142,
+    156,
+    -34
+   ],
+   "size": [
+    36,
+    40,
+    8
+   ],
+   "material": "#8b8e94",
+   "role": "metal"
+  },
+  {
+   "position": [
+    140,
+    166,
+    -40
+   ],
+   "size": [
+    16,
+    12,
+    4
+   ],
+   "material": "#1c2633",
+   "role": "visor"
+  },
+  {
+   "position": [
+    154,
+    166,
+    -40
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#c4581c",
+   "role": "tertiary"
+  },
+  {
+   "position": [
+    -142,
+    156,
+    -34
+   ],
+   "size": [
+    36,
+    40,
+    8
+   ],
+   "material": "#8b8e94",
+   "role": "metal"
+  },
+  {
+   "position": [
+    -140,
+    166,
+    -40
+   ],
+   "size": [
+    16,
+    12,
+    4
+   ],
+   "material": "#1c2633",
+   "role": "visor"
+  },
+  {
+   "position": [
+    -154,
+    166,
+    -40
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#c4581c",
+   "role": "tertiary"
+  },
+  {
+   "position": [
+    0,
+    294,
+    38
+   ],
+   "size": [
+    92,
+    116,
+    4
+   ],
+   "material": "#3c3d42",
+   "role": "metalDark",
+   "tiltX": {
+    "angleRad": -0.105,
+    "pivot": [
+     0,
+     352,
+     36
+    ]
+   }
+  },
+  {
+   "position": [
+    0,
+    296,
+    42
+   ],
+   "size": [
+    76,
+    88,
+    4
+   ],
+   "material": "#1c2633",
+   "role": "visor",
+   "tiltX": {
+    "angleRad": -0.105,
+    "pivot": [
+     0,
+     352,
+     36
+    ]
+   }
+  },
+  {
+   "position": [
+    -24,
+    274,
+    46
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e8a33c",
+   "role": "glyph",
+   "tiltX": {
+    "angleRad": -0.105,
+    "pivot": [
+     0,
+     352,
+     36
+    ]
+   }
+  },
+  {
+   "position": [
+    -24,
+    282,
+    46
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e8a33c",
+   "role": "glyph",
+   "tiltX": {
+    "angleRad": -0.105,
+    "pivot": [
+     0,
+     352,
+     36
+    ]
+   }
+  },
+  {
+   "position": [
+    -24,
+    290,
+    46
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e8a33c",
+   "role": "glyph",
+   "tiltX": {
+    "angleRad": -0.105,
+    "pivot": [
+     0,
+     352,
+     36
+    ]
+   }
+  },
+  {
+   "position": [
+    -24,
+    298,
+    46
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e8a33c",
+   "role": "glyph",
+   "tiltX": {
+    "angleRad": -0.105,
+    "pivot": [
+     0,
+     352,
+     36
+    ]
+   }
+  },
+  {
+   "position": [
+    -24,
+    306,
+    46
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e8a33c",
+   "role": "glyph",
+   "tiltX": {
+    "angleRad": -0.105,
+    "pivot": [
+     0,
+     352,
+     36
+    ]
+   }
+  },
+  {
+   "position": [
+    -24,
+    314,
+    46
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e8a33c",
+   "role": "glyph",
+   "tiltX": {
+    "angleRad": -0.105,
+    "pivot": [
+     0,
+     352,
+     36
+    ]
+   }
+  },
+  {
+   "position": [
+    -24,
+    322,
+    46
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e8a33c",
+   "role": "glyph",
+   "tiltX": {
+    "angleRad": -0.105,
+    "pivot": [
+     0,
+     352,
+     36
+    ]
+   }
+  },
+  {
+   "position": [
+    -16,
+    274,
+    46
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e8a33c",
+   "role": "glyph",
+   "tiltX": {
+    "angleRad": -0.105,
+    "pivot": [
+     0,
+     352,
+     36
+    ]
+   }
+  },
+  {
+   "position": [
+    -16,
+    282,
+    46
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e8a33c",
+   "role": "glyph",
+   "tiltX": {
+    "angleRad": -0.105,
+    "pivot": [
+     0,
+     352,
+     36
+    ]
+   }
+  },
+  {
+   "position": [
+    -16,
+    290,
+    46
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e8a33c",
+   "role": "glyph",
+   "tiltX": {
+    "angleRad": -0.105,
+    "pivot": [
+     0,
+     352,
+     36
+    ]
+   }
+  },
+  {
+   "position": [
+    -16,
+    298,
+    46
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e8a33c",
+   "role": "glyph",
+   "tiltX": {
+    "angleRad": -0.105,
+    "pivot": [
+     0,
+     352,
+     36
+    ]
+   }
+  },
+  {
+   "position": [
+    -16,
+    306,
+    46
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e8a33c",
+   "role": "glyph",
+   "tiltX": {
+    "angleRad": -0.105,
+    "pivot": [
+     0,
+     352,
+     36
+    ]
+   }
+  },
+  {
+   "position": [
+    -16,
+    314,
+    46
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e8a33c",
+   "role": "glyph",
+   "tiltX": {
+    "angleRad": -0.105,
+    "pivot": [
+     0,
+     352,
+     36
+    ]
+   }
+  },
+  {
+   "position": [
+    -16,
+    322,
+    46
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e8a33c",
+   "role": "glyph",
+   "tiltX": {
+    "angleRad": -0.105,
+    "pivot": [
+     0,
+     352,
+     36
+    ]
+   }
+  },
+  {
+   "position": [
+    -8,
+    274,
+    46
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e8a33c",
+   "role": "glyph",
+   "tiltX": {
+    "angleRad": -0.105,
+    "pivot": [
+     0,
+     352,
+     36
+    ]
+   }
+  },
+  {
+   "position": [
+    -8,
+    282,
+    46
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e8a33c",
+   "role": "glyph",
+   "tiltX": {
+    "angleRad": -0.105,
+    "pivot": [
+     0,
+     352,
+     36
+    ]
+   }
+  },
+  {
+   "position": [
+    -8,
+    290,
+    46
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e8a33c",
+   "role": "glyph",
+   "tiltX": {
+    "angleRad": -0.105,
+    "pivot": [
+     0,
+     352,
+     36
+    ]
+   }
+  },
+  {
+   "position": [
+    -8,
+    298,
+    46
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e8a33c",
+   "role": "glyph",
+   "tiltX": {
+    "angleRad": -0.105,
+    "pivot": [
+     0,
+     352,
+     36
+    ]
+   }
+  },
+  {
+   "position": [
+    -8,
+    306,
+    46
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e8a33c",
+   "role": "glyph",
+   "tiltX": {
+    "angleRad": -0.105,
+    "pivot": [
+     0,
+     352,
+     36
+    ]
+   }
+  },
+  {
+   "position": [
+    -8,
+    314,
+    46
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e8a33c",
+   "role": "glyph",
+   "tiltX": {
+    "angleRad": -0.105,
+    "pivot": [
+     0,
+     352,
+     36
+    ]
+   }
+  },
+  {
+   "position": [
+    -8,
+    322,
+    46
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e8a33c",
+   "role": "glyph",
+   "tiltX": {
+    "angleRad": -0.105,
+    "pivot": [
+     0,
+     352,
+     36
+    ]
+   }
+  },
+  {
+   "position": [
+    0,
+    274,
+    46
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e8a33c",
+   "role": "glyph",
+   "tiltX": {
+    "angleRad": -0.105,
+    "pivot": [
+     0,
+     352,
+     36
+    ]
+   }
+  },
+  {
+   "position": [
+    0,
+    282,
+    46
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e8a33c",
+   "role": "glyph",
+   "tiltX": {
+    "angleRad": -0.105,
+    "pivot": [
+     0,
+     352,
+     36
+    ]
+   }
+  },
+  {
+   "position": [
+    0,
+    290,
+    46
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e8a33c",
+   "role": "glyph",
+   "tiltX": {
+    "angleRad": -0.105,
+    "pivot": [
+     0,
+     352,
+     36
+    ]
+   }
+  },
+  {
+   "position": [
+    0,
+    298,
+    46
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e8a33c",
+   "role": "glyph",
+   "tiltX": {
+    "angleRad": -0.105,
+    "pivot": [
+     0,
+     352,
+     36
+    ]
+   }
+  },
+  {
+   "position": [
+    0,
+    306,
+    46
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e8a33c",
+   "role": "glyph",
+   "tiltX": {
+    "angleRad": -0.105,
+    "pivot": [
+     0,
+     352,
+     36
+    ]
+   }
+  },
+  {
+   "position": [
+    0,
+    314,
+    46
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e8a33c",
+   "role": "glyph",
+   "tiltX": {
+    "angleRad": -0.105,
+    "pivot": [
+     0,
+     352,
+     36
+    ]
+   }
+  },
+  {
+   "position": [
+    0,
+    322,
+    46
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e8a33c",
+   "role": "glyph",
+   "tiltX": {
+    "angleRad": -0.105,
+    "pivot": [
+     0,
+     352,
+     36
+    ]
+   }
+  },
+  {
+   "position": [
+    8,
+    274,
+    46
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e8a33c",
+   "role": "glyph",
+   "tiltX": {
+    "angleRad": -0.105,
+    "pivot": [
+     0,
+     352,
+     36
+    ]
+   }
+  },
+  {
+   "position": [
+    8,
+    282,
+    46
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e8a33c",
+   "role": "glyph",
+   "tiltX": {
+    "angleRad": -0.105,
+    "pivot": [
+     0,
+     352,
+     36
+    ]
+   }
+  },
+  {
+   "position": [
+    8,
+    290,
+    46
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e8a33c",
+   "role": "glyph",
+   "tiltX": {
+    "angleRad": -0.105,
+    "pivot": [
+     0,
+     352,
+     36
+    ]
+   }
+  },
+  {
+   "position": [
+    8,
+    298,
+    46
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e8a33c",
+   "role": "glyph",
+   "tiltX": {
+    "angleRad": -0.105,
+    "pivot": [
+     0,
+     352,
+     36
+    ]
+   }
+  },
+  {
+   "position": [
+    8,
+    306,
+    46
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e8a33c",
+   "role": "glyph",
+   "tiltX": {
+    "angleRad": -0.105,
+    "pivot": [
+     0,
+     352,
+     36
+    ]
+   }
+  },
+  {
+   "position": [
+    8,
+    314,
+    46
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e8a33c",
+   "role": "glyph",
+   "tiltX": {
+    "angleRad": -0.105,
+    "pivot": [
+     0,
+     352,
+     36
+    ]
+   }
+  },
+  {
+   "position": [
+    8,
+    322,
+    46
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e8a33c",
+   "role": "glyph",
+   "tiltX": {
+    "angleRad": -0.105,
+    "pivot": [
+     0,
+     352,
+     36
+    ]
+   }
+  },
+  {
+   "position": [
+    16,
+    274,
+    46
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e8a33c",
+   "role": "glyph",
+   "tiltX": {
+    "angleRad": -0.105,
+    "pivot": [
+     0,
+     352,
+     36
+    ]
+   }
+  },
+  {
+   "position": [
+    16,
+    282,
+    46
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e8a33c",
+   "role": "glyph",
+   "tiltX": {
+    "angleRad": -0.105,
+    "pivot": [
+     0,
+     352,
+     36
+    ]
+   }
+  },
+  {
+   "position": [
+    16,
+    290,
+    46
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e8a33c",
+   "role": "glyph",
+   "tiltX": {
+    "angleRad": -0.105,
+    "pivot": [
+     0,
+     352,
+     36
+    ]
+   }
+  },
+  {
+   "position": [
+    16,
+    298,
+    46
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e8a33c",
+   "role": "glyph",
+   "tiltX": {
+    "angleRad": -0.105,
+    "pivot": [
+     0,
+     352,
+     36
+    ]
+   }
+  },
+  {
+   "position": [
+    16,
+    306,
+    46
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e8a33c",
+   "role": "glyph",
+   "tiltX": {
+    "angleRad": -0.105,
+    "pivot": [
+     0,
+     352,
+     36
+    ]
+   }
+  },
+  {
+   "position": [
+    16,
+    314,
+    46
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e8a33c",
+   "role": "glyph",
+   "tiltX": {
+    "angleRad": -0.105,
+    "pivot": [
+     0,
+     352,
+     36
+    ]
+   }
+  },
+  {
+   "position": [
+    16,
+    322,
+    46
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e8a33c",
+   "role": "glyph",
+   "tiltX": {
+    "angleRad": -0.105,
+    "pivot": [
+     0,
+     352,
+     36
+    ]
+   }
+  },
+  {
+   "position": [
+    24,
+    274,
+    46
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e8a33c",
+   "role": "glyph",
+   "tiltX": {
+    "angleRad": -0.105,
+    "pivot": [
+     0,
+     352,
+     36
+    ]
+   }
+  },
+  {
+   "position": [
+    24,
+    282,
+    46
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e8a33c",
+   "role": "glyph",
+   "tiltX": {
+    "angleRad": -0.105,
+    "pivot": [
+     0,
+     352,
+     36
+    ]
+   }
+  },
+  {
+   "position": [
+    24,
+    290,
+    46
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e8a33c",
+   "role": "glyph",
+   "tiltX": {
+    "angleRad": -0.105,
+    "pivot": [
+     0,
+     352,
+     36
+    ]
+   }
+  },
+  {
+   "position": [
+    24,
+    298,
+    46
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e8a33c",
+   "role": "glyph",
+   "tiltX": {
+    "angleRad": -0.105,
+    "pivot": [
+     0,
+     352,
+     36
+    ]
+   }
+  },
+  {
+   "position": [
+    24,
+    306,
+    46
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e8a33c",
+   "role": "glyph",
+   "tiltX": {
+    "angleRad": -0.105,
+    "pivot": [
+     0,
+     352,
+     36
+    ]
+   }
+  },
+  {
+   "position": [
+    24,
+    314,
+    46
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e8a33c",
+   "role": "glyph",
+   "tiltX": {
+    "angleRad": -0.105,
+    "pivot": [
+     0,
+     352,
+     36
+    ]
+   }
+  },
+  {
+   "position": [
+    24,
+    322,
+    46
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#e8a33c",
+   "role": "glyph",
+   "tiltX": {
+    "angleRad": -0.105,
+    "pivot": [
+     0,
+     352,
+     36
+    ]
+   }
+  },
+  {
+   "position": [
+    -28,
+    272,
+    31
+   ],
+   "size": [
+    8,
+    8,
+    18
+   ],
+   "material": "#3c3d42",
+   "role": "metalDark"
+  },
+  {
+   "position": [
+    28,
+    272,
+    31
+   ],
+   "size": [
+    8,
+    8,
+    18
+   ],
+   "material": "#3c3d42",
+   "role": "metalDark"
+  },
+  {
+   "position": [
+    0,
+    414,
+    0
+   ],
+   "size": [
+    176,
+    20,
+    48
+   ],
+   "material": "#26346a",
+   "role": "trim"
+  },
+  {
+   "position": [
+    -56,
+    428,
+    0
+   ],
+   "size": [
+    24,
+    8,
+    24
+   ],
+   "material": "#8b8e94",
+   "role": "metal"
+  },
+  {
+   "position": [
+    0,
+    428,
+    0
+   ],
+   "size": [
+    24,
+    8,
+    24
+   ],
+   "material": "#8b8e94",
+   "role": "metal"
+  },
+  {
+   "position": [
+    56,
+    428,
+    0
+   ],
+   "size": [
+    24,
+    8,
+    24
+   ],
+   "material": "#8b8e94",
+   "role": "metal"
+  },
+  {
+   "position": [
+    -58,
+    456,
+    -2
+   ],
+   "size": [
+    4,
+    48,
+    4
+   ],
+   "material": "#8b8e94",
+   "role": "metal"
+  },
+  {
+   "position": [
+    58,
+    492,
+    -2
+   ],
+   "size": [
+    4,
+    120,
+    4
+   ],
+   "material": "#8b8e94",
+   "role": "metal"
+  },
+  {
+   "position": [
+    0,
+    324,
+    -64
+   ],
+   "size": [
+    160,
+    128,
+    52
+   ],
+   "material": "#8b8e94",
+   "role": "metal"
+  },
+  {
+   "position": [
+    0,
+    396,
+    -60
+   ],
+   "size": [
+    152,
+    16,
+    44
+   ],
+   "material": "#8b8e94",
+   "role": "metal"
+  },
+  {
+   "position": [
+    0,
+    252,
+    -60
+   ],
+   "size": [
+    152,
+    16,
+    44
+   ],
+   "material": "#8b8e94",
+   "role": "metal"
+  },
+  {
+   "position": [
+    0,
+    408,
+    -64
+   ],
+   "size": [
+    112,
+    8,
+    28
+   ],
+   "material": "#3c3d42",
+   "role": "metalDark"
+  },
+  {
+   "position": [
+    0,
+    266,
+    -30
+   ],
+   "size": [
+    80,
+    28,
+    16
+   ],
+   "material": "#3c3d42",
+   "role": "metalDark"
+  },
+  {
+   "position": [
+    68,
+    242,
+    -60
+   ],
+   "size": [
+    16,
+    4,
+    20
+   ],
+   "material": "#3c3d42",
+   "role": "metalDark"
+  },
+  {
+   "position": [
+    -68,
+    242,
+    -60
+   ],
+   "size": [
+    16,
+    4,
+    20
+   ],
+   "material": "#3c3d42",
+   "role": "metalDark"
+  },
+  {
+   "position": [
+    -48,
+    344,
+    -92
+   ],
+   "size": [
+    48,
+    72,
+    4
+   ],
+   "material": "#c6c9ce",
+   "role": "secondary"
+  },
+  {
+   "position": [
+    40,
+    302,
+    -92
+   ],
+   "size": [
+    64,
+    4,
+    4
+   ],
+   "material": "#3c3d42",
+   "role": "metalDark"
+  },
+  {
+   "position": [
+    40,
+    310,
+    -92
+   ],
+   "size": [
+    64,
+    4,
+    4
+   ],
+   "material": "#3c3d42",
+   "role": "metalDark"
+  },
+  {
+   "position": [
+    40,
+    318,
+    -92
+   ],
+   "size": [
+    64,
+    4,
+    4
+   ],
+   "material": "#3c3d42",
+   "role": "metalDark"
+  },
+  {
+   "position": [
+    40,
+    326,
+    -92
+   ],
+   "size": [
+    64,
+    4,
+    4
+   ],
+   "material": "#3c3d42",
+   "role": "metalDark"
+  },
+  {
+   "position": [
+    -8,
+    284,
+    -92
+   ],
+   "size": [
+    16,
+    16,
+    4
+   ],
+   "material": "#2f86f5",
+   "role": "glowEdge"
+  },
+  {
+   "position": [
+    40,
+    358,
+    -92
+   ],
+   "size": [
+    64,
+    36,
+    4
+   ],
+   "material": "#c6c9ce",
+   "role": "secondary"
+  },
+  {
+   "position": [
+    66,
+    266,
+    -92
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#c4581c",
+   "role": "tertiary"
+  },
+  {
+   "position": [
+    66,
+    274,
+    -92
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#c4581c",
+   "role": "tertiary"
+  },
+  {
+   "position": [
+    66,
+    282,
+    -92
+   ],
+   "size": [
+    4,
+    4,
+    4
+   ],
+   "material": "#c4581c",
+   "role": "tertiary"
+  },
+  {
+   "position": [
+    -52,
+    272,
+    -92
+   ],
+   "size": [
+    40,
+    8,
+    4
+   ],
+   "material": "#3c3d42",
+   "role": "metalDark"
+  },
+  {
+   "position": [
+    82,
+    326,
+    -62
+   ],
+   "size": [
+    4,
+    4,
+    24
+   ],
+   "material": "#3c3d42",
+   "role": "metalDark"
+  },
+  {
+   "position": [
+    82,
+    334,
+    -62
+   ],
+   "size": [
+    4,
+    4,
+    24
+   ],
+   "material": "#3c3d42",
+   "role": "metalDark"
+  },
+  {
+   "position": [
+    82,
+    342,
+    -62
+   ],
+   "size": [
+    4,
+    4,
+    24
+   ],
+   "material": "#3c3d42",
+   "role": "metalDark"
+  },
+  {
+   "position": [
+    -82,
+    326,
+    -62
+   ],
+   "size": [
+    4,
+    4,
+    24
+   ],
+   "material": "#3c3d42",
+   "role": "metalDark"
+  },
+  {
+   "position": [
+    -82,
+    334,
+    -62
+   ],
+   "size": [
+    4,
+    4,
+    24
+   ],
+   "material": "#3c3d42",
+   "role": "metalDark"
+  },
+  {
+   "position": [
+    -82,
+    342,
+    -62
+   ],
+   "size": [
+    4,
+    4,
+    24
+   ],
+   "material": "#3c3d42",
+   "role": "metalDark"
+  },
+  {
+   "position": [
+    68,
+    230,
+    -62
+   ],
+   "size": [
+    8,
+    20,
+    8
+   ],
+   "material": "#c4581c",
+   "role": "tertiary"
+  },
+  {
+   "position": [
+    106,
+    224,
+    -62
+   ],
+   "size": [
+    68,
+    8,
+    8
+   ],
+   "material": "#c4581c",
+   "role": "tertiary"
+  },
+  {
+   "position": [
+    136,
+    224,
+    -48
+   ],
+   "size": [
+    8,
+    8,
+    20
+   ],
+   "material": "#c4581c",
+   "role": "tertiary"
+  },
+  {
+   "position": [
+    136,
+    202,
+    -34
+   ],
+   "size": [
+    8,
+    52,
+    8
+   ],
+   "material": "#c4581c",
+   "role": "tertiary"
+  },
+  {
+   "position": [
+    136,
+    94,
+    -34
+   ],
+   "size": [
+    8,
+    84,
+    8
+   ],
+   "material": "#c4581c",
+   "role": "tertiary"
+  },
+  {
+   "position": [
+    68,
+    226,
+    -70
+   ],
+   "size": [
+    8,
+    28,
+    8
+   ],
+   "material": "#2f86f5",
+   "role": "glowEdge"
+  },
+  {
+   "position": [
+    110,
+    216,
+    -70
+   ],
+   "size": [
+    76,
+    8,
+    8
+   ],
+   "material": "#2f86f5",
+   "role": "glowEdge"
+  },
+  {
+   "position": [
+    144,
+    216,
+    -52
+   ],
+   "size": [
+    8,
+    8,
+    28
+   ],
+   "material": "#2f86f5",
+   "role": "glowEdge"
+  },
+  {
+   "position": [
+    144,
+    198,
+    -34
+   ],
+   "size": [
+    8,
+    44,
+    8
+   ],
+   "material": "#2f86f5",
+   "role": "glowEdge"
+  },
+  {
+   "position": [
+    144,
+    94,
+    -34
+   ],
+   "size": [
+    8,
+    84,
+    8
+   ],
+   "material": "#2f86f5",
+   "role": "glowEdge"
+  },
+  {
+   "position": [
+    -68,
+    230,
+    -62
+   ],
+   "size": [
+    8,
+    20,
+    8
+   ],
+   "material": "#c4581c",
+   "role": "tertiary"
+  },
+  {
+   "position": [
+    -106,
+    224,
+    -62
+   ],
+   "size": [
+    68,
+    8,
+    8
+   ],
+   "material": "#c4581c",
+   "role": "tertiary"
+  },
+  {
+   "position": [
+    -136,
+    224,
+    -48
+   ],
+   "size": [
+    8,
+    8,
+    20
+   ],
+   "material": "#c4581c",
+   "role": "tertiary"
+  },
+  {
+   "position": [
+    -136,
+    202,
+    -34
+   ],
+   "size": [
+    8,
+    52,
+    8
+   ],
+   "material": "#c4581c",
+   "role": "tertiary"
+  },
+  {
+   "position": [
+    -136,
+    94,
+    -34
+   ],
+   "size": [
+    8,
+    84,
+    8
+   ],
+   "material": "#c4581c",
+   "role": "tertiary"
+  },
+  {
+   "position": [
+    -68,
+    226,
+    -70
+   ],
+   "size": [
+    8,
+    28,
+    8
+   ],
+   "material": "#2f86f5",
+   "role": "glowEdge"
+  },
+  {
+   "position": [
+    -110,
+    216,
+    -70
+   ],
+   "size": [
+    76,
+    8,
+    8
+   ],
+   "material": "#2f86f5",
+   "role": "glowEdge"
+  },
+  {
+   "position": [
+    -144,
+    216,
+    -52
+   ],
+   "size": [
+    8,
+    8,
+    28
+   ],
+   "material": "#2f86f5",
+   "role": "glowEdge"
+  },
+  {
+   "position": [
+    -144,
+    198,
+    -34
+   ],
+   "size": [
+    8,
+    44,
+    8
+   ],
+   "material": "#2f86f5",
+   "role": "glowEdge"
+  },
+  {
+   "position": [
+    -144,
+    94,
+    -34
+   ],
+   "size": [
+    8,
+    84,
+    8
+   ],
+   "material": "#2f86f5",
+   "role": "glowEdge"
+  },
+  {
+   "position": [
+    72,
+    240,
+    0
+   ],
+   "size": [
+    16,
+    8,
+    16
+   ],
+   "material": "#8b8e94",
+   "role": "metal"
+  },
+  {
+   "position": [
+    72,
+    234,
+    0
+   ],
+   "size": [
+    8,
+    4,
+    8
+   ],
+   "material": "#3c3d42",
+   "role": "metalDark"
+  },
+  {
+   "position": [
+    -72,
+    240,
+    0
+   ],
+   "size": [
+    16,
+    8,
+    16
+   ],
+   "material": "#8b8e94",
+   "role": "metal"
+  },
+  {
+   "position": [
+    -72,
+    234,
+    0
+   ],
+   "size": [
+    8,
+    4,
+    8
+   ],
+   "material": "#3c3d42",
+   "role": "metalDark"
+  },
+  {
+   "position": [
+    118,
+    206,
+    30.5
+   ],
+   "size": [
+    4,
+    236,
+    1
+   ],
+   "material": "#c6c9ce",
+   "role": "secondary"
+  },
+  {
+   "position": [
+    118,
+    206,
+    -30.5
+   ],
+   "size": [
+    4,
+    236,
+    1
+   ],
+   "material": "#c6c9ce",
+   "role": "secondary"
+  },
+  {
+   "position": [
+    166,
+    206,
+    30.5
+   ],
+   "size": [
+    4,
+    236,
+    1
+   ],
+   "material": "#c6c9ce",
+   "role": "secondary"
+  },
+  {
+   "position": [
+    166,
+    206,
+    -30.5
+   ],
+   "size": [
+    4,
+    236,
+    1
+   ],
+   "material": "#c6c9ce",
+   "role": "secondary"
+  },
+  {
+   "position": [
+    111.5,
+    166,
+    -20
+   ],
+   "size": [
+    1,
+    156,
+    4
+   ],
+   "material": "#c6c9ce",
+   "role": "secondary"
+  },
+  {
+   "position": [
+    111.5,
+    306,
+    -20
+   ],
+   "size": [
+    1,
+    36,
+    4
+   ],
+   "material": "#c6c9ce",
+   "role": "secondary"
+  },
+  {
+   "position": [
+    172.5,
+    166,
+    -20
+   ],
+   "size": [
+    1,
+    156,
+    4
+   ],
+   "material": "#c6c9ce",
+   "role": "secondary"
+  },
+  {
+   "position": [
+    172.5,
+    306,
+    -20
+   ],
+   "size": [
+    1,
+    36,
+    4
+   ],
+   "material": "#c6c9ce",
+   "role": "secondary"
+  },
+  {
+   "position": [
+    111.5,
+    166,
+    20
+   ],
+   "size": [
+    1,
+    156,
+    4
+   ],
+   "material": "#c6c9ce",
+   "role": "secondary"
+  },
+  {
+   "position": [
+    111.5,
+    306,
+    20
+   ],
+   "size": [
+    1,
+    36,
+    4
+   ],
+   "material": "#c6c9ce",
+   "role": "secondary"
+  },
+  {
+   "position": [
+    172.5,
+    166,
+    20
+   ],
+   "size": [
+    1,
+    156,
+    4
+   ],
+   "material": "#c6c9ce",
+   "role": "secondary"
+  },
+  {
+   "position": [
+    172.5,
+    306,
+    20
+   ],
+   "size": [
+    1,
+    36,
+    4
+   ],
+   "material": "#c6c9ce",
+   "role": "secondary"
+  },
+  {
+   "position": [
+    -118,
+    206,
+    30.5
+   ],
+   "size": [
+    4,
+    236,
+    1
+   ],
+   "material": "#c6c9ce",
+   "role": "secondary"
+  },
+  {
+   "position": [
+    -118,
+    206,
+    -30.5
+   ],
+   "size": [
+    4,
+    236,
+    1
+   ],
+   "material": "#c6c9ce",
+   "role": "secondary"
+  },
+  {
+   "position": [
+    -166,
+    206,
+    30.5
+   ],
+   "size": [
+    4,
+    236,
+    1
+   ],
+   "material": "#c6c9ce",
+   "role": "secondary"
+  },
+  {
+   "position": [
+    -166,
+    206,
+    -30.5
+   ],
+   "size": [
+    4,
+    236,
+    1
+   ],
+   "material": "#c6c9ce",
+   "role": "secondary"
+  },
+  {
+   "position": [
+    -111.5,
+    166,
+    -20
+   ],
+   "size": [
+    1,
+    156,
+    4
+   ],
+   "material": "#c6c9ce",
+   "role": "secondary"
+  },
+  {
+   "position": [
+    -111.5,
+    306,
+    -20
+   ],
+   "size": [
+    1,
+    36,
+    4
+   ],
+   "material": "#c6c9ce",
+   "role": "secondary"
+  },
+  {
+   "position": [
+    -172.5,
+    166,
+    -20
+   ],
+   "size": [
+    1,
+    156,
+    4
+   ],
+   "material": "#c6c9ce",
+   "role": "secondary"
+  },
+  {
+   "position": [
+    -172.5,
+    306,
+    -20
+   ],
+   "size": [
+    1,
+    36,
+    4
+   ],
+   "material": "#c6c9ce",
+   "role": "secondary"
+  },
+  {
+   "position": [
+    -111.5,
+    166,
+    20
+   ],
+   "size": [
+    1,
+    156,
+    4
+   ],
+   "material": "#c6c9ce",
+   "role": "secondary"
+  },
+  {
+   "position": [
+    -111.5,
+    306,
+    20
+   ],
+   "size": [
+    1,
+    36,
+    4
+   ],
+   "material": "#c6c9ce",
+   "role": "secondary"
+  },
+  {
+   "position": [
+    -172.5,
+    166,
+    20
+   ],
+   "size": [
+    1,
+    156,
+    4
+   ],
+   "material": "#c6c9ce",
+   "role": "secondary"
+  },
+  {
+   "position": [
+    -172.5,
+    306,
+    20
+   ],
+   "size": [
+    1,
+    36,
+    4
+   ],
+   "material": "#c6c9ce",
+   "role": "secondary"
+  },
+  {
+   "position": [
+    -58,
+    386,
+    38.5
+   ],
+   "size": [
+    4,
+    36,
+    1
+   ],
+   "material": "#c6c9ce",
+   "role": "secondary"
+  },
+  {
+   "position": [
+    -170,
+    386,
+    38.5
+   ],
+   "size": [
+    4,
+    36,
+    1
+   ],
+   "material": "#1c2633",
+   "role": "visor"
+  },
+  {
+   "position": [
+    -170,
+    386,
+    -38.5
+   ],
+   "size": [
+    4,
+    36,
+    1
+   ],
+   "material": "#1c2633",
+   "role": "visor"
+  },
+  {
+   "position": [
+    -170,
+    404.5,
+    0
+   ],
+   "size": [
+    4,
+    1,
+    76
+   ],
+   "material": "#1c2633",
+   "role": "visor"
+  },
+  {
+   "position": [
+    -54,
+    266,
+    22.5
+   ],
+   "size": [
+    4,
+    44,
+    1
+   ],
+   "material": "#7a2418",
+   "role": "dark"
+  },
+  {
+   "position": [
+    -54,
+    266,
+    -22.5
+   ],
+   "size": [
+    4,
+    44,
+    1
+   ],
+   "material": "#7a2418",
+   "role": "dark"
+  },
+  {
+   "position": [
+    58,
+    386,
+    38.5
+   ],
+   "size": [
+    4,
+    36,
+    1
+   ],
+   "material": "#c6c9ce",
+   "role": "secondary"
+  },
+  {
+   "position": [
+    170,
+    386,
+    38.5
+   ],
+   "size": [
+    4,
+    36,
+    1
+   ],
+   "material": "#1c2633",
+   "role": "visor"
+  },
+  {
+   "position": [
+    170,
+    386,
+    -38.5
+   ],
+   "size": [
+    4,
+    36,
+    1
+   ],
+   "material": "#1c2633",
+   "role": "visor"
+  },
+  {
+   "position": [
+    170,
+    404.5,
+    0
+   ],
+   "size": [
+    4,
+    1,
+    76
+   ],
+   "material": "#1c2633",
+   "role": "visor"
+  },
+  {
+   "position": [
+    54,
+    266,
+    22.5
+   ],
+   "size": [
+    4,
+    44,
+    1
+   ],
+   "material": "#7a2418",
+   "role": "dark"
+  },
+  {
+   "position": [
+    54,
+    266,
+    -22.5
+   ],
+   "size": [
+    4,
+    44,
+    1
+   ],
+   "material": "#7a2418",
+   "role": "dark"
+  },
+  {
+   "position": [
+    142,
+    70,
+    0
+   ],
+   "size": [
+    60,
+    36,
+    60
+   ],
+   "material": "#c4581c",
+   "role": "tertiary"
+  },
+  {
+   "position": [
+    142,
+    48,
+    0
+   ],
+   "size": [
+    68,
+    8,
+    68
+   ],
+   "material": "#1c2633",
+   "role": "visor"
+  },
+  {
+   "position": [
+    142,
+    28,
+    0
+   ],
+   "size": [
+    76,
+    32,
+    76
+   ],
+   "material": "#26346a",
+   "role": "trim"
+  },
+  {
+   "position": [
+    142,
+    6,
+    0
+   ],
+   "size": [
+    96,
+    12,
+    96
+   ],
+   "material": "#c6c9ce",
+   "role": "secondary"
+  },
+  {
+   "position": [
+    142,
+    18,
+    42
+   ],
+   "size": [
+    20,
+    12,
+    8
+   ],
+   "material": "#c4581c",
+   "role": "tertiary"
+  },
+  {
+   "position": [
+    -142,
+    70,
+    0
+   ],
+   "size": [
+    60,
+    36,
+    60
+   ],
+   "material": "#c4581c",
+   "role": "tertiary"
+  },
+  {
+   "position": [
+    -142,
+    48,
+    0
+   ],
+   "size": [
+    68,
+    8,
+    68
+   ],
+   "material": "#1c2633",
+   "role": "visor"
+  },
+  {
+   "position": [
+    -142,
+    28,
+    0
+   ],
+   "size": [
+    76,
+    32,
+    76
+   ],
+   "material": "#26346a",
+   "role": "trim"
+  },
+  {
+   "position": [
+    -142,
+    6,
+    0
+   ],
+   "size": [
+    96,
+    12,
+    96
+   ],
+   "material": "#c6c9ce",
+   "role": "secondary"
+  },
+  {
+   "position": [
+    -142,
+    18,
+    42
+   ],
+   "size": [
+    20,
+    12,
+    8
+   ],
+   "material": "#c4581c",
+   "role": "tertiary"
+  }
+ ]
+}

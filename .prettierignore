@@ -10,3 +10,10 @@ package-lock.json
 .agents/
 openspec/changes/
 openspec/specs/
+
+# The visual spec's data files are generated on another machine and are the
+# byte-for-byte source for a copy kept inside `web`. Reformatting them here
+# would change 39 KB of bytes without changing a single value, and would break
+# that copy's test for a reason that has nothing to do with the game.
+# The briefs themselves are NOT ignored — they are prose and stay formatted.
+docs/visual-spec/data/
