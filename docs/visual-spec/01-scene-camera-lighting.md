@@ -16,7 +16,11 @@ lights; the camera, its limits and the framing are still built and tested now.
 
 ## Decisions (final)
 
-1. Start pose: camera (34, 22, 86) looking at (0, 13, 14), vertical field of view 40°.
+1. Start pose: camera (0, 17.5, 123) looking at (0, 32, 8.5), vertical field of view 40°. **Changed 2026-12-05**,
+   once the gate was standing and could be seen at the original three-quarter pose of (34, 22, 86) → (0, 13, 14):
+   front-on, the gate reads as a gate and the opening reads as a way through, which is what a player has to
+   understand before anything else on the page means anything. Reasoning in `docs/handoff/decisions.md`. **Every
+   screenshot this brief ships was captured at the original pose** — see the note under "How to check the rebuild".
 2. The camera never moves on its own: not at round start, not when agents arrive, not on selection or reset.
 3. No fog, sky, horizon line, environment map, textures, models, shadows, bloom or other post-processing.
 4. Glowing parts (added in later changes) use flat unlit colours that skip tone mapping; the renderer must allow this.
@@ -58,9 +62,9 @@ lights; the camera, its limits and the framing are still built and tested now.
 | Type                         | perspective                                                                  |
 | Vertical field of view       | 40°                                                                          |
 | Near / far                   | 0.1 / 1000 (far grows to max(1000, distance × 1.5) if the camera is far out) |
-| Position                     | (34, 22, 86)                                                                 |
-| Target                       | (0, 13, 14)                                                                  |
-| Start distance / polar angle | ≈ 80.1 / ≈ 83.6° (front-right, just above horizontal)                        |
+| Position                     | (0, 17.5, 123)                                                               |
+| Target                       | (0, 32, 8.5)                                                                 |
+| Start distance / polar angle | ≈ 115.4 / ≈ 97.2° (square on, azimuth 0, looking slightly up)                |
 | Up / zoom                    | (0, 1, 0) / 1                                                                |
 
 Create the camera and the controls with the final pose and target from the first frame, so no frame looks at the
@@ -113,6 +117,8 @@ no fog, sky, horizon, environment map, shadows or post-processing.
 - WHEN the player opens the game page
 - THEN the 3D view fills the window on a flat #14171f background with no scroll bars
 - AND the camera is at the start pose, field of view 40°
+- AND that pose is square on to the gate, looking slightly up at it, so the gate is seen from the front and not at
+  an angle
 
 #### Scenario: Unlit colours stay exact
 
@@ -194,9 +200,15 @@ on the sides, never the proportions of the scene.
 
 At a 1440 × 900 window, start pose, compare with the screenshots in `docs/visual-spec/img/`:
 
+**Every screenshot here was captured at the original start pose, (34, 22, 86) → (0, 13, 14), which decision 1
+replaced on 2026-12-05.** They remain the evidence for everything that does not depend on where the camera is —
+the background, the limits, the light direction, the glow colours — and they are **not** a picture of the opening
+frame any more. Nobody can re-capture them from this repo, so they are labelled rather than replaced.
+
 1. Background: #14171f in every corner, no scroll bars.
-2. Framing: once the gate exists, the pillar bases and the cut at the top edge match `01-first-load.png`. Before
-   that, check the camera pose and target numerically.
+2. Framing: the gate is seen square on, both pillars standing on the grid with a line through each pillar's centre,
+   the whole beam in frame above them, and the portal filling the opening. `01-first-load.png` shows the original
+   pose, where the beam was cut by the top edge.
 3. Limits: pushed to each limit, the camera stops at the same views as `02-limit-closest.png` to
    `07-limit-pan-edge.png`; it can never go below the floor or past the pan circle.
 4. Light direction (once the gate exists): front and right faces brightest, left faces darker, undersides darkest,

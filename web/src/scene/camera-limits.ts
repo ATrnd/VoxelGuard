@@ -17,9 +17,19 @@ import { clamp } from '../shared/index';
 export const VOXEL_SIZE = 0.16;
 export const GATE_HEIGHT = 67.2;
 
-/** The start pose: the camera's position, and the point it looks at. */
-export const START_CAMERA_POSITION = { x: 34, y: 22, z: 86 } as const;
-export const START_TARGET = { x: 0, y: 13, z: 14 } as const;
+/**
+ * The start pose: the camera's position, and the point it looks at.
+ *
+ * Square on to the gate and looking slightly up at it — distance ≈ 115.41,
+ * polar ≈ 97.22°, azimuth 0. Decided by hand on 2026-12-05 once the gate was
+ * standing: front-on, the gate reads as a gate and the opening reads as a way
+ * through, which is what a player has to understand before anything else on
+ * the page means anything. The brief's original three-quarter pose
+ * — `(34, 22, 86)` → `(0, 13, 14)` — is the better photograph of the model and
+ * the worse first frame. `docs/handoff/decisions.md` has the reasoning.
+ */
+export const START_CAMERA_POSITION = { x: 0, y: 17.5, z: 123 } as const;
+export const START_TARGET = { x: 0, y: 32, z: 8.5 } as const;
 
 /** Vertical field of view, in degrees. */
 export const FIELD_OF_VIEW = 40;

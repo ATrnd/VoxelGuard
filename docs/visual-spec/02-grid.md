@@ -174,7 +174,9 @@ The grid SHALL NOT animate or react to game events, and SHALL never draw over ob
 
 First, the automated half: the three-free module's tests (decision 7) must pass, including an intensity of 0.3375 × the line colour at a line centre at the origin.
 
-Then by hand, at a 1440 × 900 window, start pose (34, 22, 86) → (0, 13, 14), fov 40, pointer off the canvas. Compare with `img/02-grid-start.png` (it also shows the gate; ignore it until the gate is built).
+Then by hand, at a 1440 × 900 window, start pose, fov 40, pointer off the canvas. Compare with `img/02-grid-start.png`.
+
+**That screenshot was captured at the original start pose, (34, 22, 86) → (0, 13, 14), which spec 01's decision 1 replaced on 2026-12-05 with a front view.** It is still the evidence for the grid's spacing, brightness, glow pool and fade — none of which depend on where the camera is — and it is no longer a picture of the opening frame.
 
 **Pixel ratio.** The screenshots were taken at pixel ratio 1. A Retina screen renders at the 1.5 cap, where distant lines look about a third thinner and crisper. Provide a dev-only way to force pixel ratio 1 for this comparison (for example a query flag that only exists in development), or compare at 1.5 and expect thinner distant lines.
 

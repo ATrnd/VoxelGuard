@@ -246,8 +246,14 @@ Pin these in a three-free module (as with the grid and camera limits):
 
 ## How to check the rebuild (by hand)
 
-At 1440 × 900, pixel ratio 1, start pose (34, 22, 86) → (0, 13, 14), fov 40. This round also covers the checks
-deferred from specs 01 and 02.
+At 1440 × 900, pixel ratio 1, start pose, fov 40. This round also covers the checks deferred from specs 01 and 02.
+
+**The six screenshots this brief ships were captured at the original start pose, (34, 22, 86) → (0, 13, 14),
+which spec 01's decision 1 replaced on 2026-12-05 with a front view: camera (0, 17.5, 123) looking at
+(0, 32, 8.5).** They remain the evidence for the gate's silhouette, parts, colours, hover state and portal — the
+front, side, foot close-up, hover and round views are all orbit views and unaffected — but `03-gate-start.png` is
+no longer a picture of the opening frame. The checks below were made at the original pose, which is why this
+change came before the pose moved.
 
 1. **Framing.** Compare with `03-gate-start.png` and `01-first-load.png`: the top beam is cut by the top edge in the
    same place; the navy beam ends show at the top corners; the slabs sit at the same height on screen.

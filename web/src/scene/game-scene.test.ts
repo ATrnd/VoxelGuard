@@ -30,7 +30,7 @@ const START_FRAME = {
   targetX: START_TARGET.x,
   targetY: START_TARGET.y,
   targetZ: START_TARGET.z,
-  distance: 80.131,
+  distance: 115.414,
 } as const;
 
 describe('the background colour', () => {
@@ -48,7 +48,7 @@ describe('the limits for one frame', () => {
     expect(limits.targetZ).toBe(START_TARGET.z);
     expect(limits.far).toBe(1000);
     // The floor already binds tighter than 115° from here.
-    expect(radiansToDegrees(limits.maxPolarAngle)).toBeCloseTo(98.6, 1);
+    expect(radiansToDegrees(limits.maxPolarAngle)).toBeCloseTo(105.6, 1);
   });
 
   it('changes nothing at all for a frame that is inside every limit', () => {
@@ -87,8 +87,8 @@ describe('the limits for one frame', () => {
   });
 
   it("never returns a polar limit past the brief's 115°", () => {
-    for (const targetY of [0, 1, 13, 40, GATE_HEIGHT]) {
-      for (const distance of [MIN_DISTANCE, 80.131, MAX_DISTANCE]) {
+    for (const targetY of [0, 1, 13, 32, 40, GATE_HEIGHT]) {
+      for (const distance of [MIN_DISTANCE, 115.414, MAX_DISTANCE]) {
         expect(
           cameraFrameLimits({ targetX: 0, targetY, targetZ: 0, distance }).maxPolarAngle,
         ).toBeLessThanOrEqual(MAX_POLAR_ANGLE);

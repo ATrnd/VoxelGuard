@@ -39,31 +39,54 @@ function cameraHeightAt(targetY: number, distance: number, polarAngle: number): 
 
 describe('the start pose', () => {
   it('is the distance and polar angle the brief states', () => {
-    // The brief gives position, target, distance ≈ 80.1 and polar ≈ 83.6°. The
+    // The brief gives position, target, distance ≈ 115.4 and polar ≈ 97.2°. The
     // first two imply the second two, so this is a check that the four numbers
     // in the brief agree with each other, not just that we copied them.
-    expect(distanceBetween(START_CAMERA_POSITION, START_TARGET)).toBeCloseTo(80.1, 1);
+    expect(distanceBetween(START_CAMERA_POSITION, START_TARGET)).toBeCloseTo(115.4, 1);
     expect(radiansToDegrees(polarAngleBetween(START_CAMERA_POSITION, START_TARGET))).toBeCloseTo(
-      83.6,
+      97.2,
       1,
     );
   });
 
-  it('is front-right and above the horizontal', () => {
-    // Front-right: positive x and z from the target. Above horizontal: the
-    // polar angle is under 90°.
-    expect(START_CAMERA_POSITION.x).toBeGreaterThan(START_TARGET.x);
+  it('is square on to the gate and looking slightly up', () => {
+    // Square on: the camera is on the gate's centre line, so the azimuth is 0
+    // and the gate is seen from the front rather than at an angle. Looking up:
+    // the polar angle is over 90°, because the camera sits below the point it
+    // looks at — the beam is 67 units above the floor.
+    expect(START_CAMERA_POSITION.x).toBe(START_TARGET.x);
+    expect(START_CAMERA_POSITION.x).toBe(0);
     expect(START_CAMERA_POSITION.z).toBeGreaterThan(START_TARGET.z);
-    expect(polarAngleBetween(START_CAMERA_POSITION, START_TARGET)).toBeLessThan(
+    expect(START_CAMERA_POSITION.y).toBeLessThan(START_TARGET.y);
+    expect(polarAngleBetween(START_CAMERA_POSITION, START_TARGET)).toBeGreaterThan(
       degreesToRadians(90),
     );
+  });
+
+  it('sits inside every limit, so no frame snaps it back', () => {
+    const distance = distanceBetween(START_CAMERA_POSITION, START_TARGET);
+    const polar = polarAngleBetween(START_CAMERA_POSITION, START_TARGET);
+
+    // A start pose outside a limit would be pulled in on the first frame, and
+    // the pose the brief records would silently not be the one a player sees.
+    // Each of the five is probed against the constant that binds it.
+    expect(distance).toBeGreaterThanOrEqual(MIN_DISTANCE);
+    expect(distance).toBeLessThanOrEqual(MAX_DISTANCE);
+    expect(polar).toBeLessThan(MAX_POLAR_ANGLE);
+    expect(polar).toBeLessThan(allowedMaxPolarAngle(START_TARGET.y, distance));
+    expect(START_CAMERA_POSITION.y).toBeGreaterThan(CAMERA_FLOOR_Y);
+    expect(clampPanTarget(START_TARGET.x, START_TARGET.z)).toEqual({
+      x: START_TARGET.x,
+      z: START_TARGET.z,
+    });
+    expect(clampTargetHeight(START_TARGET.y)).toBe(START_TARGET.y);
   });
 });
 
 describe('the height floor', () => {
   it('stops the camera exactly on the floor when the floor is what binds', () => {
-    const targetY = 13;
-    const distance = 80.1;
+    const targetY = 32;
+    const distance = 115.4;
 
     const angle = allowedMaxPolarAngle(targetY, distance);
 
@@ -71,11 +94,14 @@ describe('the height floor', () => {
   });
 
   it('outranks the 115° limit, and is tighter than it at the start pose', () => {
-    const angle = allowedMaxPolarAngle(START_TARGET.y, 80.1);
+    const angle = allowedMaxPolarAngle(
+      START_TARGET.y,
+      distanceBetween(START_CAMERA_POSITION, START_TARGET),
+    );
 
-    // ≈ 98.6°: acos((1 − 13) / 80.1). The brief's 115° would put the camera
+    // ≈ 105.6°: acos((1 − 32) / 115.41). The brief's 115° would put the camera
     // below the floor from here, so the floor has to win.
-    expect(radiansToDegrees(angle)).toBeCloseTo(98.6, 1);
+    expect(radiansToDegrees(angle)).toBeCloseTo(105.6, 1);
     expect(angle).toBeLessThan(MAX_POLAR_ANGLE);
   });
 
@@ -95,8 +121,8 @@ describe('the height floor', () => {
   });
 
   it("stays inside the brief's two bounds at every height and distance", () => {
-    for (const targetY of [0, 0.5, 1, 13, 33.6, GATE_HEIGHT]) {
-      for (const distance of [MIN_DISTANCE, 50, 80.1, 200, MAX_DISTANCE]) {
+    for (const targetY of [0, 0.5, 1, 13, 32, 33.6, GATE_HEIGHT]) {
+      for (const distance of [MIN_DISTANCE, 50, 80.1, 115.4, 200, MAX_DISTANCE]) {
         const angle = allowedMaxPolarAngle(targetY, distance);
 
         expect(angle).toBeGreaterThanOrEqual(MIN_POLAR_ANGLE);
@@ -121,7 +147,7 @@ describe('the height floor', () => {
 describe('the pan circle', () => {
   it('leaves a focus point inside it alone', () => {
     expect(clampPanTarget(10, 20)).toEqual({ x: 10, z: 20 });
-    expect(clampPanTarget(START_TARGET.x, START_TARGET.z)).toEqual({ x: 0, z: 14 });
+    expect(clampPanTarget(START_TARGET.x, START_TARGET.z)).toEqual({ x: 0, z: 8.5 });
   });
 
   it('leaves a focus point exactly on the circle alone', () => {

@@ -32,7 +32,7 @@ import {
 const WIDTH = 1440;
 const HEIGHT = 900;
 
-/** The brief's start pose: (34, 22, 86) looking at (0, 13, 14), 40° vertical. */
+/** The brief's start pose: (0, 17.5, 123) looking at (0, 32, 8.5), 40° vertical. */
 function startCamera(): PerspectiveCamera {
   const camera = new PerspectiveCamera(FIELD_OF_VIEW, WIDTH / HEIGHT, NEAR_PLANE, 1000);
   camera.position.set(START_CAMERA_POSITION.x, START_CAMERA_POSITION.y, START_CAMERA_POSITION.z);
@@ -126,7 +126,7 @@ function harness(initial: GateState = 'free'): Harness {
 const OPENING = { x: WIDTH / 2, y: HEIGHT / 2 } as const;
 /** The bottom-left corner: floor and background, well clear of the gate. */
 const EMPTY = { x: 8, y: HEIGHT - 8 } as const;
-/** The top-left corner: sky above and beyond the beam's far tip. */
+/** The top-left corner: sky, clear above the beam. */
 const PAST_THE_BEAM = { x: 8, y: 8 } as const;
 
 describe('the collider', () => {
