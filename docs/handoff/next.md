@@ -54,33 +54,31 @@ change. What it does not settle is the round trip — a present function can
 still refuse or answer a shape we misread — and that is what
 `age-proof-browser`'s last section is for.
 
-## 2. `age-anchor-visibility`
+## 2. `age-anchor-visibility` — **archived on 2026-12-05**
 
-**Small, server-only, and deferred out of `age-proof-browser` on 2026-12-04 —
-it runs once that change is archived.** §4.2 proved the audit anchor is written
-correctly and that **nobody can find it**: the operator watched the server and
-saw nothing, and it took reading the facilitator's account history off the chain
-to confirm `79843c2e…66db` carried entry 19's record hash.
+Both decided parts were built, server-only, **spending nothing**: the labelled
+line, and the pre-flight listing recent audit anchors with the record hash each
+carries. The server also keeps its own index of the audit anchors it submits —
+needed because the installed SDK cannot list an account's past transactions, so
+the anchors had to be written down as they went out rather than discovered
+afterwards.
 
-Nothing is broken, which is why this is deferred rather than urgent. What is
-missing is reporting. **The decision is already made** — two parts, both
-additive, neither touching a shape:
+**What changed from the plan as written here:** the index records an anchor on
+**submission**, not on confirmation. `age-anchoring.ts` waits for no
+finalisation by design, and making it start would have put a wait on the path
+that follows a pass; confirming moved to the pre-flight, which re-reads each
+transaction for free whenever somebody looks.
 
-1. **Label the reported line** so a watching operator sees it and does not read
-   it as an error. It goes out through `console.error`, unprefixed, well after
-   the page already said `passed` — **14 s on §4.2's pass and 72 s on §4.3's**.
-   That spread is the argument for part 2: there is no interval an operator can
-   learn to wait, so "nothing appeared" is never evidence.
-2. **List recent audit anchors from `preflight:anchor`**, with the record hash
-   each carries. This is the half that makes an anchor findable _afterwards_
-   rather than only at the moment it is written.
+By-hand evidence, and the one finding it bought, are in `handoff/concordium.md`
+under "Reading an audit anchor back". Still owed: the labelled line has never
+been seen beside a real audit anchor — it is proven by test only, and will be
+observed during the video recording, which includes a real pass anyway.
 
-**Explicitly rejected**: putting the transaction in the trust-log entry or in
-`AgeOutcome`. Those field lists are fixed by the same compile-time proofs that
-keep personal data out, and widening them for an operator's convenience is how
-those proofs stop meaning anything. The deeper discovery problem — an audit
-anchor has no back-link, unlike the record's anchors — stays recorded in
-`handoff/obligations.md` and is not what this change is for.
+**Rejected and still rejected**: the transaction in the trust-log entry or in
+`AgeOutcome`, whose field lists are fixed by the same compile-time proofs that
+keep personal data out; and any external indexer. The deeper discovery problem
+— an audit anchor has no back-link, unlike the record's anchors — is narrowed
+but **not closed**, and stays recorded in `handoff/obligations.md`.
 
 ## 3. `browser-reported-log`
 

@@ -6,6 +6,7 @@
  * env file itself via `--env-file`, so nothing here opens a file.
  */
 
+import { AGE_ANCHOR_INDEX_PATH, createAgeAnchorIndex } from './age-anchor-index.js';
 import { createAgeAnchoring } from './age-anchoring.js';
 import { createAgeGate } from './age-gate.js';
 import { createAgeChecker } from './age-proof-node.js';
@@ -116,6 +117,9 @@ if (result.outcome !== 'ok') {
           report: (message) => {
             console.error(message);
           },
+          // Its own file, never the record's index: a standing is decided from
+          // anchors of the record's head alone. See `age-anchor-index.ts`.
+          index: createAgeAnchorIndex(AGE_ANCHOR_INDEX_PATH),
         }).anchor,
       }),
     },

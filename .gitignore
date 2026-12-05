@@ -28,6 +28,13 @@ build/
 # costs the index and not the anchors.
 .anchors.jsonl*
 
+# the audit anchors an age check submitted: one line per anchor, holding the
+# transaction and the audit record it covers. Local runtime state for the same
+# reasons as the index above, and read by nothing that decides a standing. It
+# exists because an audit anchor is otherwise findable only in the instant it
+# is written — see `server/src/age-anchor-index.ts`.
+.age-anchors.jsonl*
+
 # reports, one per order, local runtime state — the agent's as it produced
 # them and the server's as it bought them. Kept so a retry returns the same
 # bytes, and because buying one again costs money. Not the repository's, and

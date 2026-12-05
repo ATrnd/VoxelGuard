@@ -1,10 +1,11 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { chmod, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { VerificationAuditRecordV1 } from '@concordium/web-sdk/wasm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { createAgeAnchorIndex } from './age-anchor-index.js';
 import { createAgeAnchoring } from './age-anchoring.js';
 import { createAgeJudging, type AgeChecked, type AgeChecker } from './age-proof.js';
 import { createAnchorIndex } from './anchor-index.js';
@@ -146,9 +147,49 @@ describe('anchoring a passed age check', () => {
     anchoring.anchor(AUDIT_ANCHOR);
     await anchoring.drained();
 
-    // The only place this transaction appears: it is not in the outcome and not
-    // in the record. See `docs/handoff/obligations.md`.
-    expect(said.join(' ')).toContain(TRANSACTION);
+    // Labelled, and carrying the record hash the anchor covers. §4.2 proved
+    // this anchor was written correctly and that nobody could find it: the line
+    // went out unprefixed and lowercase, well after the page said `passed`.
+    expect(said).toEqual([
+      `[voxel-guard/server] age audit anchor registered: transaction ${TRANSACTION} carries audit record ${RECORD_HASH}`,
+    ]);
+  });
+
+  it('reads the hash it reports out of the bytes, not off the caller', async () => {
+    const said: string[] = [];
+    const anchoring = createAgeAnchoring({
+      submitter: submitterThat({}),
+      queue: createSigningQueue(),
+      report: (message) => said.push(message),
+    });
+    const other = 'a'.repeat(64);
+
+    anchoring.anchor(auditAnchorFor(other));
+    await anchoring.drained();
+
+    // Whatever asked for the anchor is not asked what it covers. The bytes the
+    // chain now holds are the only source for that.
+    expect(said.join(' ')).toContain(other);
+    expect(said.join(' ')).not.toContain(RECORD_HASH);
+  });
+
+  it('says so when the bytes it anchored are not an audit anchor', async () => {
+    const said: string[] = [];
+    const anchoring = createAgeAnchoring({
+      submitter: submitterThat({}),
+      queue: createSigningQueue(),
+      report: (message) => said.push(message),
+    });
+
+    anchoring.anchor(Buffer.from('not an audit anchor at all', 'utf8'));
+    await anchoring.drained();
+
+    // Reported as a disagreement about what was registered, separately from the
+    // registration itself, and never under a hash it could not read.
+    expect(said).toEqual([
+      `[voxel-guard/server] age audit anchor registered: transaction ${TRANSACTION}`,
+      'the anchored bytes do not read as a version 1 audit anchor',
+    ]);
   });
 
   it('refuses bytes too long to register, without submitting them', async () => {
@@ -167,6 +208,310 @@ describe('anchoring a passed age check', () => {
     // after it has been.
     expect(submitter.submitted).toEqual([]);
     expect(said).toEqual(['the audit anchor is too long to register']);
+  });
+});
+
+describe('writing down an anchor that went out', () => {
+  let directory: string;
+  let path: string;
+
+  beforeEach(async () => {
+    directory = await mkdtemp(join(tmpdir(), 'vg-age-anchor-'));
+    path = join(directory, '.age-anchors.jsonl');
+  });
+
+  afterEach(async () => {
+    await chmod(directory, 0o700).catch(() => undefined);
+    await rm(directory, { recursive: true, force: true });
+  });
+
+  const AT = new Date('2026-12-05T11:22:33.000Z');
+
+  it('records the transaction, the hash its bytes carry, and when', async () => {
+    const index = createAgeAnchorIndex(path);
+    const anchoring = createAgeAnchoring({
+      submitter: submitterThat({}),
+      queue: createSigningQueue(),
+      report: () => undefined,
+      index,
+      now: () => AT,
+    });
+
+    anchoring.anchor(AUDIT_ANCHOR);
+    await anchoring.drained();
+
+    expect(await index.recent(5)).toEqual({
+      outcome: 'ok',
+      value: [{ transaction: TRANSACTION, hash: RECORD_HASH, at: AT.toISOString() }],
+    });
+  });
+
+  it('records the hash off the bytes, not off the caller', async () => {
+    const index = createAgeAnchorIndex(path);
+    const other = 'b'.repeat(64);
+    const anchoring = createAgeAnchoring({
+      submitter: submitterThat({}),
+      queue: createSigningQueue(),
+      report: () => undefined,
+      index,
+      now: () => AT,
+    });
+
+    anchoring.anchor(auditAnchorFor(other));
+    await anchoring.drained();
+
+    // The index's whole value is that its hash is the one the chain now holds.
+    // Trusting the caller for it would make the index a second claim rather
+    // than a way of checking the first.
+    expect(await index.recent(5)).toEqual({
+      outcome: 'ok',
+      value: [{ transaction: TRANSACTION, hash: other, at: AT.toISOString() }],
+    });
+  });
+
+  it('records nothing when the submission failed', async () => {
+    const index = createAgeAnchorIndex(path);
+    const anchoring = createAgeAnchoring({
+      submitter: submitterThat({ throws: true }),
+      queue: createSigningQueue(),
+      report: () => undefined,
+      index,
+    });
+
+    anchoring.anchor(AUDIT_ANCHOR);
+    await anchoring.drained();
+
+    // There is no transaction to record.
+    expect(await index.recent(5)).toEqual({ outcome: 'ok', value: [] });
+  });
+
+  it('records nothing when the bytes were too long to register', async () => {
+    const index = createAgeAnchorIndex(path);
+    const anchoring = createAgeAnchoring({
+      submitter: submitterThat({}),
+      queue: createSigningQueue(),
+      report: () => undefined,
+      index,
+    });
+
+    anchoring.anchor(new Uint8Array(MAX_REGISTER_DATA_BYTES + 1));
+    await anchoring.drained();
+
+    expect(await index.recent(5)).toEqual({ outcome: 'ok', value: [] });
+  });
+
+  it('records nothing for bytes that are not an audit anchor, and says why', async () => {
+    const said: string[] = [];
+    const index = createAgeAnchorIndex(path);
+    const anchoring = createAgeAnchoring({
+      submitter: submitterThat({}),
+      queue: createSigningQueue(),
+      report: (message) => said.push(message),
+      index,
+    });
+
+    anchoring.anchor(Buffer.from('rubbish', 'utf8'));
+    await anchoring.drained();
+
+    expect(await index.recent(5)).toEqual({ outcome: 'ok', value: [] });
+    expect(said).toContain('the anchored bytes do not read as a version 1 audit anchor');
+  });
+
+  it('records nothing for a check that did not pass', async () => {
+    const index = createAgeAnchorIndex(path);
+    const anchoring = createAgeAnchoring({
+      submitter: submitterThat({}),
+      queue: createSigningQueue(),
+      report: () => undefined,
+      index,
+    });
+    const judge = createAgeJudging({
+      checker: checkerAnswering({ outcome: 'rejected', reason: 'no' }),
+      timeoutMs: 1000,
+      auditAnchoring: anchoring.anchor,
+    });
+
+    await judge({ transactionRef: { toJSON: () => TRANSACTION } } as never, {} as never);
+    await anchoring.drained();
+
+    expect(await index.recent(5)).toEqual({ outcome: 'ok', value: [] });
+  });
+
+  it('leaves a pass passed when it cannot be written down', async () => {
+    const said: string[] = [];
+    const submitter = submitterThat({});
+    const anchoring = createAgeAnchoring({
+      submitter,
+      queue: createSigningQueue(),
+      report: (message) => said.push(message),
+      index: createAgeAnchorIndex(join(directory, 'locked', '.age-anchors.jsonl')),
+    });
+    await chmod(directory, 0o500);
+    const judge = createAgeJudging({
+      checker: checkerAnswering(A_PASS),
+      timeoutMs: 1000,
+      auditAnchoring: anchoring.anchor,
+    });
+
+    const outcome = await judge(
+      { transactionRef: { toJSON: () => TRANSACTION } } as never,
+      {} as never,
+    );
+    await anchoring.drained();
+
+    // The anchor still went out, the pass is still a pass, and the failure to
+    // write it down is reported as itself — not as a failure to anchor, which
+    // would say the opposite of what happened.
+    expect(outcome.outcome).toBe('passed');
+    expect(submitter.submitted).toEqual([AUDIT_ANCHOR]);
+    expect(said).toContain('the age anchor index could not be written');
+    expect(said).not.toContain('the audit anchor could not be submitted');
+  });
+
+  it('answers the outcome without waiting for it to be written down', async () => {
+    let release = (): void => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const anchoring = createAgeAnchoring({
+      submitter: submitterThat({}),
+      queue: createSigningQueue(),
+      report: () => undefined,
+      index: {
+        recent: () => Promise.resolve({ outcome: 'ok' as const, value: [] }),
+        append: async (anchor) => {
+          await held;
+          return { outcome: 'ok' as const, value: anchor };
+        },
+      },
+    });
+    const judge = createAgeJudging({
+      checker: checkerAnswering(A_PASS),
+      timeoutMs: 1000,
+      auditAnchoring: anchoring.anchor,
+    });
+
+    const outcome = await judge(
+      { transactionRef: { toJSON: () => TRANSACTION } } as never,
+      {} as never,
+    );
+
+    // A player waits for nothing here, as they wait for nothing on the anchor.
+    expect(outcome.outcome).toBe('passed');
+
+    release();
+    await anchoring.drained();
+  });
+
+  it('still reports the anchor when there is nowhere to write it down', async () => {
+    const said: string[] = [];
+    const anchoring = createAgeAnchoring({
+      submitter: submitterThat({}),
+      queue: createSigningQueue(),
+      report: (message) => said.push(message),
+    });
+
+    anchoring.anchor(AUDIT_ANCHOR);
+    await anchoring.drained();
+
+    expect(said).toEqual([
+      `[voxel-guard/server] age audit anchor registered: transaction ${TRANSACTION} carries audit record ${RECORD_HASH}`,
+    ]);
+  });
+
+  it('leaves the record own index and standing alone', async () => {
+    const recordPath = join(directory, '.anchors.jsonl');
+    const recordIndex = createAnchorIndex(recordPath);
+    await recordIndex.append({ seq: 7, hash: 'f'.repeat(64), transaction: '9'.repeat(64) });
+    const before = await readFile(recordPath, 'utf8');
+
+    const anchoring = createAgeAnchoring({
+      submitter: submitterThat({}),
+      queue: createSigningQueue(),
+      report: () => undefined,
+      index: createAgeAnchorIndex(path),
+      now: () => AT,
+    });
+    anchoring.anchor(AUDIT_ANCHOR);
+    await anchoring.drained();
+
+    // Two kinds of anchor, two files, and only one of them is evidence about
+    // the record. An age check must not be able to move the record's standing.
+    expect(await readFile(recordPath, 'utf8')).toBe(before);
+    expect(await recordIndex.latest()).toEqual({
+      outcome: 'ok',
+      value: { seq: 7, hash: 'f'.repeat(64), transaction: '9'.repeat(64) },
+    });
+  });
+});
+
+describe('what the server says about an audit anchor', () => {
+  /** Every line this module can emit, each from the path that emits it. */
+  async function linesFrom(options: {
+    readonly bytes?: Uint8Array;
+    readonly throws?: boolean;
+  }): Promise<string[]> {
+    const said: string[] = [];
+    const anchoring = createAgeAnchoring({
+      // Built rather than spread: `exactOptionalPropertyTypes` makes an
+      // explicit `undefined` a different thing from an absent field.
+      submitter: submitterThat(options.throws === true ? { throws: true } : {}),
+      queue: createSigningQueue(),
+      report: (message) => said.push(message),
+    });
+    anchoring.anchor(options.bytes ?? AUDIT_ANCHOR);
+    await anchoring.drained();
+    return said;
+  }
+
+  it('cannot have its success mistaken for either failure', async () => {
+    const [registered] = await linesFrom({});
+    const [notSubmitted] = await linesFrom({ throws: true });
+    const [tooLong] = await linesFrom({ bytes: new Uint8Array(MAX_REGISTER_DATA_BYTES + 1) });
+
+    if (registered === undefined || notSubmitted === undefined || tooLong === undefined) {
+      throw new Error('a path reported nothing');
+    }
+
+    // The whole point of the label: an operator watching the error stream sees
+    // which of the three happened without having to know the interval to wait.
+    expect(registered).not.toBe(notSubmitted);
+    expect(registered).not.toBe(tooLong);
+    expect(notSubmitted).not.toBe(tooLong);
+    expect(registered).toContain('registered');
+    expect(notSubmitted).not.toContain('registered');
+    expect(tooLong).not.toContain('registered');
+  });
+
+  it('labels the success and leaves the failures as they were', async () => {
+    const [registered] = await linesFrom({});
+
+    // Only the success is prefixed. A failure on the error stream reads
+    // correctly as a failure already, and changing it would say nothing new.
+    expect(registered).toMatch(/^\[voxel-guard\/server] /);
+    expect(await linesFrom({ throws: true })).toEqual(['the audit anchor could not be submitted']);
+    expect(await linesFrom({ bytes: new Uint8Array(MAX_REGISTER_DATA_BYTES + 1) })).toEqual([
+      'the audit anchor is too long to register',
+    ]);
+  });
+
+  it('says nothing about the holder in any line', async () => {
+    const every = [
+      ...(await linesFrom({})),
+      ...(await linesFrom({ throws: true })),
+      ...(await linesFrom({ bytes: new Uint8Array(MAX_REGISTER_DATA_BYTES + 1) })),
+      ...(await linesFrom({ bytes: Buffer.from('rubbish', 'utf8') })),
+    ].join(' ');
+
+    // The two hashes are the only variable parts, and neither is personal. They
+    // are taken out before the address and birthdate checks below, because a
+    // 64-character hex hash reads as base58 and would pass for an address.
+    const beyondTheHashes = every.split(TRANSACTION).join(' ').split(RECORD_HASH).join(' ');
+
+    expect(every).not.toContain('dob');
+    expect(every).not.toMatch(/AttributeInRange|AttributeValue/);
+    expect(beyondTheHashes).not.toMatch(/\d{8}/);
+    expect(beyondTheHashes).not.toMatch(/[1-9A-HJ-NP-Za-km-z]{50}/);
   });
 });
 

@@ -414,3 +414,43 @@ chain alone, and is itself a readable fact about this account's history.
 **So: ~4.43 CCD per anchor, ~8.87 per passing check, ~4.43 per refusal.** The
 ~5.8 and ~11.6 this file carried before the round were honest estimates taken
 from the trust log's larger JSON anchors; an age anchor's CBOR is 61 bytes.
+
+## Reading an audit anchor back, by hand and for nothing
+
+`age-anchor-visibility`, 2026-12-05. `preflight:anchor` now resolves any
+transaction it is handed, which is the way back from a bare hash to the audit
+record it covers:
+
+```
+npm run preflight:anchor --workspace @voxel-guard/server -- <transaction>
+```
+
+Run against the real chain on 2026-12-05, **spending nothing** — the fee
+account read `19896.854871 CCD` before the first run and after the last:
+
+| transaction     | what it said                                                       |
+| --------------- | ------------------------------------------------------------------ |
+| `79843c2e…66db` | an age audit anchor, version 1                                     |
+| ↳ covers        | `412173a070addee3a515a4a8e484420f03ced05dadd12b643153965e036c2384` |
+| `0af95df8…7f70` | an age audit anchor, version 1                                     |
+| ↳ covers        | `d6c86cf830754f2205bae19ec9cdaaf2e40799109e9b754bbe13dfea4c647304` |
+| `d1cc708a…51ad` | an age request anchor, not an audit anchor                         |
+| `53576190…58c7` | not a registration of data at all                                  |
+| `0000…0000`     | the chain has no record of that transaction                        |
+
+The first is **exactly entry 19's record hash** and the second **exactly entry
+20's** — the same equality §4.2 and §4.3 established by reading the account's
+history by eye, now answered by a command. The request anchor and the EUDemo
+payment are named for what they are rather than reported as audit anchors,
+which matters because the two anchor kinds are easily conflated.
+
+**One finding, bought for free.** The all-zero hash first reported
+`COULD NOT BE READ — is the node reachable?` while the node was answering
+perfectly. The node returns an `RpcError` whose `code` is the **string**
+`'NOT_FOUND'`, not `@grpc/grpc-js`'s numeric `status` — the two are
+indistinguishable in the types, and comparing against the numeric one silently
+never matches. A hash the chain never saw is now told from a node that cannot
+be reached, because sending an operator to check a healthy node is the wrong
+answer. `registered` in `anchor-node.ts` is left as it was: for the record's
+anchors a throw is something to retry under a deadline, and changing that to
+suit a script would be the wrong trade.

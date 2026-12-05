@@ -9,13 +9,16 @@ and downloaded. The selling agent is its own process, establishing its own
 payment on chain before parting with a report. The server hash-chains what it
 witnesses, and **that record's head is on Concordium where the server cannot
 rewrite it** — a record rehashed throughout reads `intact` and `CONTRADICTED` at
-once. No player-facing UI. 22 capabilities, 303 reqs, 1777 tests, 23 archived.
+once. No player-facing UI. 22 capabilities, 312 reqs, 1809 tests, 24 archived.
 
 ## The active change
 
-**None.** `age-proof-browser` and `age-proof-body-limit` were both archived on
-2026-12-04, after the by-hand round ran end to end and was confirmed. Next is
-**`age-anchor-visibility`**, deferred out of that round — see `handoff/next.md`.
+**None.** `age-anchor-visibility` was archived on 2026-12-05 — the audit
+anchor's success line is labelled, the server keeps its own index of the audit
+anchors it submits, and `preflight:anchor` lists them and resolves any
+transaction by hand. It spent nothing, and by hand it read `79843c2e…66db` and
+`0af95df8…7f70` back off the chain as exactly entries 19 and 20's record
+hashes. Next is **`browser-reported-log`** — see `handoff/next.md`.
 
 **A real wallet's proof has been judged and passed, twice.** The checks, the
 audit anchor, the log entry and the unlock have all met a real proof; entries 19

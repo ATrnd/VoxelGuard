@@ -79,3 +79,65 @@ describe('the by-hand scripts', () => {
     expect(emitted.filter((name) => name.includes('tamper'))).toEqual([]);
   });
 });
+
+describe('the anchor pre-flight submits nothing', () => {
+  /**
+   * Read as text rather than imported, like everything else here: importing it
+   * would run it, and running it is what this is about.
+   */
+  async function preflight(): Promise<string> {
+    return readFile(`${SRC}anchor-preflight.script.ts`, 'utf8');
+  }
+
+  it('says so in the one line it prints first', async () => {
+    // The promise an operator reads before trusting it. Worth failing on if
+    // somebody ever quietly takes it out.
+    expect(await preflight()).toContain('reads only, submits nothing');
+  });
+
+  it('never reaches a submit, with an argument or without one', async () => {
+    const source = await preflight();
+
+    // `createAnchorSubmitter` is constructed here, because `registered` is the
+    // read this needs. That makes `submit` one property access away, so the
+    // absence of that access is the guarantee — there is no branch, argument
+    // or section that can reach it.
+    expect(source).toContain('submitter.registered(');
+    expect(source).not.toMatch(/\.submit\s*\(/);
+    expect(source).not.toContain('sendTransaction');
+    expect(source).not.toContain('signAndFinalize');
+  });
+
+  it('never writes the anchors it reads', async () => {
+    const source = await preflight();
+
+    // It holds both indexes and the record. All three are read; appending to
+    // any of them from a pre-flight would make the thing it reports on.
+    expect(source).toContain('createAgeAnchorIndex(');
+    expect(source).not.toMatch(/\.append\s*\(/);
+    expect(source).not.toMatch(/\bwriteFile\b|\bappendFile\b/);
+  });
+
+  it('tells a transaction the chain never saw from a node it cannot reach', async () => {
+    const source = await preflight();
+
+    // Found by hand: the all-zero hash reported "is the node reachable?" at a
+    // moment the node was answering perfectly. The code is a fixed name on the
+    // SDK's `RpcError` — a string, not `@grpc/grpc-js`'s numeric `status`,
+    // which is what the first attempt compared against and why it never
+    // matched. The message is still never read; it can carry an address.
+    expect(source).toContain(`=== 'NOT_FOUND'`);
+    expect(source).toContain('no record of that transaction');
+    expect(source).not.toMatch(/error as [^;]*\}\)\.message/);
+  });
+
+  it('prints no setting value in any section', async () => {
+    const source = await preflight();
+
+    // `startup.ts` permits the port and the network; this permits neither, and
+    // certainly not an account or a key. The accounts are passed to the node
+    // as arguments, never handed to `say`.
+    expect(source).not.toMatch(/say\([^)]*settings\./);
+    expect(source).not.toContain('facilitatorSigningKey');
+  });
+});

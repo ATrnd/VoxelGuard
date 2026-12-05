@@ -11,19 +11,19 @@ breakable by hand. No player-facing UI.
 
 ## Capabilities
 
-**22 capabilities, 303 requirements.** Each one's requirements live in
+**22 capabilities, 312 requirements.** Each one's requirements live in
 `openspec/specs/<name>/spec.md` — read those, not a summary of them.
 
 | capability           | reqs | what it owns                                              |
 | -------------------- | ---- | --------------------------------------------------------- |
 | `round-progression`  | 23   | what may happen when; the core rules                      |
 | `trust-log`          | 17   | what the server witnessed, chained so an edit shows       |
-| `server-runtime`     | 43   | where the server listens, configured, and its routes      |
+| `server-runtime`     | 48   | where the server listens, configured, and its routes      |
 | `round-runtime`      | 25   | the player's actions, guards, findings, unresolved        |
 | `dev-round-page`     | 25   | the harness: a round played by hand, and only in dev      |
 | `x402-payment`       | 15   | how EUDemo is priced, paid, and confirmed on chain        |
 | `agent-badge-check`  | 13   | what the registry is asked, what each answer means        |
-| `age-proof`          | 10   | a player's age proved, nothing disclosed, who decides     |
+| `age-proof`          | 14   | a player's age proved, nothing disclosed, who decides     |
 | `age-gate`           | 8    | what a locked feature is; an unlock earned, never claimed |
 | `agent-verification` | 12   | an outage is never a verdict; a verdict says why          |
 | `game-events`        | 11   | the fifteen events, recordable by construction            |
@@ -41,7 +41,7 @@ breakable by hand. No player-facing UI.
 
 ## Tests
 
-1777 (590 web, 891 server, 276 agent, 20 registry), plus 11 read-only live
+1809 (590 web, 923 server, 276 agent, 20 registry), plus 11 read-only live
 checks run by hand per workspace (`npm run test:network --workspace …`,
 excluded from `npm run check`) and **2 that spend real EUDemo**, gated again
 behind `VG_ALLOW_LIVE_PAYMENT=yes`. The agent's live checks sit behind that
@@ -101,12 +101,15 @@ findings and one refusal.
 
 ## Archived changes
 
-**23 archived**, in `openspec/changes/archive/` — the dated directories there
-are the record of what was built and why. The two most recent are
-`2026-12-04-age-proof-browser`, which brought the age check's browser half and
-the new `wallet-connection` capability, and `2026-12-04-age-proof-body-limit`,
-the server-only fix the round turned up. Together they added 16 requirements
-across four capabilities, and the by-hand evidence behind both is above.
+**24 archived**, in `openspec/changes/archive/` — the dated directories there
+are the record of what was built and why. The most recent is
+`2026-12-05-age-anchor-visibility`, server-only and spending nothing: the
+labelled line, the server's own index of the audit anchors it submits, and the
+pre-flight that lists them and resolves one by hand. Before it,
+`2026-12-04-age-proof-browser` brought the age check's browser half and the new
+`wallet-connection` capability, and `2026-12-04-age-proof-body-limit` the
+server-only fix that round turned up. Those two added 16 requirements across
+four capabilities, and the by-hand evidence behind both is above.
 
 Before them, `2026-12-04-age-proof-unlock` built the server half: two new
 capabilities, `age-proof` and `age-gate`, and 39 new requirements across seven.
@@ -147,10 +150,35 @@ would have let the next attempt pay twice.
 
 ## Active change
 
-**None.** `age-proof-browser` and `age-proof-body-limit` were both archived on
-2026-12-04, once the by-hand round above had run end to end and been confirmed.
-Next up is `age-anchor-visibility`, deferred out of that round — see
-`handoff/next.md`.
+**None.** `age-anchor-visibility` was archived on 2026-12-05, and
+`age-proof-browser` and `age-proof-body-limit` on 2026-12-04.
+
+**An audit anchor is now findable, and finding one cost nothing.**
+`age-anchor-visibility` labelled the success line so a watching operator sees
+it — `[voxel-guard/server] age audit anchor registered: transaction <tx>
+carries audit record <hash>` — gave the server its own index of the audit
+anchors it submits, and taught `preflight:anchor` to list the recent ones and
+read each back off the chain. Handed a transaction it resolves that one anchor
+whether or not the index knows it, which is the only way back for the two
+written before the index existed. **By hand on the real chain it resolved
+`79843c2e…66db` to exactly entry 19's record hash and `0af95df8…7f70` to
+exactly entry 20's**, told a request anchor and an EUDemo payment apart from an
+audit anchor, and the fee account read the same `19896.854871 CCD` before the
+first run and after the last.
+
+**It found one thing, for free:** an unknown transaction reported
+`is the node reachable?` while the node was fine, because the node's `RpcError`
+carries `code: 'NOT_FOUND'` as a string and the first attempt compared it
+against `@grpc/grpc-js`'s numeric `status`. The two are indistinguishable in
+the types. Fixed in the script only; `registered` keeps its retry-under-deadline
+meaning for the record's anchors.
+
+**Still owed: nobody has seen that labelled line beside a real audit anchor.**
+Its text is held by test and the real path runs the identical code, but an age
+check that anchors costs ~8.85 CCD and this change spent nothing. It will be
+observed during the video recording, which includes a real pass anyway.
+
+Next up is `browser-reported-log` — see `handoff/next.md`.
 
 Its by-hand round on 2026-12-02 is the shortest evidence in this file and the
 most pointed: **the first and only Pay press went through.** Order

@@ -15,6 +15,26 @@
  * the cheapest possible way to see that an anchor carries a version, a position
  * and two hashes and nothing else — no order reference, no address.
  *
+ * It lists **the age check's audit anchors**, newest first, each read back off
+ * the chain to say whether the bytes there carry the hash it was recorded
+ * under. This is where an audit anchor becomes findable after the fact: the
+ * transaction is deliberately absent from the trust-log entry and from
+ * `AgeOutcome`, and before this existed the only trace was one line on the
+ * error stream. An anchor the chain has not caught up with reads
+ * `unconfirmed` and is not a problem — an audit anchor waits for no
+ * finalisation by design.
+ *
+ * Given a transaction it reports what those bytes are and what they cover,
+ * whether or not the index has heard of it:
+ *
+ * ```
+ * npm run preflight:anchor --workspace @voxel-guard/server -- <transaction>
+ * ```
+ *
+ * That is the way back from a bare hash in a scrollback to the audit record it
+ * covered, and the only way for the anchors written before the index existed —
+ * an audit anchor has no back-link, unlike the record's.
+ *
  * **Nothing here prints a setting's value.** Not the accounts, not the node
  * address, and certainly not a key: `startup.ts` permits the port and the
  * network and this permits neither. What it prints is chain state, file state
@@ -37,8 +57,11 @@ import { readFile } from 'node:fs/promises';
 
 import { AccountAddress } from '@concordium/web-sdk';
 import { ConcordiumGRPCNodeClient } from '@concordium/web-sdk/nodejs';
+import { VerificationAuditRecordV1, VerificationRequestV1 } from '@concordium/web-sdk/wasm';
 import { credentials } from '@grpc/grpc-js';
 
+import { AGE_ANCHOR_INDEX_PATH, createAgeAnchorIndex } from './age-anchor-index.js';
+import type { RegisteredData } from './anchor.js';
 import { ANCHOR_INDEX_PATH, createAnchorIndex } from './anchor-index.js';
 import { anchorBytes, ANCHOR_VERSION, MAX_REGISTER_DATA_BYTES } from './anchor-bytes.js';
 import { createStandingReader } from './anchoring.js';
@@ -61,6 +84,15 @@ const FEE_FLOOR_MICRO_CCD = 1_000_000n;
 
 /** How many anchors the by-hand round is budgeted for. */
 const PLANNED_ANCHORS = 5;
+
+/**
+ * How many audit anchors are listed.
+ *
+ * Bounded because this reads each one back off the chain, and because an
+ * operator looking for the anchor a round just wrote wants the newest few
+ * rather than every one ever written. The cap is reported when it bites.
+ */
+const RECENT_AUDIT_ANCHORS = 5;
 
 /** Micro CCD as a decimal string, without going near a float. */
 function ccd(micro: bigint): string {
@@ -132,6 +164,150 @@ if (result.outcome !== 'ok') {
   } else {
     say('latest position', String(latest.value.seq));
     say('latest transaction', latest.value.transaction);
+  }
+
+  // --- the age check's audit anchors ---------------------------------------
+
+  // Built once and shared with the standing below. Nothing on it is called
+  // here but `registered`, which reads.
+  const submitter = createAnchorSubmitter(settings);
+
+  /** What the chain holds for one transaction, in words. */
+  const lookUp = async (
+    transaction: string,
+  ): Promise<
+    | { readonly state: 'audit'; readonly hash: string }
+    | { readonly state: 'request' }
+    | { readonly state: 'other-bytes' }
+    | { readonly state: 'not-data' }
+    | { readonly state: 'waiting' }
+    | { readonly state: 'unknown' }
+    | { readonly state: 'unreadable' }
+  > => {
+    let held: RegisteredData;
+    try {
+      held = await submitter.registered(transaction);
+    } catch (error) {
+      // **Only the status code is read, never the message** — a gRPC message
+      // can carry an address, and this file prints what it is given. The code
+      // is one of a fixed set of names and carries nothing.
+      //
+      // The node answers `NOT_FOUND` for a transaction it has no record of,
+      // which `registered` lets throw because for the record's anchors a throw
+      // is something to retry under a deadline. Here it is an answer: a hash
+      // from a scrollback that the chain never saw is a different thing from a
+      // node that cannot be reached, and telling an operator to check the node
+      // when the node is fine would send them the wrong way.
+      //
+      // The code is the SDK's `RpcError` name rather than `@grpc/grpc-js`'s
+      // numeric `status`. Probed by hand against a real node, because the two
+      // look alike in the types and only one of them matches.
+      if ((error as { readonly code?: unknown }).code === 'NOT_FOUND') {
+        return { state: 'unknown' };
+      }
+      return { state: 'unreadable' };
+    }
+    if (held.state === 'final-not-data') {
+      return { state: 'not-data' };
+    }
+    if (held.state !== 'final') {
+      return { state: 'waiting' };
+    }
+    try {
+      const decoded = VerificationAuditRecordV1.decodeAnchor(held.data);
+      if (decoded.type === 'CCDVAA' && decoded.version === 1) {
+        return { state: 'audit', hash: Buffer.from(decoded.hash).toString('hex') };
+      }
+    } catch {
+      // Not an audit anchor. Try the other kind before giving up, so the two
+      // are told apart rather than both reported as unreadable.
+    }
+    try {
+      const decoded = VerificationRequestV1.decodeAnchor(held.data);
+      if (decoded.type === 'CCDVRA') {
+        return { state: 'request' };
+      }
+    } catch {
+      // Neither kind.
+    }
+    return { state: 'other-bytes' };
+  };
+
+  console.log('\nthe age check audit anchors');
+
+  const ageIndex = createAgeAnchorIndex(AGE_ANCHOR_INDEX_PATH);
+  // One more than is shown, so an older one left out can be said out loud
+  // rather than silently dropped.
+  const recent = await ageIndex.recent(RECENT_AUDIT_ANCHORS + 1);
+
+  if (recent.outcome !== 'ok') {
+    say('state', `UNREADABLE — ${recent.reason}`);
+    problems.push('the age anchor index could not be read');
+  } else if (recent.value.length === 0) {
+    say('audit anchors', 'none have been written');
+  } else {
+    if (recent.value.length > RECENT_AUDIT_ANCHORS) {
+      say('audit anchors', `the newest ${String(RECENT_AUDIT_ANCHORS)}, and older ones not shown`);
+    }
+    // Newest first, because the one just written is the one being looked for.
+    for (const anchor of recent.value.slice(0, RECENT_AUDIT_ANCHORS)) {
+      say('audit anchor', `${anchor.at}  ${anchor.transaction}`);
+      say('  recorded as covering', anchor.hash);
+
+      const held = await lookUp(anchor.transaction);
+      if (held.state === 'audit' && held.hash === anchor.hash) {
+        say('  the chain', 'confirmed — the bytes carry that hash');
+      } else if (held.state === 'audit') {
+        say('  the chain', `CARRIES ANOTHER HASH — ${held.hash}`);
+        problems.push('an audit anchor on chain carries a hash it was not recorded under');
+      } else if (held.state === 'request') {
+        say('  the chain', 'THE OTHER KIND — those bytes are a request anchor');
+        problems.push('an audit anchor was recorded for a request anchor');
+      } else if (held.state === 'other-bytes' || held.state === 'not-data') {
+        say('  the chain', 'NOT AN ANCHOR — those bytes are neither kind');
+        problems.push('an audit anchor was recorded for bytes that are neither kind of anchor');
+      } else if (held.state === 'waiting') {
+        // Never a problem: an audit anchor waits for no finalisation, so one
+        // the chain has not caught up with is expected rather than wrong.
+        say('  the chain', 'unconfirmed — not in a finalised block yet');
+      } else if (held.state === 'unknown') {
+        say('  the chain', 'unconfirmed — no record of that transaction');
+      } else {
+        say('  the chain', 'unconfirmed — the transaction could not be read');
+      }
+    }
+  }
+
+  // --- one anchor, named by hand -------------------------------------------
+
+  // The half that recovers an anchor written before this index existed: an
+  // audit anchor has no back-link, unlike the record's, so a hash from a
+  // scrollback or an explorer is the only way back to what it covered.
+  const asked = process.argv[2];
+  if (asked !== undefined) {
+    console.log('\nthe anchor you asked about');
+    if (!/^[0-9a-f]{64}$/.test(asked)) {
+      say('state', 'NOT A TRANSACTION HASH — 64 lowercase hex characters');
+    } else {
+      say('transaction', asked);
+      const held = await lookUp(asked);
+      if (held.state === 'audit') {
+        say('kind', 'an age audit anchor, version 1');
+        say('covers audit record', held.hash);
+      } else if (held.state === 'request') {
+        say('kind', 'an age request anchor, not an audit anchor');
+      } else if (held.state === 'other-bytes') {
+        say('kind', 'registered data, but neither kind of age anchor');
+      } else if (held.state === 'not-data') {
+        say('kind', 'not a registration of data at all');
+      } else if (held.state === 'waiting') {
+        say('kind', 'submitted, but not in a finalised block yet');
+      } else if (held.state === 'unknown') {
+        say('kind', 'the chain has no record of that transaction');
+      } else {
+        say('kind', 'COULD NOT BE READ — is the node reachable?');
+      }
+    }
   }
 
   // --- what the next anchor would carry ------------------------------------
@@ -248,7 +424,7 @@ if (result.outcome !== 'ok') {
   if (view.outcome === 'ok') {
     const standing = await createStandingReader({
       index,
-      submitter: createAnchorSubmitter(settings),
+      submitter,
       timeoutMs: settings.nodeTimeoutMs,
     }).standing(view.value.entries);
 

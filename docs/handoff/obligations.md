@@ -109,6 +109,17 @@
   longer a theoretical gap: it cost a by-hand round its evidence, and the
   recommendation below is now owed rather than optional.
 
+  **Narrowed, not closed, by `age-anchor-visibility` on 2026-12-05.** An anchor
+  the server writes from now on is in its own index and findable there, and any
+  anchor at all can be resolved by handing `preflight:anchor` its transaction.
+  **The back-link is still missing**, so this stays open: an index that is
+  deleted cannot be rebuilt from the chain, and somebody outside this repo
+  holding only an account address still cannot enumerate these anchors — the
+  installed SDK cannot list an account's transactions at all, which is why the
+  index records what the server writes rather than discovering it later. The
+  remedy is unchanged: a back-link in the anchor, chaining each to the one
+  before, as the record's anchors already do.
+
 - **The audit anchor's transaction is not reported where anybody is looking** —
   scheduled as `age-anchor-visibility` in `handoff/next.md`, deferred out of
   `age-proof-browser` rather than built inside it. Separate from the discovery
@@ -146,7 +157,29 @@
   operator sees it, and teach the pre-flight to list recent audit anchors so one
   can be found later without a block explorer. Both are additive, neither
   touches a shape, and together they cover the moment _and_ the afterwards.
-  **Not started.**
+
+  **Done on 2026-12-05 as `age-anchor-visibility`, and it spent nothing.** The
+  line is now `[voxel-guard/server] age audit anchor registered: transaction
+<tx> carries audit record <hash>`, carrying the record hash so the line alone
+  answers what the anchor covers. The server keeps its own index of the audit
+  anchors it submits, `server/.age-anchors.jsonl`, and `preflight:anchor` lists
+  the recent ones and reads each back off the chain to say whether the bytes
+  there carry the hash it was recorded under. Given a transaction it resolves
+  that one anchor whether or not the index knows it, which is the only way back
+  for the two written before the index existed — and the way §4.2's
+  `79843c2e…66db` was confirmed again, by the tool this time rather than by eye.
+
+  **The second option was deliberately not taken.** Success still goes out on
+  stderr beside the failures, because splitting the sink widens
+  `createAgeAnchoring`'s parts for no findability the label does not already
+  give. Worth revisiting only if a real operator still misses the labelled line.
+
+  **What is still owed: nobody has seen that line beside a real audit anchor.**
+  Its exact text is held by test and the real-chain path runs the identical
+  code, but an age check that actually anchors costs ~8.85 CCD, and this change
+  spent nothing. **It will be observed during the video recording**, which
+  includes a real pass anyway. Until then this one line is proven by test and
+  not by hand.
 
 - **The EUDemo price lives in two places** — `server/src/price.ts` and the
   harness's `payAmountFor` — because the browser cannot import the server. Safe

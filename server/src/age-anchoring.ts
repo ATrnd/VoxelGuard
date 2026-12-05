@@ -27,6 +27,9 @@
  * settles payments.
  */
 
+import { VerificationAuditRecordV1 } from '@concordium/web-sdk/wasm';
+
+import type { AgeAnchorIndex } from './age-anchor-index.js';
 import type { AnchorSubmitter } from './anchor.js';
 import { MAX_REGISTER_DATA_BYTES } from './anchor-bytes.js';
 import type { SigningQueue } from './signing-queue.js';
@@ -46,6 +49,42 @@ export type AgeAnchoring = {
 /** Short, written by us. Never a node's message, which can carry an address. */
 const NOT_SUBMITTED = 'the audit anchor could not be submitted';
 const TOO_LONG = 'the audit anchor is too long to register';
+/**
+ * The bytes went out but do not read as an audit anchor.
+ *
+ * Reported on its own rather than folded into the line below, because it is a
+ * disagreement about what was registered and not a failure to register it.
+ */
+const NOT_AN_AUDIT_ANCHOR = 'the anchored bytes do not read as a version 1 audit anchor';
+
+/**
+ * The prefix the server's own lines already carry, at startup and when it
+ * refuses to start. Worn here for one reason: this line goes out on the error
+ * stream, arrives well after the page has already said `passed` — 14 s and 72 s
+ * apart in the two rounds measured — and an operator who sees an unlabelled
+ * lowercase sentence there reads it as something having gone wrong.
+ */
+const PREFIX = '[voxel-guard/server]';
+
+/**
+ * The hash these bytes carry, or `null` if they are not an audit anchor.
+ *
+ * Read back out of the bytes that were actually registered rather than taken
+ * from whatever asked for the anchor, so the hash reported and recorded is the
+ * one the chain now holds and not one a caller claimed.
+ */
+function hashFrom(bytes: Uint8Array): string | null {
+  let decoded: ReturnType<typeof VerificationAuditRecordV1.decodeAnchor>;
+  try {
+    decoded = VerificationAuditRecordV1.decodeAnchor(bytes);
+  } catch {
+    return null;
+  }
+  if (decoded.type !== 'CCDVAA' || decoded.version !== 1) {
+    return null;
+  }
+  return Buffer.from(decoded.hash).toString('hex');
+}
 
 export function createAgeAnchoring(parts: {
   readonly submitter: AnchorSubmitter;
@@ -53,8 +92,19 @@ export function createAgeAnchoring(parts: {
   readonly queue: SigningQueue;
   /** The server's own output, handed in so a test can read what was said. */
   readonly report: (message: string) => void;
+  /**
+   * Where a submitted anchor is written down so it can be found again.
+   *
+   * Optional, as `createAgeJudging`'s `auditAnchoring` is: an anchor with
+   * nowhere to be recorded is still submitted and still reported. Failing to
+   * record never changes an outcome — see `age-anchor-index.ts`.
+   */
+  readonly index?: AgeAnchorIndex;
+  /** The clock, handed in so a test is not at the mercy of one. */
+  readonly now?: () => Date;
 }): AgeAnchoring {
-  const { submitter, queue, report } = parts;
+  const { submitter, queue, report, index } = parts;
+  const now = parts.now ?? ((): Date => new Date());
 
   // Everything started so far, so a shutdown can wait for it. Never rejects:
   // every failure is turned into a report below.
@@ -74,11 +124,41 @@ export function createAgeAnchoring(parts: {
       // when the submission returns — there is no wait after it to release it
       // before. A payment must never wait on an age check being notarised.
       started = queue(() => submitter.submit(bytes)).then(
-        (transaction) => {
+        async (transaction) => {
           // The one place this transaction is named. It is not in the outcome
-          // and not in the record, so an operator reading the output is the
-          // only way to find it today — see `docs/handoff/obligations.md`.
-          report(`an age check was anchored: ${transaction}`);
+          // and not in the record, which is why it is also written down where
+          // it can be found afterwards — see `age-anchor-index.ts`.
+          const hash = hashFrom(bytes);
+          if (hash === null) {
+            // Submitted, but not under a hash we could read. Recording it
+            // against a hash nobody can verify would be worse than not
+            // recording it: the index's whole value is that its hash is the
+            // one the bytes carry.
+            report(`${PREFIX} age audit anchor registered: transaction ${transaction}`);
+            report(NOT_AN_AUDIT_ANCHOR);
+            return;
+          }
+          report(
+            `${PREFIX} age audit anchor registered: transaction ${transaction} carries audit record ${hash}`,
+          );
+
+          if (index === undefined) {
+            return;
+          }
+          // A line here means submitted, not confirmed: nothing above waited
+          // for finalisation and this does not make it start. Whether the
+          // chain kept it is answered by reading the transaction back, which
+          // `preflight:anchor` does for free.
+          const written = await index.append({
+            transaction,
+            hash,
+            at: now().toISOString(),
+          });
+          if (written.outcome !== 'ok') {
+            // Reported as what it is. An anchor that went out and could not be
+            // written down must never read as an anchor that did not go out.
+            report(written.reason);
+          }
         },
         () => {
           report(NOT_SUBMITTED);
