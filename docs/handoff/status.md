@@ -21,12 +21,12 @@ approved and **not yet applied**.
 | -------------------- | ---- | --------------------------------------------------------------- |
 | `round-progression`  | 23   | what may happen when; the core rules                            |
 | `trust-log`          | 17   | what the server witnessed, chained so an edit shows             |
-| `server-runtime`     | 48   | where the server listens, configured, and its routes            |
+| `server-runtime`     | 49   | where the server listens, configured, and its routes            |
 | `round-runtime`      | 25   | the player's actions, guards, findings, unresolved              |
-| `dev-round-page`     | 25   | the harness: a round played by hand, and only in dev            |
+| `dev-round-page`     | 29   | the harness: a round played by hand, and only in dev            |
 | `x402-payment`       | 15   | how EUDemo is priced, paid, and confirmed on chain              |
 | `agent-badge-check`  | 13   | what the registry is asked, what each answer means              |
-| `age-proof`          | 14   | a player's age proved, nothing disclosed, who decides           |
+| `age-proof`          | 18   | a player's age proved, nothing disclosed, who decides           |
 | `age-gate`           | 8    | what a locked feature is; an unlock earned, never claimed       |
 | `agent-verification` | 12   | an outage is never a verdict; a verdict says why                |
 | `game-events`        | 11   | the fifteen events, recordable by construction                  |
@@ -194,9 +194,10 @@ findings and one refusal.
 
 ## Archived changes
 
-**24 archived**, in `openspec/changes/archive/` — the dated directories there
-are the record of what was built and why. The most recent is
-`2026-12-05-age-anchor-visibility`, server-only and spending nothing: the
+**26 archived**, in `openspec/changes/archive/` — the dated directories there
+are the record of what was built and why. The most recent three are all
+2026-12-05: `game-grid`, `game-scene` and, before them,
+`age-anchor-visibility`, server-only and spending nothing: the
 labelled line, the server's own index of the audit anchors it submits, and the
 pre-flight that lists them and resolves one by hand. Before it,
 `2026-12-04-age-proof-browser` brought the age check's browser half and the new
@@ -241,10 +242,12 @@ refusal now meaning "nothing was signed" and nothing else**, so an agent that
 settles and then cannot deliver is no longer recorded as never paid — which
 would have let the next attempt pay twice.
 
-## Active change
+## Where to look for the active change
 
-**None.** `age-anchor-visibility` was archived on 2026-12-05, and
-`age-proof-browser` and `age-proof-body-limit` on 2026-12-04.
+**`game-torii`, proposed and not yet applied** — described at the top of this
+file. `age-anchor-visibility` was archived on 2026-12-05 along with
+`game-scene` and `game-grid`, and `age-proof-browser` and
+`age-proof-body-limit` on 2026-12-04.
 
 **An audit anchor is now findable, and finding one cost nothing.**
 `age-anchor-visibility` labelled the success line so a watching operator sees
@@ -271,7 +274,7 @@ Its text is held by test and the real path runs the identical code, but an age
 check that anchors costs ~8.85 CCD and this change spent nothing. It will be
 observed during the video recording, which includes a real pass anyway.
 
-Next up is `browser-reported-log` — see `handoff/next.md`.
+After `game-torii`, `handoff/next.md` has the order.
 
 Its by-hand round on 2026-12-02 is the shortest evidence in this file and the
 most pointed: **the first and only Pay press went through.** Order

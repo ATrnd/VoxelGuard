@@ -40,7 +40,9 @@ verification".
    left to reach it.
 
    **An age anchor costs ~4.43 CCD, not the ~5.8 assumed** — measured over six —
-   so a passing check is ~8.85 rather than ~11.6. **26.58 CCD spent so far.**
+   so a passing check is ~8.85 rather than ~11.6. The running total moved on
+   after this was written: `handoff/status.md` and `handoff/concordium.md` are
+   the figures to trust.
 
 The split falls where the work stops being provable without a wallet.
 Everything in the first change is probed in the failing direction with no chain
