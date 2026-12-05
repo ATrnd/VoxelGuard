@@ -71,7 +71,8 @@ context: |
   - How the villain's credentials are broken.
   - The agents' starting look (neutral or player theme) — open here, and
     settled by `docs/visual-spec/` rather than in this repo. Naming that source
-    is the only part decided; until the spec lands the look stays unguessed.
+    is the only part decided; until the brief that covers the agents lands,
+    the look stays unguessed.
 
   ## Decided — reasoning in `docs/handoff/decisions.md`
   - Paid agents do not leave by themselves. An agent stays until the player
