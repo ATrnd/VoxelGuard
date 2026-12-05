@@ -22,6 +22,8 @@ horizon, environment map, shadows or post-processing.
 - **THEN** the 3D view fills the window on a flat #14171f background with no
   scroll bars
 - **AND** the camera is at the start pose, field of view 40°
+- **AND** that pose is square on to the gate, looking slightly up at it, so the
+  gate is seen from the front and not at an angle
 
 #### Scenario: Unlit colours stay exact
 
@@ -177,9 +179,12 @@ pillar centres and the cell size, line width, halo and brightness in
 
 - **WHEN** the game page opens at the start pose
 - **THEN** the floor shows evenly spaced green lines in two directions, dim
-  enough that objects on it stand out, as in `02-grid-start.png`
+  enough that objects on it stand out
 - **AND** lines near the centre are brighter than those further out, because of
   the glow pool
+- **AND** `02-grid-start.png` shows this, but at the previous start pose: it is
+  evidence of the grid's spacing, brightness and fade, and not of the opening
+  frame
 
 #### Scenario: Lines at a distance
 
@@ -297,10 +302,12 @@ flat shaded with no shadows.
 #### Scenario: Start pose
 
 - **WHEN** the game page opens at the start pose
-- **THEN** both pillars fill most of the window height, the top beam is cut by
-  the top edge, the feet stand on the grid with a grid line through each
-  pillar's centre, and the green portal fills the opening, as in
-  `03-gate-start.png`
+- **THEN** the gate is seen square on, both pillars stand on the grid with a
+  grid line through each pillar's centre, the whole beam is in frame above
+  them, and the green portal fills the opening
+- **AND** `03-gate-start.png` and `01-first-load.png` show the previous start
+  pose, where the beam was cut by the top edge: they are evidence of the gate's
+  parts and colours, and not of the opening frame
 
 #### Scenario: Seen from the front and side
 

@@ -181,21 +181,25 @@
   includes a real pass anyway. Until then this one line is proven by test and
   not by hand.
 
-- **Two of the scene's five deferred by-hand checks are now cleared; three are
+- **Four of the scene's five deferred by-hand checks are now cleared; one is
   not.** `game-scene` was checked by hand on 2026-12-05 and passed: flat
-  #14171f with no scroll bars, the start pose exact at `(34, 22, 86)` →
-  `(0, 13, 14)`, distance 80.1, polar 83.6°, zoom stopping at 20 and 400 with no
+  #14171f with no scroll bars, the start pose exact — **at the then-current pose
+  of `(34, 22, 86)` → `(0, 13, 14)`, distance 80.1, polar 83.6°, which
+  `start-pose` has since replaced** — zoom stopping at 20 and 400 with no
   bounce, the camera's height floor holding at 1.0, straight down at 0.0°, the
   focus point stopping at 60 units, and both the harness and the ordinary page
   unchanged. Five checks could not be judged then, because nothing was in frame
-  to judge them by. `game-torii`'s round on 2026-12-05 took two of them:
+  to judge them by. `game-torii`'s round took two and `start-pose`'s took two
+  more, both on 2026-12-05:
 
-  1. **Framing** against `01-first-load.png` — **CLEARED** at the start pose:
+  1. **Framing** against `01-first-load.png` — **CLEARED**, at the old pose:
      the top beam cut by the top edge, the navy beam ends in the top corners,
      the slabs at the right height, a grid line through each pillar's centre,
      the portal filling the opening down to the floor, pose
-     `(34, 22, 86)` → `(0, 13, 14)`, distance 80.1, polar 83.6°. What was
-     **not** compared is the front and side framing against
+     `(34, 22, 86)` → `(0, 13, 14)`, distance 80.1, polar 83.6°. **Checked
+     again at the new pose** by `start-pose`: head-on, the whole beam and the
+     navy tips in frame, pose exact at distance 115.4 and polar 97.2°. What was
+     **not** compared either time is the front and side framing against
      `03-gate-front.png` and `03-gate-side.png` — see the video-run list below.
   2. **Light direction** — front and right faces brightest, undersides darkest.
      **Looked at and not separately reported, so not claimed.** The orbit that
@@ -207,13 +211,19 @@
      absent along the floor, the grid and the far side of the gate visible
      through the portal, nothing behind it darkened, no bloom halo and hard
      voxel edges.
-  4. **The look-up limit at 115°** — still owed. Checkable against the grid
-     since `game-grid`; it no longer needs the gate.
-  5. **Resize** — still owed, for "the proportions never change". Also
-     checkable since `game-grid`.
+  4. **The look-up limit at 115°** — **CLEARED** during `start-pose`'s by-hand
+     round: dragged down, the camera stops dead with the gate overhead, no
+     bounce.
+  5. **Resize** — **CLEARED** in the same round: the view fills the window at
+     every width, nothing stretches, the gate's proportions hold, no scroll
+     bars.
 
-  Also still owed: **one more pan at the limits**, to confirm by eye the
-  clamp-order fix below.
+  **Four of the five are now done.** Only light direction is left, and it needs
+  no particular pose — any by-hand round can take it.
+
+  **One more pan at the limits is also CLEARED**, and with it the last owed
+  confirmation of the clamp-order fix below: at the edge of the pan circle the
+  logged pose never went past a limit.
 
   **How to sample a colour on this machine, learned the expensive way.** The
   display is Display P3, so a raw screenshot sample of the pillar light reads
@@ -240,41 +250,41 @@
   confirmed it there. Cheap to settle: zoom to the far limit and orbit to
   straight down.
 
-- **Seven by-hand checks are owed at the video run, and were deliberately not
-  taken during `game-torii`.** The round settled what only the gate could
-  settle — framing, glow colours, hover, click and the portal's motion — and
-  stopped there by decision rather than by accident. The rest need one sitting
-  with the app open and nothing else:
+- **Four by-hand checks are owed at the video run.** Seven were owed after
+  `game-torii`; `start-pose`'s round took three of them — resize, the 115°
+  look-up limit and one more pan at the limits — at the pose the game now
+  actually opens on, which is where they were always better taken. What is
+  left:
 
   1. **Front and side views** against `03-gate-front.png` and
      `03-gate-side.png`, including the taller antenna on the +x side and the
-     machinery block at the back.
-  2. **Light direction** — item 2 above.
-  3. **The 115° look-up limit** with the gate in frame, against
-     `06-limit-look-up.png`.
-  4. **Resize** — it fills the window, nothing stretches, the proportions hold.
-  5. **One more pan at the limits** — the logged pose never exceeds one.
-  6. **The grid's rim from straight above at distance 400** — four broad lobes,
+     machinery block at the back. Those two screenshots are orbit views, so the
+     new start pose does not affect them.
+  2. **Light direction** — front and +x faces brightest, −x faces darker,
+     undersides darkest, no shadows anywhere. Owed since spec 01 and still not
+     claimed.
+  3. **The grid's rim from straight above at distance 400** — four broad lobes,
      no hard edge.
-  7. **A grid line pixel reading about #296348**, converted out of Display P3
+  4. **A grid line pixel reading about #296348**, converted out of Display P3
      first.
 
-  Three of these — 1, 3 and 4 — will be looked at **after** `start-pose` lands,
-  so the look-up limit and the resize are judged at the pose the game will
-  actually open on. Items 1's screenshots stay valid regardless: they are orbit
-  views, not the start frame.
+  None of the four depends on the start pose, so none of them is waiting on
+  anything. They need one sitting with the app open.
 
-- **The clamp was a frame late, and the fix is proven by test and not yet by
-  hand.** Found during `game-scene`'s by-hand check: the logged focus point
-  reached y 67.5 against a limit of 67.2, y −0.1 against 0, and a pan radius of
-  60.1 against 60. The cause was order, not reporting — `controls.update()` is
-  what applies the player's pan, and the clamp ran before it, so each frame
-  rendered and reported from outside the limit and was pulled back on the next
-  one. The frame is now a named function over a small port, with the angle
-  limit set before the step (the controls clamp the polar angle inside it) and
-  the focus point pulled back after it, and the order is asserted along with
-  the three observed overshoots. **Nobody has watched the corrected numbers in
-  a browser**, which is a glance during the next by-hand round.
+- **Settled: the clamp was a frame late, and the fix has now been watched.**
+  Found during `game-scene`'s by-hand check: the logged focus point reached y
+  67.5 against a limit of 67.2, y −0.1 against 0, and a pan radius of 60.1
+  against 60. The cause was order, not reporting — `controls.update()` is what
+  applies the player's pan, and the clamp ran before it, so each frame rendered
+  and reported from outside the limit and was pulled back on the next one. The
+  frame is now a named function over a small port, with the angle limit set
+  before the step (the controls clamp the polar angle inside it) and the focus
+  point pulled back after it, and the order is asserted along with the three
+  observed overshoots. **Confirmed by hand on 2026-12-05 during `start-pose`'s
+  round**: at the edge of the pan circle the logged pose never went past a
+  limit, and the look-up limit stopped the camera dead with no bounce. Kept
+  here rather than deleted because the overshoot numbers are the only record of
+  what the bug looked like from outside.
 
 - **The EUDemo price lives in two places** — `server/src/price.ts` and the
   harness's `payAmountFor` — because the browser cannot import the server. Safe

@@ -56,19 +56,26 @@ browser.**
 
 ## 3. By hand in a browser — spends nothing
 
-- [ ] 3.1 At 1440 × 900, pixel ratio 1: the page opens square on to the gate,
+**Done on 2026-12-05 at 1440 × 900, pixel ratio 1, and passed.** Head-on view
+with the whole beam and the navy tips in frame, the first logged pose exactly
+(0.0, 17.5, 123.0) → (0.0, 32.0, 8.5) at distance 115.4, polar 97.2°, azimuth
+0.0°, and no snap on the first frame. Resize, the 115° look-up limit and one
+more pan at the limits all passed and are struck from
+`docs/handoff/obligations.md`.
+
+- [x] 3.1 At 1440 × 900, pixel ratio 1: the page opens square on to the gate,
       both pillars standing on the grid with a line through each pillar's
       centre, the whole beam in frame, the portal filling the opening. The
       logged pose reads camera (0.0, 17.5, 123.0), target (0.0, 32.0, 8.5),
       distance 115.4, polar 97.2°, azimuth 0.0° — and nothing snaps on the
       first frame.
-- [ ] 3.2 Confirm the three checks owed from spec 01 that this pose makes
+- [x] 3.2 Confirm the three checks owed from spec 01 that this pose makes
       judgeable, and that `handoff/obligations.md` lists for the video run:
       **resize** (fills the window, no stretch, proportions hold), the **115°
       look-up limit** with the gate in frame as in `06-limit-look-up.png`, and
       **one more pan at the limits** confirming the logged pose never exceeds
       one. They are better taken here than at the old pose.
-- [ ] 3.3 Record the result in `docs/handoff/status.md`, strike from
+- [x] 3.3 Record the result in `docs/handoff/status.md`, strike from
       `docs/handoff/obligations.md` whatever 3.2 cleared, and note in
       `docs/handoff/next.md` that the framing is to be looked at again when the
       robots arrive.

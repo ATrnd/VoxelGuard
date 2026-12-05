@@ -7,10 +7,9 @@ real testnet EUDemo over x402 to the agent's own on-chain wallet confirmed by
 re-reading the chain, and the report the agent produced for that payment came
 back through the server to the browser. **The server now keeps a hash-chained
 record of everything it witnesses**, readable in the harness and provably
-breakable by hand. **The player-facing page now has the gate standing on its
-floor, and it has been clicked** — `game-torii` is built, checked by hand and
-archived. The next change is `start-pose`, decided during that round: the game
-will open on a front view.
+breakable by hand. **The player-facing page opens front-on to the torii gate
+standing on its lit floor, and the gate has been clicked** — `game-torii` and
+`start-pose` are both built, checked by hand and archived. **Nothing is active.**
 
 ## Capabilities
 
@@ -51,6 +50,63 @@ excluded from `npm run check`) and **2 that spend real EUDemo**, gated again
 behind `VG_ALLOW_LIVE_PAYMENT=yes`. The agent's live checks sit behind that
 same gate but spend nothing; the one that calls the Anthropic API needs
 `VG_ALLOW_LIVE_SUMMARY=yes` too.
+
+## `start-pose` — built, checked by hand, archived 2026-12-05
+
+**The game opens front-on.** Camera **(0, 17.5, 123)** looking at
+**(0, 32, 8.5)**, field of view unchanged at 40° — distance 115.4, polar 97.2°,
+azimuth 0 — replacing `(34, 22, 86)` → `(0, 13, 14)`. Decided by hand the same
+day, at the first sight of the gate at the brief's own pose: square on, the gate
+reads as a gate and the opening reads as a way through. The three-quarter pose
+is the better photograph of the model and the worse first frame.
+`handoff/decisions.md` has the reasoning.
+
+**Checked by hand and passed**: the view is head-on with the whole beam and the
+navy tips in frame — which the old pose cut off — the first logged pose is
+exactly `(0.0, 17.5, 123.0)` → `(0.0, 32.0, 8.5)` at distance 115.4, polar
+97.2°, azimuth 0.0°, and **nothing snapped on the first frame**.
+
+**It cleared three checks owed since spec 01**, all better taken at the pose the
+game actually opens on: **resize** (fills the window at every width, no stretch,
+no scroll bars, proportions hold), the **115° look-up limit** (the camera stops
+dead with the gate overhead, no bounce), and **one more pan at the limits** (the
+logged pose never goes past one). That last one is also the by-eye confirmation
+of the clamp-order fix `game-scene` found and could only prove by test.
+
+**The pose moved in the brief, not only in the code**, because the brief is
+where it lives: the spec says "the camera is at the start pose" and "the
+camera starts at the brief's pose" and never states the numbers, deferring to
+`docs/visual-spec/01-scene-camera-lighting.md` exactly as it defers to it for
+the renderer's settings. An authority still reading `(34, 22, 86)` would have
+been worse than no record.
+
+**Three requirements were modified, not one.** There is no single start-pose
+requirement: `Renderer and stage` gained the claim that the opening pose is
+square on and looking slightly up, and `Grid floor` and `Torii gate` had
+"Start pose" scenarios describing the old framing — _"the top beam is cut by the
+top edge"_ — and pointing at old-pose screenshots. `game-scene` still carries
+**eighteen** requirements: three rewritten, none added, none dropped.
+
+**The brief's screenshots are relabelled, not replaced.** Three briefs now say
+which pose their start-pose images were captured at. They cannot be re-shot from
+this repo and inventing replacements is forbidden, so each keeps its value as
+evidence of what does not depend on the camera — the grid's spacing and fade,
+the gate's silhouette and colours, the hover state — and stops implying it is
+the opening frame. The front, side, foot close-up, hover and round views are
+orbit views and unaffected.
+
+**One new test earns its place**, and it is the one that would have caught a bad
+decision: the pose is probed against all five limits that could snap it back
+before anyone saw it — distance inside 20–400, polar under both the hard 115°
+and `allowedMaxPolarAngle` at this target height and distance (≈ 105.6°), the
+camera's y above the height floor of 1, the focus point inside the pan radius of
+60 and its height inside 0–67.2. The browser then confirmed what it predicted:
+no snap.
+
+**Still owed, and recorded on purpose: the framing gets one more look when the
+robots arrive.** A front view is judged on where the agents stand and walk, and
+there are none yet. This is the right pose for a gate standing alone and not a
+verdict on a round being played.
 
 ## `game-torii` — built, checked by hand, archived 2026-12-05
 
@@ -176,11 +232,14 @@ pointer events nor touches the cursor unless its `cursorStyle` is set to
 
 `game-scene` is built and was **checked by hand in a browser on 2026-12-05**.
 It is the scene half of the real game page: a full-window renderer on flat
-#14171f, the camera at `(34, 22, 86)` looking at `(0, 13, 14)` with a 40°
-vertical field of view, free orbit with hard limits, and the light rig. Every
-value comes from `docs/visual-spec/01-scene-camera-lighting.md`, the first
-brief to land; nothing visual was guessed, and where the brief stops, the work
-stops.
+#14171f, the camera at the start pose with a 40° vertical field of view, free
+orbit with hard limits, and the light rig. **The pose it was built with was
+`(34, 22, 86)` → `(0, 13, 14)`; `start-pose` has since replaced it** with
+`(0, 17.5, 123)` → `(0, 32, 8.5)`, so the numbers in this section's by-hand
+record below are the ones that round was judged against and not what the page
+opens on today. Every value comes from
+`docs/visual-spec/01-scene-camera-lighting.md`, the first brief to land; nothing
+visual was guessed, and where the brief stops, the work stops.
 
 **There is a floor now.** `game-grid` followed on the same day, built from
 `docs/visual-spec/02-grid.md`: one flat plane with a custom unlit shader —
@@ -286,9 +345,10 @@ findings and one refusal.
 
 ## Archived changes
 
-**27 archived**, in `openspec/changes/archive/` — the dated directories there
-are the record of what was built and why. The most recent four are all
-2026-12-05: `game-torii`, `game-grid`, `game-scene` and, before them,
+**28 archived**, in `openspec/changes/archive/` — the dated directories there
+are the record of what was built and why. The most recent five are all
+2026-12-05: `start-pose`, `game-torii`, `game-grid`, `game-scene` and, before
+them,
 `age-anchor-visibility`, server-only and spending nothing: the
 labelled line, the server's own index of the audit anchors it submits, and the
 pre-flight that lists them and resolves one by hand. Before it,
@@ -336,11 +396,10 @@ would have let the next attempt pay twice.
 
 ## Where to look for the active change
 
-**`start-pose` is next, and nothing is active before it.** `game-torii` was
-archived on 2026-12-05 along with `game-grid`, `game-scene` and
-`age-anchor-visibility`, and `age-proof-browser` and `age-proof-body-limit` on
-2026-12-04. `handoff/next.md` has `start-pose`'s shape; `handoff/decisions.md`
-has why it exists.
+**Nothing is active.** `start-pose` and `game-torii` were both archived on
+2026-12-05, along with `game-grid`, `game-scene` and `age-anchor-visibility`;
+`age-proof-browser` and `age-proof-body-limit` on 2026-12-04.
+`handoff/next.md` has what comes next, in order.
 
 **An audit anchor is now findable, and finding one cost nothing.**
 `age-anchor-visibility` labelled the success line so a watching operator sees
