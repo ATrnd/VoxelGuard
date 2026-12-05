@@ -123,6 +123,54 @@ export interface CameraFrameLimits {
  * depends on where it is looking and how far away it is, and both change as
  * the player moves.
  */
+/**
+ * The parts of one frame that touch the camera, as plain numbers.
+ *
+ * The frame's *order* is the thing worth testing, and it cannot be tested
+ * through a renderer. So the loop talks to the controls through this, and
+ * `runCameraFrame` below is the whole sequence, testable with a stand-in.
+ */
+export interface CameraFramePorts {
+  /** The focus point and distance as they are right now. */
+  readFrame(): CameraFrame;
+  setMaxPolarAngle(angle: number): void;
+  setFarPlane(far: number): void;
+  /** The controls' own step. This is where the player's input lands. */
+  update(): void;
+  /** Move the focus point and the camera together, by the same amount. */
+  slide(dx: number, dy: number, dz: number): void;
+}
+
+/**
+ * One frame of camera work, in the order that matters.
+ *
+ * The angle limit is set **before** the update, because the controls clamp the
+ * polar angle inside their own step and read the limit fresh each time. The
+ * focus point is pulled back **after** it, because the update is what applies
+ * the player's pan — clamping first would clamp last frame's pan and let this
+ * frame's through, leaving the frame to render, and the pose to be reported,
+ * from outside the limit.
+ *
+ * That is not a theoretical ordering: clamping first was the first version of
+ * this loop, and a by-hand pan reached a target height of 67.5 against a limit
+ * of 67.2 and a pan radius of 60.1 against a limit of 60.
+ */
+export function runCameraFrame(ports: CameraFramePorts): void {
+  const before = ports.readFrame();
+  ports.setMaxPolarAngle(allowedMaxPolarAngle(before.targetY, before.distance));
+
+  ports.update();
+
+  const after = ports.readFrame();
+  const limits = cameraFrameLimits(after);
+  ports.slide(
+    limits.targetX - after.targetX,
+    limits.targetY - after.targetY,
+    limits.targetZ - after.targetZ,
+  );
+  ports.setFarPlane(limits.far);
+}
+
 export function cameraFrameLimits(frame: CameraFrame): CameraFrameLimits {
   const panned = clampPanTarget(frame.targetX, frame.targetZ);
 
@@ -249,32 +297,42 @@ export function createGameScene(container: HTMLElement, options: GameSceneOption
   let lastFrameMs: number | null = null;
   let frameHandle: number | null = null;
 
-  function applyFrameLimits(): void {
-    const limits = cameraFrameLimits({
+  const framePorts: CameraFramePorts = {
+    readFrame: () => ({
       targetX: controls.target.x,
       targetY: controls.target.y,
       targetZ: controls.target.z,
       distance: controls.getDistance(),
-    });
+    }),
 
-    controls.maxPolarAngle = limits.maxPolarAngle;
+    setMaxPolarAngle(angle: number): void {
+      controls.maxPolarAngle = angle;
+    },
 
-    // The pan and height limits snap back, and the camera slides along with
-    // the focus point by the same amount — so hitting the edge of the pan
-    // circle stops the view rather than swinging it round.
-    const dx = limits.targetX - controls.target.x;
-    const dy = limits.targetY - controls.target.y;
-    const dz = limits.targetZ - controls.target.z;
-    if (dx !== 0 || dy !== 0 || dz !== 0) {
-      controls.target.set(limits.targetX, limits.targetY, limits.targetZ);
+    setFarPlane(far: number): void {
+      if (camera.far !== far) {
+        camera.far = far;
+        camera.updateProjectionMatrix();
+      }
+    },
+
+    update(): void {
+      controls.update();
+    },
+
+    // The focus point and the camera move by the same amount, so hitting the
+    // edge of the pan circle slides the view to a stop rather than swinging it
+    // round. Moving both leaves the offset between them untouched, so the
+    // controls' next step sees the orbit it left behind.
+    slide(dx: number, dy: number, dz: number): void {
+      if (dx === 0 && dy === 0 && dz === 0) {
+        return;
+      }
+
+      controls.target.set(controls.target.x + dx, controls.target.y + dy, controls.target.z + dz);
       camera.position.set(camera.position.x + dx, camera.position.y + dy, camera.position.z + dz);
-    }
-
-    if (camera.far !== limits.far) {
-      camera.far = limits.far;
-      camera.updateProjectionMatrix();
-    }
-  }
+    },
+  };
 
   function frame(nowMs: number): void {
     frameHandle = window.requestAnimationFrame(frame);
@@ -290,8 +348,9 @@ export function createGameScene(container: HTMLElement, options: GameSceneOption
     lastFrameMs = nowMs;
 
     stepHoverLight(rig, hoverOn, dt);
-    applyFrameLimits();
-    controls.update();
+    // Sets the angle limit, steps the controls, then pulls the focus point
+    // back inside — in that order, so nothing renders from outside a limit.
+    runCameraFrame(framePorts);
     renderer.render(scene, camera);
   }
 

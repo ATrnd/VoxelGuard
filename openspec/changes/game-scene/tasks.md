@@ -117,29 +117,35 @@ because a scene is a thing only a browser can judge.**
 
 ## 5. By hand in a browser — spends nothing
 
-- [ ] 5.1 At a 1440 × 900 window, open `/game.html` and compare with
+- [x] 5.1 At a 1440 × 900 window, open `/game.html` and compare with
       `docs/visual-spec/img/01-first-load.png`: #14171f in every corner, no
       scroll bars, no stretching. Read the camera's pose and target off the page
       and confirm `(34, 22, 86)` and `(0, 13, 14)` numerically, since the gate
       the framing is judged against does not exist yet.
-- [ ] 5.2 Push the camera to each limit and compare with
-      `02-limit-closest.png`, `03-limit-farthest.png`, `04-limit-lowest.png`,
-      `05-limit-top-down.png`, `06-limit-look-up.png` and
-      `07-limit-pan-edge.png`. Confirm each is a hard stop with no bounce, that
-      the camera never passes under the floor at any target height or distance,
-      that the focus point stops at the pan circle, and that sideways orbit goes
-      all the way round.
-- [ ] 5.3 Resize the window narrow and wide and confirm the view keeps its
-      vertical field of view — the sides show more or less, the proportions
-      never change — with no letterbox, no scroll bars and the pose unmoved.
-      Confirm on a high-density screen that the pixel ratio is held at 1.5.
-- [ ] 5.4 Confirm the harness is untouched: `/?dev-round` still mounts it, the
+- [x] 5.2 Push the camera to each limit it can reach before the gate exists and
+      confirm each is a hard stop with no bounce: closest 20 and farthest 400,
+      the height floor holding at camera y 1.0 whatever the target height and
+      distance, straight down at polar 0°, and the focus point stopping at the
+      pan circle. The views themselves cannot be compared against
+      `02-limit-closest.png` to `07-limit-pan-edge.png` with nothing in frame,
+      and the look-up limit at 115° needs a focus point high relative to the
+      distance; both are owed with the gate's change and recorded in
+      `docs/handoff/obligations.md`.
+- [ ] 5.3 **Deferred until the gate exists, deliberately.** Resize the window
+      narrow and wide and confirm the view keeps its vertical field of view —
+      the sides show more or less, the proportions never change — with no
+      letterbox, no scroll bars and the pose unmoved, and confirm on a
+      high-density screen that the pixel ratio is held at 1.5. With nothing in
+      frame, scroll bars and letterboxing can be judged and proportions cannot,
+      so this is owed with the gate's change rather than claimed here. Recorded
+      in `docs/handoff/obligations.md`.
+- [x] 5.4 Confirm the harness is untouched: `/?dev-round` still mounts it, the
       ordinary page still looks as it did, and the game page carries no harness
       control, log or plain-text panel. Then build and search **both** bundles
       for `VG_DEV_ONLY_SENTINEL_4f1c9a`, `VG_DEV_ROUND_PAGE_ONLY_3c7d04` and
       `VG_FAKE_SERVICES_ONLY_7b2e51`, which `dev-round-page` and
       `fake-services` require to be absent and which no script checks.
-- [ ] 5.5 Record the by-hand result in `docs/handoff/status.md` and note in
+- [x] 5.5 Record the by-hand result in `docs/handoff/status.md` and note in
       `docs/handoff/game-page-plan.md` that Change 1's scene half is done and
       its roadmap half still waits for a brief.
 
@@ -174,6 +180,34 @@ does not land within a sliver of 2500 after 125 ms; an eighth of a second is
 its time constant, so 125 ms covers about two thirds of the gap, 375 ms gets
 within a few percent, and a single frame of exactly 125 ms lands on the target
 because `min(1, dt × 8)` reaches 1 there. The task above now says that.
+
+**Section 5 — by hand, 2026-12-05, on `/game.html` at the start pose. Passed,
+and it found one thing.** Flat #14171f with no scroll bars and no error from
+our own code — the yellow warnings are the wallet extension. The start pose
+read `camera (34.0, 22.0, 86.0) target (0.0, 13.0, 14.0) distance 80.1 polar
+83.6°`, exactly the brief's numbers. Zoom stopped at 400.0 and at 20.0 with no
+bounce. The height floor held at camera y 1.0 — polar 89.9° with the focus
+point on the floor at distance 400, which is the floor binding rather than the
+115° cap. Straight down reached polar 0.0°. Panning stopped about 60 units
+from the centre. `?dev-round` still mounted the harness and `/` was unchanged.
+Five checks could not be made with nothing in frame and are owed with the
+gate's change: framing against `01-first-load.png`, light direction, glow
+colours, the look-up limit at 115°, and resize. The brief defers the first
+three itself.
+
+**The finding, and what it turned out to be.** During right-drag pans the
+logged focus point reached y 67.5 and 67.3 against a limit of 67.2, y −0.1
+against 0, and a pan radius of about 60.1 against 60. It was not the log
+printing early: `controls.update()` is what applies the player's pan, and the
+clamp ran *before* it, so every frame ended — and rendered, and reported —
+from outside the limit and was pulled back one frame later. The frame is now
+`runCameraFrame`, a named function over a small port: the angle limit is set
+before the controls' step, because they clamp the polar angle inside it and
+read the limit fresh each time, and the focus point is pulled back after it,
+because that is when the pan has landed. Seven tests cover it, including the
+call order itself and all three observed overshoots as cases. **The corrected
+numbers have not been watched in a browser**; that is a glance during the next
+by-hand round and is recorded in `docs/handoff/obligations.md`.
 
 ## Workflow follow-up
 

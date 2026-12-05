@@ -181,6 +181,42 @@
   includes a real pass anyway. Until then this one line is proven by test and
   not by hand.
 
+- **Five of the scene's by-hand checks cannot be made until the gate exists.**
+  `game-scene` was checked by hand on 2026-12-05 and passed: flat #14171f with
+  no scroll bars, the start pose exact at `(34, 22, 86)` → `(0, 13, 14)`,
+  distance 80.1, polar 83.6°, zoom stopping at 20 and 400 with no bounce, the
+  camera's height floor holding at 1.0, straight down at 0.0°, the focus point
+  stopping at 60 units, and both the harness and the ordinary page unchanged.
+
+  What could not be judged, because nothing is in frame to judge it by — four
+  of the five are deferred by the brief itself:
+
+  1. **Framing** against `01-first-load.png`: the pillar bases and the cut at
+     the top edge. Checked numerically instead.
+  2. **Light direction** — front and right faces brightest, undersides
+     darkest — which needs a lit surface.
+  3. **Glow colours**, which need a glowing part, and which will also be the
+     first real test that an unlit colour skips tone mapping.
+  4. **The look-up limit at 115°**, reachable only with the focus point high
+     relative to the distance.
+  5. **Resize**, which this repo can judge for scroll bars and letterboxing but
+     not for "the proportions never change" until something has proportions.
+
+  Owed with the gate's change, not before. Also owed there: **one more pan at
+  the limits**, to confirm by eye the clamp-order fix below.
+
+- **The clamp was a frame late, and the fix is proven by test and not yet by
+  hand.** Found during `game-scene`'s by-hand check: the logged focus point
+  reached y 67.5 against a limit of 67.2, y −0.1 against 0, and a pan radius of
+  60.1 against 60. The cause was order, not reporting — `controls.update()` is
+  what applies the player's pan, and the clamp ran before it, so each frame
+  rendered and reported from outside the limit and was pulled back on the next
+  one. The frame is now a named function over a small port, with the angle
+  limit set before the step (the controls clamp the polar angle inside it) and
+  the focus point pulled back after it, and the order is asserted along with
+  the three observed overshoots. **Nobody has watched the corrected numbers in
+  a browser**, which is a glance during the next by-hand round.
+
 - **The EUDemo price lives in two places** — `server/src/price.ts` and the
   harness's `payAmountFor` — because the browser cannot import the server. Safe
   only because `/pay` refuses a mismatch loudly. Removing the duplicate means
@@ -353,6 +389,10 @@ authoritative. In short: the agents' starting look, whether paid agents leave by
 themselves after delivery, how the villain's credentials are broken, and the
 delivered service's exact content.
 
-**UI specs do not exist yet.** Roadmap, Agent Card, delivery and the rest are
-unwritten. Never invent layout or visuals; they get specified together, one
-change at a time.
+**One UI spec exists; the rest do not.**
+`docs/visual-spec/01-scene-camera-lighting.md` covers the renderer, the camera,
+its limits and the light rig, and `game-scene` is built from it. The grid, the
+gate, the portal, the robots, the service window, the roadmap bar, the Agent
+Card, delivery and the rest are still unwritten. Never invent layout or
+visuals; they get specified one brief at a time, and a change stops where its
+brief stops.

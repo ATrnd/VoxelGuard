@@ -7,11 +7,13 @@ real testnet EUDemo over x402 to the agent's own on-chain wallet confirmed by
 re-reading the chain, and the report the agent produced for that payment came
 back through the server to the browser. **The server now keeps a hash-chained
 record of everything it witnesses**, readable in the harness and provably
-breakable by hand. No player-facing UI.
+breakable by hand. **The first player-facing page now exists and has been seen
+in a browser** — the 3D stage only, with nothing in it yet but the background
+and the lights.
 
 ## Capabilities
 
-**22 capabilities, 312 requirements.** Each one's requirements live in
+**23 capabilities, 318 requirements.** Each one's requirements live in
 `openspec/specs/<name>/spec.md` — read those, not a summary of them.
 
 | capability           | reqs | what it owns                                              |
@@ -32,6 +34,7 @@ breakable by hand. No player-facing UI.
 | `agent-identity`     | 9    | who an agent is; the one reveal operation                 |
 | `market-data-report` | 8    | what is sold: chain figures, both forms, the AI summary   |
 | `fake-services`      | 6    | deterministic stand-ins, never in production              |
+| `game-scene`         | 6    | the player's view: the stage, the camera and its limits   |
 | `payment`            | 5    | only a verified-legit agent can be paid; three outcomes   |
 | `shared-types`       | 14   | the vocabulary the browser and the server share           |
 | `delivery`           | 4    | opaque reference, view and download                       |
@@ -41,12 +44,52 @@ breakable by hand. No player-facing UI.
 
 ## Tests
 
-1809 (590 web, 923 server, 276 agent, 20 registry), plus 11 read-only live
+1887 (668 web, 923 server, 276 agent, 20 registry), plus 11 read-only live
 checks run by hand per workspace (`npm run test:network --workspace …`,
 excluded from `npm run check`) and **2 that spend real EUDemo**, gated again
 behind `VG_ALLOW_LIVE_PAYMENT=yes`. The agent's live checks sit behind that
 same gate but spend nothing; the one that calls the Anthropic API needs
 `VG_ALLOW_LIVE_SUMMARY=yes` too.
+
+## The game page: the stage is up, and empty on purpose
+
+`game-scene` is built and was **checked by hand in a browser on 2026-12-05**.
+It is the scene half of the real game page: a full-window renderer on flat
+#14171f, the camera at `(34, 22, 86)` looking at `(0, 13, 14)` with a 40°
+vertical field of view, free orbit with hard limits, and the light rig. Every
+value comes from `docs/visual-spec/01-scene-camera-lighting.md`, the first
+brief to land; nothing visual was guessed, and where the brief stops, the work
+stops.
+
+**A player sees an empty dark page, and that is correct.** The grid, the torii
+gate, the portal, the robots, the service window and every panel — the roadmap
+bar included — are out of this brief's scope and each wait for a brief of
+their own. Until the gate exists the scene is the background colour and the
+lights, which is what the brief says to expect.
+
+**What the by-hand check settled**: flat #14171f with no scroll bars and no
+error from our own code, the start pose exact to the brief's own numbers
+(distance 80.1, polar 83.6°), zoom stopping dead at 20 and 400, the camera's
+height floor holding at y 1.0, straight down at 0°, the focus point stopping
+60 units out, and both the harness and the ordinary page untouched.
+
+**What it could not settle, with nothing in frame**: framing against
+`01-first-load.png`, light direction, glow colours, the 115° look-up limit and
+resize — the brief defers the first three itself. All five are owed with the
+gate's change and recorded in `handoff/obligations.md`.
+
+**It found one real bug.** The focus point's clamp ran before
+`controls.update()`, which is what applies the player's pan, so each frame
+rendered and reported from just outside the limit — y 67.5 against 67.2, a pan
+radius of 60.1 against 60 — and snapped back a frame later. The frame is now a
+named function over a small port, with the angle limit set before the
+controls' step and the focus point pulled back after it, and seven tests hold
+the order and all three observed overshoots. The corrected numbers have not
+been watched in a browser yet.
+
+The page is `game.html`; the root URL still opens the ordinary page and the
+harness still lives behind `?dev-round`. **Before the video that has to swap
+over** — recorded in `handoff/next.md`.
 
 ## The age check: a real proof has now been judged
 

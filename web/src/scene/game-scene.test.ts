@@ -18,7 +18,12 @@ import {
   START_TARGET,
   radiansToDegrees,
 } from './camera-limits';
-import { BACKGROUND_COLOUR, cameraFrameLimits } from './game-scene';
+import {
+  BACKGROUND_COLOUR,
+  type CameraFramePorts,
+  cameraFrameLimits,
+  runCameraFrame,
+} from './game-scene';
 
 /** The frame the page opens on. */
 const START_FRAME = {
@@ -96,5 +101,173 @@ describe('the limits for one frame', () => {
     expect(cameraFrameLimits({ ...START_FRAME, distance: MAX_DISTANCE }).far).toBe(1000);
     // And still grows if the range is ever opened up.
     expect(cameraFrameLimits({ ...START_FRAME, distance: 2000 }).far).toBe(3000);
+  });
+});
+
+/**
+ * A stand-in for the controls and the camera.
+ *
+ * `pan` is what the controls' own step does to the focus point when the player
+ * is dragging — the part that used to land after the clamp instead of before
+ * it. Every call is recorded, because in this frame the order is the
+ * behaviour.
+ */
+function fakePorts(start: {
+  targetX: number;
+  targetY: number;
+  targetZ: number;
+  distance: number;
+  pan?: { dx: number; dy: number; dz: number };
+}): {
+  ports: CameraFramePorts;
+  calls: string[];
+  state: {
+    targetX: number;
+    targetY: number;
+    targetZ: number;
+    slideX: number;
+    slideY: number;
+    slideZ: number;
+  };
+  maxPolarAngle: () => number;
+} {
+  const state = {
+    targetX: start.targetX,
+    targetY: start.targetY,
+    targetZ: start.targetZ,
+    slideX: 0,
+    slideY: 0,
+    slideZ: 0,
+  };
+  const calls: string[] = [];
+  let angle = Number.NaN;
+
+  const ports: CameraFramePorts = {
+    readFrame: () => ({
+      targetX: state.targetX,
+      targetY: state.targetY,
+      targetZ: state.targetZ,
+      distance: start.distance,
+    }),
+    setMaxPolarAngle(next: number): void {
+      calls.push('setMaxPolarAngle');
+      angle = next;
+    },
+    setFarPlane(): void {
+      calls.push('setFarPlane');
+    },
+    update(): void {
+      calls.push('update');
+      // The player's drag lands here, and nowhere else.
+      state.targetX += start.pan?.dx ?? 0;
+      state.targetY += start.pan?.dy ?? 0;
+      state.targetZ += start.pan?.dz ?? 0;
+    },
+    slide(dx: number, dy: number, dz: number): void {
+      calls.push('slide');
+      state.targetX += dx;
+      state.targetY += dy;
+      state.targetZ += dz;
+      state.slideX += dx;
+      state.slideY += dy;
+      state.slideZ += dz;
+    },
+  };
+
+  return { ports, calls, state, maxPolarAngle: () => angle };
+}
+
+describe('one frame of camera work', () => {
+  it('sets the angle limit before the step and pulls the focus point back after it', () => {
+    const { ports, calls } = fakePorts({ ...START_FRAME });
+
+    runCameraFrame(ports);
+
+    // The controls clamp the polar angle inside their own step, so the limit
+    // has to be there before it runs. The pan arrives during that step, so the
+    // snap-back has to come after it.
+    expect(calls).toEqual(['setMaxPolarAngle', 'update', 'slide', 'setFarPlane']);
+    expect(calls.indexOf('setMaxPolarAngle')).toBeLessThan(calls.indexOf('update'));
+    expect(calls.indexOf('slide')).toBeGreaterThan(calls.indexOf('update'));
+  });
+
+  it('ends a frame inside the height limit, however far that frame panned', () => {
+    // The finding, by hand: a pan reached a target height of 67.5 against a
+    // limit of 67.2, because the clamp ran before the step that moved it.
+    const { ports, state } = fakePorts({
+      ...START_FRAME,
+      targetY: 67,
+      pan: { dx: 0, dy: 0.5, dz: 0 },
+    });
+
+    runCameraFrame(ports);
+
+    expect(state.targetY).toBe(GATE_HEIGHT);
+    expect(state.targetY).toBeLessThanOrEqual(GATE_HEIGHT);
+  });
+
+  it('ends a frame inside the ground limit too', () => {
+    // And the other end of it: a logged target height of −0.1.
+    const { ports, state } = fakePorts({
+      ...START_FRAME,
+      targetY: 0.05,
+      pan: { dx: 0, dy: -0.15, dz: 0 },
+    });
+
+    runCameraFrame(ports);
+
+    expect(state.targetY).toBe(0);
+  });
+
+  it('ends a frame inside the pan circle, however far that frame panned', () => {
+    // And the third: a pan radius of 60.1 against a limit of 60.
+    const { ports, state } = fakePorts({
+      ...START_FRAME,
+      targetX: 59.9,
+      targetZ: 0,
+      pan: { dx: 0.2, dy: 0, dz: 0 },
+    });
+
+    runCameraFrame(ports);
+
+    expect(Math.hypot(state.targetX, state.targetZ)).toBeCloseTo(PAN_RADIUS, 9);
+    expect(Math.hypot(state.targetX, state.targetZ)).toBeLessThanOrEqual(PAN_RADIUS + 1e-9);
+  });
+
+  it('slides the camera by exactly what it took off the focus point', () => {
+    const { ports, state } = fakePorts({
+      ...START_FRAME,
+      targetY: 67,
+      pan: { dx: 0, dy: 5, dz: 0 },
+    });
+
+    runCameraFrame(ports);
+
+    // Same delta on both, so the orbit does not rotate: the view slides to a
+    // stop rather than swinging round the limit.
+    expect([state.slideX, state.slideY, state.slideZ]).toEqual([0, GATE_HEIGHT - 72, 0]);
+  });
+
+  it('touches nothing when the frame stayed inside every limit', () => {
+    const { ports, state } = fakePorts({ ...START_FRAME, pan: { dx: 1, dy: 1, dz: 1 } });
+
+    runCameraFrame(ports);
+
+    // The pan is kept in full and the camera does not move on its own.
+    expect(state.targetX).toBe(START_TARGET.x + 1);
+    expect(state.targetY).toBe(START_TARGET.y + 1);
+    expect(state.targetZ).toBe(START_TARGET.z + 1);
+    expect([state.slideX, state.slideY, state.slideZ]).toEqual([0, 0, 0]);
+  });
+
+  it('sets the angle limit from the frame the player is actually in', () => {
+    const high = fakePorts({ ...START_FRAME, targetY: 60, distance: MIN_DISTANCE });
+    const low = fakePorts({ ...START_FRAME, targetY: 2, distance: MIN_DISTANCE });
+
+    runCameraFrame(high.ports);
+    runCameraFrame(low.ports);
+
+    expect(high.maxPolarAngle()).toBe(MAX_POLAR_ANGLE);
+    expect(low.maxPolarAngle()).toBeLessThan(MAX_POLAR_ANGLE);
   });
 });

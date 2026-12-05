@@ -9,7 +9,7 @@ and downloaded. The selling agent is its own process, establishing its own
 payment on chain before parting with a report. The server hash-chains what it
 witnesses, and **that head is on Concordium where the server cannot rewrite
 it**. The first player-facing page exists but has not yet been seen in a
-browser. 22 capabilities, 312 reqs, 1880 tests, 24 archived.
+browser. 23 capabilities, 318 reqs, 1887 tests, 25 archived.
 
 ## The active change
 
