@@ -255,7 +255,7 @@ describe('answers are instant unless they are held', () => {
     // The payment is asked for after that release, so it waits in its turn.
     session.runtime.payAgent(legit, AMOUNT);
     await settle();
-    expect(session.runtime.inFlight().paying).toBe(true);
+    expect(session.runtime.inFlight().paying).toBe(legit);
     expect(session.runtime.orders()).toEqual({});
 
     session.release();

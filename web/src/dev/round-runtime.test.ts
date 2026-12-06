@@ -692,6 +692,54 @@ describe('what is in flight', () => {
     expect(runtime.inFlight().verifying).toEqual([]);
   });
 
+  it('names the agent being paid, and nobody once the answer arrives', async () => {
+    const gate = createGate();
+    const { runtime } = build({}, gate);
+    openRound(runtime, [VILLAIN, LEGIT]);
+    runtime.pickAgent(LEGIT);
+    runtime.verifyAgent(LEGIT);
+    gate.release();
+    await settle();
+
+    expect(runtime.inFlight().paying).toBeNull();
+
+    runtime.payAgent(LEGIT, AMOUNT);
+
+    // The whole point of naming it: one card of three shows PAYING, and the
+    // other two are told nothing about it.
+    expect(runtime.inFlight().paying).toBe(LEGIT);
+    expect(runtime.inFlight().paying).not.toBe(VILLAIN);
+
+    gate.release();
+    await settle();
+    expect(runtime.inFlight().paying).toBeNull();
+  });
+
+  it('still refuses a second payment, whichever agent it names', async () => {
+    const gate = createGate();
+    const { fakes, runtime } = build({}, gate);
+    openRound(runtime, [VILLAIN, LEGIT]);
+    runtime.pickAgent(LEGIT);
+    runtime.verifyAgent(LEGIT);
+    gate.release();
+    await settle();
+    runtime.payAgent(LEGIT, AMOUNT);
+
+    // Naming the agent licenses nothing. A second payment is refused for the
+    // same agent and for a different one, with the same reason as before.
+    expect(runtime.payAgent(LEGIT, AMOUNT)).toEqual({
+      outcome: 'refused',
+      refusal: 'payment-already-running',
+    });
+    expect(runtime.payAgent(VILLAIN, AMOUNT)).toEqual({
+      outcome: 'refused',
+      refusal: 'payment-already-running',
+    });
+    // And what is in flight still names only the first.
+    expect(runtime.inFlight().paying).toBe(LEGIT);
+    expect(fakes.calls().pay).toBe(1);
+  });
+
   it('tells watchers when it starts waiting, not only when it stops', async () => {
     const gate = createGate();
     const { runtime } = build({}, gate);
@@ -703,7 +751,7 @@ describe('what is in flight', () => {
     await settle();
 
     // What the watcher could see each time it was told something changed.
-    const seen: boolean[] = [];
+    const seen: (AgentId | null)[] = [];
     runtime.subscribe((notice) => {
       if (notice.kind === 'state-changed') {
         seen.push(runtime.inFlight().paying);
@@ -714,8 +762,9 @@ describe('what is in flight', () => {
 
     // A payment starting is announced, and the announcement is not a notice
     // behind: a watcher told about it reads a payment in progress, which is
-    // what a spinner needs.
-    expect(seen).toContain(true);
+    // what a spinner needs — and reads *which agent* it is for, which is what
+    // lets one card of three show it.
+    expect(seen).toContain(LEGIT);
   });
 
   it('tells watchers when a delivery starts', async () => {
@@ -797,9 +846,9 @@ describe('a payment that comes back pending', () => {
   it('is not a payment in flight, so the round can pay again', async () => {
     const { runtime } = await payAndPend();
 
-    // If pending held the in-flight flag, a round with one unresolved payment
+    // If pending held the in-flight slot, a round with one unresolved payment
     // could never pay again.
-    expect(runtime.inFlight().paying).toBe(false);
+    expect(runtime.inFlight().paying).toBeNull();
     expect(runtime.payAgent(LEGIT, AMOUNT).outcome).toBe('accepted');
   });
 });

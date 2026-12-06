@@ -570,14 +570,14 @@ export function mountDevRoundPage(host: HTMLElement, parts: SessionParts = {}): 
           )),
       'in flight:',
       `  verifying: ${inFlight.verifying.length === 0 ? 'nothing' : inFlight.verifying.join(', ')}`,
-      `  paying: ${inFlight.paying ? 'yes' : 'no'}`,
+      `  paying: ${inFlight.paying ?? 'nobody'}`,
       `  delivering: ${inFlight.delivering.length === 0 ? 'nothing' : inFlight.delivering.join(', ')}`,
       'unresolved payments:',
       ...(unresolved.length === 0
         ? ['  (none)']
         : unresolved.map(
             ([ref, payment]) =>
-              `  ${ref} — ${payment.reason} — ${payment.transactionRef}, round ${String(payment.round)}`,
+              `  ${ref} — ${payment.kind} — ${payment.reason} — ${payment.transactionRef ?? 'no transaction'}, round ${String(payment.round)}`,
           )),
     ].join('\n');
 

@@ -40,8 +40,22 @@ export type RuntimeRefusal =
 export type InFlight = {
   /** Agents whose verification has been asked for and not yet answered. */
   readonly verifying: readonly AgentId[];
-  /** Whether a payment has been asked for and not yet answered. */
-  readonly paying: boolean;
+  /**
+   * The agent whose payment has been asked for and not yet answered, or `null`
+   * when none has.
+   *
+   * It was a boolean until 2026-12-06, which is the whole of why the agent card
+   * could not drive its own paying state from the runtime: the brief hides a
+   * robot's quest marker **per agent** while paying, and one flag for the round
+   * cannot say which. One payment per round is already capped, so a screen
+   * could have inferred the payer while that cap held — but an inference is not
+   * a reported fact, and the cap is a rule that could be relaxed by a change
+   * that had no reason to think about who was being shown a spinner.
+   *
+   * Naming the agent licenses nothing: a second payment is still refused while
+   * one is running, whoever it is for.
+   */
+  readonly paying: AgentId | null;
   /** Orders whose delivery has been asked for and not yet answered. */
   readonly delivering: readonly OrderRef[];
 };

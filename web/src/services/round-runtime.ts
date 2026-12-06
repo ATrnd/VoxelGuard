@@ -87,7 +87,8 @@ export function createRoundRuntime(parts: RoundRuntimeParts): RoundRuntime {
 
   const verifying = new Set<AgentId>();
   const delivering = new Set<OrderRef>();
-  let paying = false;
+  /** The agent whose payment is running, or nothing. One at a time. */
+  let paying: AgentId | null = null;
   /**
    * What each agent's most recent verification found. Runtime state, like the
    * in-flight sets: for showing, never for deciding, and written only when the
@@ -372,7 +373,7 @@ export function createRoundRuntime(parts: RoundRuntimeParts): RoundRuntime {
     if (agent === undefined) {
       return refuse('unknown-agent');
     }
-    if (paying) {
+    if (paying !== null) {
       // One payment call at a time, whichever agent it names — so a round can
       // never end up with two payments through a race.
       return refuse('payment-already-running');
@@ -390,7 +391,7 @@ export function createRoundRuntime(parts: RoundRuntimeParts): RoundRuntime {
     const askedInRound = round.round;
     const service = chosenService;
     waiting(() => {
-      paying = true;
+      paying = agentId;
     });
     void (async () => {
       let paid = false;
@@ -474,7 +475,7 @@ export function createRoundRuntime(parts: RoundRuntimeParts): RoundRuntime {
       // an answer is not one in flight, and holding the flag would stop a round
       // with one unresolved payment ever paying again.
       waiting(() => {
-        paying = false;
+        paying = null;
       });
 
       // A successful payment starts its delivery by itself, in the background.

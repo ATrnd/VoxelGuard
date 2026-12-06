@@ -51,20 +51,20 @@ and are excluded from `npm run check`. Only section 7 spends, by hand, once.
 
 ## 3. What is in flight names who is being paid
 
-- [ ] 3.1 Change `InFlight.paying` in `web/src/game/round-runtime.ts:40-47` from
+- [x] 3.1 Change `InFlight.paying` in `web/src/game/round-runtime.ts:40-47` from
       a boolean to the paying agent's id or none. Verify: the typecheck names
       every reader, and the three production sites are the ones in the design's
       decision 5 and no others.
-- [ ] 3.2 Update `web/src/services/round-runtime.ts` — the guard at `:375`, the
+- [x] 3.2 Update `web/src/services/round-runtime.ts` — the guard at `:375`, the
       set at `:393`, the clear at `:456` and the readout at `:632-638` — keeping
       the refusal `payment-already-running` exactly as it is. Verify: tests
       assert the agent is named while paying and none after, and that a second
       payment on a *different* agent is still refused with that same reason.
-- [ ] 3.3 Follow the shape in the dev harness readout at
+- [x] 3.3 Follow the shape in the dev harness readout at
       `web/src/dev/round-page.ts:573` so the harness still shows what is in
       flight. Verify: the existing readout assertions in
       `web/src/dev/round-page.test.ts` pass against the new shape.
-- [ ] 3.4 Re-word `round-runtime`'s "What is in flight is visible without being
+- [x] 3.4 Re-word `round-runtime`'s "What is in flight is visible without being
       part of the game" to name the agent being paid, discharging the obligation
       `handoff/obligations.md` has carried since `agents`, and remove that entry
       from the obligations file. Verify: `openspec validate --all --strict`

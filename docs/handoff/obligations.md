@@ -376,15 +376,20 @@
   `handoff/next.md` as a follow-up to the payment wiring, because that change
   touches the same wiring and should not be made twice.
 
-- **What is in flight does not say whose payment is running.** `round-runtime`'s
-  "What is in flight is visible without being part of the game" names only
-  _whether_ a payment is running, not for which agent — `InFlight.paying` is one
-  boolean for the round. The brief's marker is hidden **per agent** while paying,
-  so `agents` proves that rule by test and does not drive it from the runtime.
-  One payment per round is already capped, so the page could infer the payer
-  while that cap holds, but an inference is not a reported fact. Re-wording that
-  requirement to name the paying agent is owed to the change that wires payment,
-  which is also the first time the difference can be seen.
+- **Settled: what is in flight now says whose payment is running.**
+  `InFlight.paying` was one boolean for the round, so the brief's per-agent
+  marker could be proved by test but not driven from the runtime, and the page
+  would have had to _infer_ the payer from the one-payment-per-round cap — an
+  inference, not a reported fact, and a cap some later change could relax
+  without knowing a spinner depended on it. `agent-card-payment` made it the
+  paying agent's id or none on 2026-12-06 and re-worded `round-runtime`'s "What
+  is in flight is visible without being part of the game" to match.
+
+  Kept here rather than deleted for the one thing worth carrying: **naming the
+  agent licensed nothing.** A second payment is still refused
+  `payment-already-running` whichever agent it names, and a test asserts that
+  for the same agent and for a different one, because "one at a time" and "which
+  one" are separate claims and the change could easily have merged them.
 
 - **Settled: the clamp was a frame late, and the fix has now been watched.**
   Found during `game-scene`'s by-hand check: the logged focus point reached y

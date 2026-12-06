@@ -407,7 +407,7 @@ describe('starting again, both ways', () => {
     expect(page.readout()).toContain('round 1 — step 1 of 6 — request');
     expect(page.readout()).toContain('(no orders)');
     expect(page.readout()).toContain('(nobody has arrived)');
-    expect(page.readout()).toContain('paying: no');
+    expect(page.readout()).toContain('paying: nobody');
     expect(page.activity()).toEqual([]);
   });
 
@@ -459,8 +459,9 @@ describe('an answer that has not arrived yet', () => {
     page.press('pay', { agent: 'agent-legit' });
     await settle();
 
-    // Asked for after that release, so it is waiting rather than answered.
-    expect(page.readout()).toContain('paying: yes');
+    // Asked for after that release, so it is waiting rather than answered —
+    // and the readout names who, not merely that somebody is being paid.
+    expect(page.readout()).toContain('paying: agent-legit');
     expect(page.readout()).toContain('(no orders)');
 
     page.press('release');
