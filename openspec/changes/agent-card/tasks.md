@@ -111,24 +111,29 @@ spends anything; section 8 is a by-hand round that also spends nothing.
       announced once, focus not moved in on open, and focus moving to the card
       when a focused button removes itself. Verify: tests for each, including
       the focus move after Verify disappears.
-- [ ] 5.4 Add the payment states — paying, payment pending, payment failed,
+- [x] 5.4 Add the payment states — paying, payment pending, payment failed,
       paid — driven only by what the card is given, ready for the payment
       change. Verify: a test per state against the brief's table, and that
       nothing in this change can reach them except a test.
 
 ## 6. Wiring it at the game page
 
-- [ ] 6.1 Open, move and hide the card from selection in `web/src/game-page.ts`:
+- [x] 6.1 Open, move and hide the card from selection in `web/src/game-page.ts`:
       one card at most, a fade on open, a jump with no fade when the selection
       moves, × and Escape hiding it, and the selection and its ring cleared on
       hide. Verify: tests that a click while the robots are still arriving opens
       nothing, and that clicking the floor or the sky changes nothing.
-- [ ] 6.2 Wire Verify to `RoundRuntime.verifyAgent` so the real check runs, and
-      drive the robot and the card from that one answer on the same frame.
+- [x] 6.2 Wire Verify to `RoundRuntime.verifyAgent` so the real check runs, and
+      drive the robot and the card from that one answer on the same frame. The
+      rules live in `web/src/ui/agent-card-flow.ts` rather than in the page:
+      `game-page.ts` cannot be instantiated in a test — it builds a real
+      renderer and its own test reads it as text — so the 1200 ms floor, the
+      phases and the one-tick reveal are in a module a test can reach, and the
+      page is left as wiring.
       Verify: tests that one press runs exactly one check, that Verify is not
       offered while it runs, that an unavailable answer changes neither robot nor
       card, and that the robot's look and the card's pill change together.
-- [ ] 6.3 Wire Pay to report "pay requested" once with the agent's id, which the
+- [x] 6.3 Wire Pay to report "pay requested" once with the agent's id, which the
       page logs, and Send away to send that agent away. Verify: tests that a
       double press still reports once (the detached-listener shape
       `service-window` found), that Pay after a fail is disabled and reports

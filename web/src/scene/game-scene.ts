@@ -28,6 +28,7 @@ import {
   SRGBColorSpace,
   Scene,
   TOUCH,
+  Vector3,
   WebGLRenderer,
 } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -102,6 +103,28 @@ export interface GameSceneOptions {
    * logs it for now; the agent card is spec 07.
    */
   readonly onAgentSelected?: (id: string) => void;
+  /**
+   * Called at the end of every frame, with that frame's length in
+   * milliseconds.
+   *
+   * The scene owns the clock, so anything that has to move with the view has
+   * to move on the scene's frame rather than on one of its own. The card uses
+   * it to follow its robot; the scene forms no opinion about what else might.
+   */
+  readonly onFrame?: (dtMs: number) => void;
+}
+
+/**
+ * A point on the canvas, in CSS pixels, with whether it is in view at all.
+ *
+ * Plain numbers: this is how a projected position leaves the scene, so no type
+ * from the rendering library crosses the boundary. Distinct from `ScenePoint`
+ * above, which is a position in the world and carries a z.
+ */
+export interface CanvasPoint {
+  readonly x: number;
+  readonly y: number;
+  readonly onScreen: boolean;
 }
 
 export interface GameScene {
@@ -135,6 +158,35 @@ export interface GameScene {
    * by-hand check uses it for.
    */
   setHoverLight(on: boolean): void;
+  /**
+   * Where an agent's card should hang, in CSS pixels, or `null` when that
+   * agent is not drawn.
+   *
+   * The scene is the only layer that can answer this — it holds the camera and
+   * the canvas — and it answers in plain numbers, so the card never sees
+   * either. The anchor excludes the robot's bob, so a card placed from it does
+   * not float.
+   */
+  cardAnchor(id: string): CanvasPoint | null;
+  /**
+   * Light an agent's selection ring, or none.
+   *
+   * The scene lights it itself when the player clicks a robot, because a
+   * selection has to show whether or not anybody is listening. This is for the
+   * other direction: a card hidden or an agent sent away clears the ring, and
+   * only the page knows that happened.
+   */
+  select(id: string | null): void;
+  /**
+   * Whether this agent has finished walking out of the portal.
+   *
+   * The scene owns the walk's clock, so the page asks rather than keeping a
+   * second copy of the timing — the brief's "no card opens while the robots
+   * are still arriving" rests on this answer.
+   */
+  hasArrived(id: string): boolean;
+  /** The canvas's own size in CSS pixels, which a placement is measured in. */
+  viewport(): { readonly width: number; readonly height: number };
   /** Stop the frame loop and give up the context. */
   dispose(): void;
 }
@@ -379,16 +431,23 @@ export function createGameScene(container: HTMLElement, options: GameSceneOption
   // three 0.187: `OrbitControls` calls `preventDefault()` on no pointer event
   // and `stopPropagation()` nowhere, so both sets of listeners see everything
   // — a drag still orbits while a release in place still clicks.
+  /**
+   * The canvas's own CSS size: what the frame's `offsetX` is measured in, and
+   * what a projected point is scaled into. It fills the window, so the window
+   * stands in before the style lands.
+   */
+  function canvasSize(): { readonly width: number; readonly height: number } {
+    return {
+      width: canvas.clientWidth || window.innerWidth,
+      height: canvas.clientHeight || window.innerHeight,
+    };
+  }
+
   const pointer = createGatePointer({
     element: canvas,
     camera,
     state: () => gateState,
-    size: () => ({
-      // The canvas's own CSS size: the frame `offsetX` is measured in. It
-      // fills the window, so the window stands in before the style lands.
-      width: canvas.clientWidth || window.innerWidth,
-      height: canvas.clientHeight || window.innerHeight,
-    }),
+    size: canvasSize,
     onHoverChange: askForHoverLight,
     onClick: () => {
       options.onGateClicked?.();
@@ -469,6 +528,11 @@ export function createGameScene(container: HTMLElement, options: GameSceneOption
     // back inside — in that order, so nothing renders from outside a limit.
     runCameraFrame(framePorts);
     renderer.render(scene, camera);
+
+    // Last, and after the camera has settled for this frame: anything
+    // following something in the scene has to read a position that is already
+    // what was just drawn, or it lags a frame behind the thing it points at.
+    options.onFrame?.(dt * 1000);
   }
 
   frameHandle = window.requestAnimationFrame(frame);
@@ -499,6 +563,39 @@ export function createGameScene(container: HTMLElement, options: GameSceneOption
       // take or give up the cursor without the pointer moving.
       pointer.refresh();
     },
+
+    cardAnchor(id: string): CanvasPoint | null {
+      const anchor = robots.cardAnchorOf(id);
+
+      if (anchor === null) {
+        return null;
+      }
+
+      const size = canvasSize();
+      const point = new Vector3(anchor[0], anchor[1], anchor[2]).project(camera);
+
+      // `project` puts z outside −1…1 when the point is behind the camera or
+      // past the far plane. Either way it is not on screen, and a card placed
+      // from it would be mirrored across the middle of the canvas.
+      const onScreen = point.z >= -1 && point.z <= 1;
+
+      return {
+        x: ((point.x + 1) / 2) * size.width,
+        // Normalised device coordinates run upwards; CSS pixels run down.
+        y: ((1 - point.y) / 2) * size.height,
+        onScreen,
+      };
+    },
+
+    select(id: string | null): void {
+      robots.select(id);
+    },
+
+    hasArrived(id: string): boolean {
+      return robots.hasArrived(id);
+    },
+
+    viewport: canvasSize,
 
     setHoverLight(on: boolean): void {
       hoverOn = on;

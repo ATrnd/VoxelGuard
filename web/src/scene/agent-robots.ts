@@ -57,6 +57,7 @@ import {
   FLAME_CELL_VOXELS,
   FLAME_CUBE_COUNT,
   LEAVE_MS,
+  CARD_ANCHOR_UNITS,
   MARKER_BASE_UNITS,
   MARKER_CUBE_SIZE_UNITS,
   RING_COLOUR,
@@ -271,6 +272,24 @@ export interface AgentRobots {
   pick(camera: PerspectiveCamera, ndcX: number, ndcY: number): ForegroundHit | null;
   /** Whether that agent is drawn at all, so a caller can tell it has gone. */
   has(id: string): boolean;
+  /**
+   * Whether this agent has finished walking out of the portal.
+   *
+   * The scene owns the walk's clock, so it is the only thing that can answer.
+   * A card may not open on a robot still arriving, and the page has no way to
+   * know that without asking.
+   */
+  hasArrived(id: string): boolean;
+  /**
+   * Where an agent's card hangs, in world units, or `null` when it is not
+   * drawn.
+   *
+   * The robot's x and z with the card's own height above the floor, and
+   * **without the bob**: the card must not float up and down with the robot,
+   * which is the brief's own instruction. Plain numbers, so nothing from the
+   * rendering library crosses out of here.
+   */
+  cardAnchorOf(id: string): readonly [number, number, number] | null;
   dispose(): void;
 }
 
@@ -824,6 +843,34 @@ export function createAgentRobots(): AgentRobots {
 
     has(id: string): boolean {
       return robots.some((robot) => robot.state.id === id);
+    },
+
+    hasArrived(id: string): boolean {
+      const robot = robots.find((candidate) => candidate.state.id === id);
+
+      if (robot === undefined || robot.leftAt !== null) {
+        return false;
+      }
+
+      // The same reading the walk itself uses, so the two cannot disagree
+      // about when a robot is standing still.
+      const duration = walkInDurationMs(robot.state.slot) / 1000;
+
+      return now - robot.arrivedAt >= duration;
+    },
+
+    cardAnchorOf(id: string): readonly [number, number, number] | null {
+      const robot = robots.find((candidate) => candidate.state.id === id);
+
+      if (robot === undefined) {
+        return null;
+      }
+
+      // `robot.position` is the bob-free ground position — the one the ring and
+      // the hit box already use, for the same reason the card needs it.
+      const [x, , z] = robot.position;
+
+      return [x, CARD_ANCHOR_UNITS, z];
     },
 
     dispose(): void {

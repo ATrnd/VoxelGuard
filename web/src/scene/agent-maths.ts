@@ -400,6 +400,20 @@ export const MARKER_CUBE_SIZE_UNITS = voxelsToUnits(QUEST_MARKER.cubes[0]?.size 
 export const MARKER_BASE_VOXELS = 60;
 export const MARKER_BASE_UNITS = voxelsToUnits(MARKER_BASE_VOXELS);
 
+/**
+ * Where an agent's card hangs: 22 voxels above the marker, so 82 above the
+ * floor — 13.12 units.
+ *
+ * `docs/visual-spec/07-agent-card.md` gives both figures, and only the offset
+ * is written here: the absolute height is derived from the marker's own, so a
+ * change to where the "!" sits takes the card with it rather than leaving the
+ * two to drift. The robot's bob is deliberately **not** part of it — the card
+ * must not float up and down.
+ */
+export const CARD_ANCHOR_ABOVE_MARKER_VOXELS = 22;
+export const CARD_ANCHOR_VOXELS = MARKER_BASE_VOXELS + CARD_ANCHOR_ABOVE_MARKER_VOXELS;
+export const CARD_ANCHOR_UNITS = voxelsToUnits(CARD_ANCHOR_VOXELS);
+
 /** `y = 9.6 + 0.25 × sin(2.2t)`, on top of the robot's own bob. */
 export const MARKER_BOB_UNITS = 0.25;
 export const MARKER_BOB_RATE = 2.2;

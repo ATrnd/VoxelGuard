@@ -1,0 +1,518 @@
+/**
+ * The card's part of a round, with every port stood in.
+ *
+ * The two tests that matter most are the ones the page could never hold: that
+ * the robot and the card learn a verdict on the same tick, and that the
+ * checking state lasts at least 1200 ms whatever the answer and however fast
+ * it arrived.
+ */
+
+import { describe, expect, it, vi } from 'vitest';
+
+import { toAgentId, toRegistryTokenId, type AgentId, type VerificationResult } from '../game/index';
+
+import { createCardFlow, type CardFlowPorts } from './agent-card-flow';
+import { CHECKING_FLOOR_MS, REFUSED_AFTER_MS } from './agent-card-maths';
+
+const LEGIT = toAgentId('agent-legit');
+const VILLAIN = toAgentId('agent-villain');
+const STRANGER = toAgentId('agent-stranger');
+
+const PASSED: VerificationResult = {
+  outcome: 'passed',
+  role: 'legit',
+  tokenId: toRegistryTokenId('1309'),
+  checks: [{ name: 'on_chain_agent_found', passed: true }],
+  issues: [],
+};
+
+const CAUGHT: VerificationResult = {
+  outcome: 'failed',
+  role: 'villain',
+  tokenId: toRegistryTokenId('1484'),
+  checks: [{ name: 'hash_matches_on_chain', passed: false }],
+  issues: [],
+};
+
+const UNAVAILABLE: VerificationResult = {
+  outcome: 'unavailable',
+  reason: 'the registry could not be reached',
+};
+
+/** A clock and a timer queue under the test's control. */
+function world() {
+  let clock = 0;
+  const queue: { at: number; run: () => void }[] = [];
+  const findings = new Map<AgentId, VerificationResult>();
+  const selectable = new Set<AgentId>([LEGIT, VILLAIN, STRANGER]);
+
+  const shown: { id: AgentId; phase: string; result: VerificationResult | null }[] = [];
+  const verdicts: { id: AgentId; verdict: string }[] = [];
+  const verified: AgentId[] = [];
+  const sentAway: AgentId[] = [];
+  const paid: AgentId[] = [];
+  const selected: (AgentId | null)[] = [];
+  const hides: number[] = [];
+
+  const ports: CardFlowPorts = {
+    now: () => clock,
+    later: (run, afterMs) => {
+      const entry = { at: clock + afterMs, run };
+      queue.push(entry);
+      return () => {
+        const at = queue.indexOf(entry);
+        if (at >= 0) queue.splice(at, 1);
+      };
+    },
+    canSelect: (id) => selectable.has(id),
+    findingFor: (id) => findings.get(id) ?? null,
+    verify: (id) => verified.push(id),
+    sendAway: (id) => sentAway.push(id),
+    show: (id, phase, result) => shown.push({ id, phase, result }),
+    hide: () => hides.push(clock),
+    setVerdict: (id, verdict) => verdicts.push({ id, verdict }),
+    payRequested: (id) => paid.push(id),
+    setSelected: (id) => selected.push(id),
+  };
+
+  function advance(ms: number): void {
+    clock += ms;
+    const due = queue.filter((entry) => entry.at <= clock);
+    for (const entry of due) {
+      const at = queue.indexOf(entry);
+      if (at >= 0) queue.splice(at, 1);
+      entry.run();
+    }
+  }
+
+  return {
+    ports,
+    advance,
+    answer: (id: AgentId, result: VerificationResult) => findings.set(id, result),
+    unselectable: (id: AgentId) => selectable.delete(id),
+    clock: () => clock,
+    pending: () => queue.length,
+    shown,
+    verdicts,
+    verified,
+    sentAway,
+    paid,
+    selected,
+    hides,
+    lastShown: () => shown[shown.length - 1],
+  };
+}
+
+describe('opening a card', () => {
+  it('opens for a robot that may be selected, and lights its ring', () => {
+    const w = world();
+    const flow = createCardFlow(w.ports);
+
+    flow.select(LEGIT);
+
+    expect(flow.openCard()).toBe(LEGIT);
+    expect(w.selected).toEqual([LEGIT]);
+    expect(w.lastShown()).toMatchObject({ id: LEGIT, phase: 'arrived', result: null });
+  });
+
+  it('opens nothing for a robot that may not be selected yet', () => {
+    const w = world();
+    w.unselectable(LEGIT);
+    const flow = createCardFlow(w.ports);
+
+    flow.select(LEGIT);
+
+    expect(flow.openCard()).toBeNull();
+    expect(w.shown).toEqual([]);
+    expect(w.selected).toEqual([]);
+  });
+
+  it('moves to another robot rather than opening a second card', () => {
+    const w = world();
+    const flow = createCardFlow(w.ports);
+
+    flow.select(LEGIT);
+    flow.select(VILLAIN);
+
+    expect(flow.openCard()).toBe(VILLAIN);
+    expect(w.selected).toEqual([LEGIT, VILLAIN]);
+  });
+
+  it('hides without touching the agent, and clears the ring', () => {
+    const w = world();
+    const flow = createCardFlow(w.ports);
+    flow.select(LEGIT);
+
+    flow.hide();
+
+    expect(flow.openCard()).toBeNull();
+    expect(w.hides).toHaveLength(1);
+    expect(w.selected).toEqual([LEGIT, null]);
+    expect(w.sentAway).toEqual([]);
+  });
+
+  it('hides nothing when no card is open', () => {
+    const w = world();
+    const flow = createCardFlow(w.ports);
+
+    flow.hide();
+
+    expect(w.hides).toEqual([]);
+  });
+});
+
+describe('verifying', () => {
+  it('runs exactly one check per press', () => {
+    const w = world();
+    const flow = createCardFlow(w.ports);
+    flow.select(LEGIT);
+
+    flow.verify(LEGIT);
+    flow.verify(LEGIT);
+
+    expect(w.verified).toEqual([LEGIT]);
+  });
+
+  it('shows the checking state at once', () => {
+    const w = world();
+    const flow = createCardFlow(w.ports);
+    flow.select(LEGIT);
+
+    flow.verify(LEGIT);
+
+    expect(flow.phaseOf(LEGIT)).toBe('checking');
+    expect(w.lastShown()).toMatchObject({ phase: 'checking', result: null });
+  });
+
+  it('holds the checking state for the floor even when the answer is instant', () => {
+    const w = world();
+    const flow = createCardFlow(w.ports);
+    flow.select(LEGIT);
+    // The answer is already there when the press lands, which is what a
+    // stand-in does and what the stranger's real path nearly does.
+    w.answer(LEGIT, PASSED);
+
+    flow.verify(LEGIT);
+
+    expect(flow.phaseOf(LEGIT)).toBe('checking');
+
+    w.advance(CHECKING_FLOOR_MS - 1);
+    expect(flow.phaseOf(LEGIT)).toBe('checking');
+
+    w.advance(1);
+    expect(flow.phaseOf(LEGIT)).toBe('answered');
+  });
+
+  it('holds it the same length whatever the answer', () => {
+    for (const result of [PASSED, CAUGHT, UNAVAILABLE]) {
+      const w = world();
+      const flow = createCardFlow(w.ports);
+      flow.select(LEGIT);
+      w.answer(LEGIT, result);
+
+      flow.verify(LEGIT);
+      w.advance(CHECKING_FLOOR_MS - 1);
+
+      expect(flow.phaseOf(LEGIT), result.outcome).toBe('checking');
+
+      w.advance(1);
+      expect(flow.phaseOf(LEGIT), result.outcome).toBe('answered');
+    }
+  });
+
+  it('shows an answer slower than the floor as soon as it lands', () => {
+    const w = world();
+    const flow = createCardFlow(w.ports);
+    flow.select(LEGIT);
+
+    flow.verify(LEGIT);
+    w.advance(CHECKING_FLOOR_MS + 500);
+    expect(flow.phaseOf(LEGIT)).toBe('checking');
+
+    w.answer(LEGIT, PASSED);
+    flow.settle();
+
+    expect(flow.phaseOf(LEGIT)).toBe('answered');
+  });
+
+  it('reveals nothing to the card while it is still checking', () => {
+    const w = world();
+    const flow = createCardFlow(w.ports);
+    flow.select(LEGIT);
+    w.answer(LEGIT, PASSED);
+
+    flow.verify(LEGIT);
+
+    // Every draw before the floor passes is handed no answer at all, so there
+    // is nothing in the model that could leak.
+    for (const drawn of w.shown) {
+      if (drawn.phase === 'checking') {
+        expect(drawn.result).toBeNull();
+      }
+    }
+  });
+});
+
+describe('a verdict reaching the robot and the card', () => {
+  it('tells both from one answer, on one tick', () => {
+    const w = world();
+    const flow = createCardFlow(w.ports);
+    flow.select(LEGIT);
+    w.answer(LEGIT, PASSED);
+    flow.verify(LEGIT);
+    const drawnBefore = w.shown.length;
+
+    w.advance(CHECKING_FLOOR_MS);
+
+    // One verdict out, one redraw, and the redraw carries the same answer.
+    expect(w.verdicts).toEqual([{ id: LEGIT, verdict: 'passed' }]);
+    expect(w.shown.length).toBe(drawnBefore + 1);
+    expect(w.lastShown()).toMatchObject({ id: LEGIT, phase: 'answered', result: PASSED });
+  });
+
+  it('tells the robot a failure, and the card the same one', () => {
+    const w = world();
+    const flow = createCardFlow(w.ports);
+    flow.select(VILLAIN);
+    w.answer(VILLAIN, CAUGHT);
+    flow.verify(VILLAIN);
+
+    w.advance(CHECKING_FLOOR_MS);
+
+    expect(w.verdicts).toEqual([{ id: VILLAIN, verdict: 'failed' }]);
+    expect(w.lastShown()).toMatchObject({ result: CAUGHT });
+  });
+
+  it('tells the robot nothing it can change on when a check could not run', () => {
+    const w = world();
+    const flow = createCardFlow(w.ports);
+    flow.select(LEGIT);
+    w.answer(LEGIT, UNAVAILABLE);
+    flow.verify(LEGIT);
+
+    w.advance(CHECKING_FLOOR_MS);
+
+    // `unavailable` is the verdict that leaves a robot exactly as it was.
+    expect(w.verdicts).toEqual([{ id: LEGIT, verdict: 'unavailable' }]);
+  });
+
+  it('becomes refused 1200 ms after a failure, and nothing else changes', () => {
+    const w = world();
+    const flow = createCardFlow(w.ports);
+    flow.select(VILLAIN);
+    w.answer(VILLAIN, CAUGHT);
+    flow.verify(VILLAIN);
+    w.advance(CHECKING_FLOOR_MS);
+
+    expect(flow.phaseOf(VILLAIN)).toBe('answered');
+
+    w.advance(REFUSED_AFTER_MS);
+
+    expect(flow.phaseOf(VILLAIN)).toBe('refused');
+    // No second verdict: the robot was told once.
+    expect(w.verdicts).toHaveLength(1);
+  });
+
+  it('never refuses a pass', () => {
+    const w = world();
+    const flow = createCardFlow(w.ports);
+    flow.select(LEGIT);
+    w.answer(LEGIT, PASSED);
+    flow.verify(LEGIT);
+    w.advance(CHECKING_FLOOR_MS + REFUSED_AFTER_MS * 2);
+
+    expect(flow.phaseOf(LEGIT)).toBe('answered');
+  });
+
+  it('updates a card that is not the open one without drawing it', () => {
+    const w = world();
+    const flow = createCardFlow(w.ports);
+    flow.select(VILLAIN);
+    w.answer(VILLAIN, CAUGHT);
+    flow.verify(VILLAIN);
+
+    // The player moves to another robot while the first is still checking.
+    flow.select(LEGIT);
+    const drawnBefore = w.shown.length;
+    w.advance(CHECKING_FLOOR_MS);
+
+    // The robot still learns its verdict; the card does not draw the agent it
+    // is not showing.
+    expect(w.verdicts).toEqual([{ id: VILLAIN, verdict: 'failed' }]);
+    expect(w.shown.length).toBe(drawnBefore);
+  });
+
+  it('shows the verdict when the player comes back to that robot', () => {
+    const w = world();
+    const flow = createCardFlow(w.ports);
+    flow.select(VILLAIN);
+    w.answer(VILLAIN, CAUGHT);
+    flow.verify(VILLAIN);
+    flow.select(LEGIT);
+    w.advance(CHECKING_FLOOR_MS);
+
+    flow.select(VILLAIN);
+
+    expect(w.lastShown()).toMatchObject({ id: VILLAIN, phase: 'answered', result: CAUGHT });
+  });
+
+  it('brings the card back in the state it was in after a hide', () => {
+    const w = world();
+    const flow = createCardFlow(w.ports);
+    flow.select(LEGIT);
+    w.answer(LEGIT, PASSED);
+    flow.verify(LEGIT);
+    w.advance(CHECKING_FLOOR_MS);
+
+    flow.hide();
+    flow.select(LEGIT);
+
+    expect(w.lastShown()).toMatchObject({ phase: 'answered', result: PASSED });
+  });
+});
+
+describe('paying', () => {
+  it('reports a pay request once, for a passed agent', () => {
+    const w = world();
+    const flow = createCardFlow(w.ports);
+    flow.select(LEGIT);
+    w.answer(LEGIT, PASSED);
+    flow.verify(LEGIT);
+    w.advance(CHECKING_FLOOR_MS);
+
+    flow.pay(LEGIT);
+
+    expect(w.paid).toEqual([LEGIT]);
+  });
+
+  it('reports nothing for an agent that failed', () => {
+    const w = world();
+    const flow = createCardFlow(w.ports);
+    flow.select(VILLAIN);
+    w.answer(VILLAIN, CAUGHT);
+    flow.verify(VILLAIN);
+    w.advance(CHECKING_FLOOR_MS);
+
+    flow.pay(VILLAIN);
+
+    expect(w.paid).toEqual([]);
+  });
+
+  it('reports nothing for an agent nobody has verified', () => {
+    const w = world();
+    const flow = createCardFlow(w.ports);
+    flow.select(LEGIT);
+
+    flow.pay(LEGIT);
+
+    expect(w.paid).toEqual([]);
+  });
+
+  it('reports nothing when the check could not be completed', () => {
+    const w = world();
+    const flow = createCardFlow(w.ports);
+    flow.select(LEGIT);
+    w.answer(LEGIT, UNAVAILABLE);
+    flow.verify(LEGIT);
+    w.advance(CHECKING_FLOOR_MS);
+
+    flow.pay(LEGIT);
+
+    expect(w.paid).toEqual([]);
+  });
+});
+
+describe('sending an agent away', () => {
+  it('sends it once and takes its card with it', () => {
+    const w = world();
+    const flow = createCardFlow(w.ports);
+    flow.select(LEGIT);
+
+    flow.sendAway(LEGIT);
+
+    expect(w.sentAway).toEqual([LEGIT]);
+    expect(flow.openCard()).toBeNull();
+    expect(w.selected).toEqual([LEGIT, null]);
+  });
+
+  it('refuses while that agent is being checked', () => {
+    const w = world();
+    const flow = createCardFlow(w.ports);
+    flow.select(LEGIT);
+    flow.verify(LEGIT);
+
+    flow.sendAway(LEGIT);
+
+    expect(w.sentAway).toEqual([]);
+    expect(flow.openCard()).toBe(LEGIT);
+  });
+
+  it('leaves another agent’s open card alone', () => {
+    const w = world();
+    const flow = createCardFlow(w.ports);
+    flow.select(LEGIT);
+
+    flow.sendAway(VILLAIN);
+
+    expect(w.sentAway).toEqual([VILLAIN]);
+    expect(flow.openCard()).toBe(LEGIT);
+  });
+});
+
+describe('a round ending', () => {
+  it('closes the card and forgets every state', () => {
+    const w = world();
+    const flow = createCardFlow(w.ports);
+    flow.select(LEGIT);
+    w.answer(LEGIT, PASSED);
+    flow.verify(LEGIT);
+    w.advance(CHECKING_FLOOR_MS);
+
+    flow.reset();
+
+    expect(flow.openCard()).toBeNull();
+    expect(flow.phaseOf(LEGIT)).toBe('arrived');
+  });
+
+  it('leaves no timer behind to fire into the next round', () => {
+    const w = world();
+    const flow = createCardFlow(w.ports);
+    flow.select(VILLAIN);
+    w.answer(VILLAIN, CAUGHT);
+    flow.verify(VILLAIN);
+
+    flow.reset();
+    const verdictsBefore = w.verdicts.length;
+    w.advance(CHECKING_FLOOR_MS + REFUSED_AFTER_MS);
+
+    expect(w.pending()).toBe(0);
+    expect(w.verdicts).toHaveLength(verdictsBefore);
+  });
+
+  it('leaves nothing behind when disposed either', () => {
+    const w = world();
+    const flow = createCardFlow(w.ports);
+    flow.select(STRANGER);
+    w.answer(STRANGER, CAUGHT);
+    flow.verify(STRANGER);
+
+    flow.dispose();
+    w.advance(CHECKING_FLOOR_MS + REFUSED_AFTER_MS);
+
+    expect(w.pending()).toBe(0);
+    expect(w.verdicts).toEqual([]);
+  });
+});
+
+describe('the ports it is given', () => {
+  it('asks the game to verify rather than checking anything itself', () => {
+    const verify = vi.fn();
+    const w = world();
+    const flow = createCardFlow({ ...w.ports, verify });
+    flow.select(LEGIT);
+
+    flow.verify(LEGIT);
+
+    expect(verify).toHaveBeenCalledExactlyOnceWith(LEGIT);
+  });
+});

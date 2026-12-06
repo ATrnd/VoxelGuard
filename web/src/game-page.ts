@@ -27,15 +27,20 @@
 
 import {
   CAST_AGENT_IDS,
+  EUDEMO_DECIMALS,
   ROUND_FINISHED,
   appearanceOf,
   arrivingView,
   buildCastPlan,
   castAgentFor,
+  castOfferFor,
   findService,
   toAgentId,
   type ActionResult,
+  type AgentId,
+  type AgentVerdict,
   type AgentView,
+  type Price,
 } from './game/index';
 import { createOrderRefs } from './services/order-ref';
 import { PAYMENT_TIMEOUT_MS, SERVER_TIMEOUT_MS, serverUrl } from './services/server-url';
@@ -46,6 +51,10 @@ import {
   createVerificationPort,
 } from './services/index';
 import { createGameScene, type AgentSceneState, type ScenePose } from './scene/index';
+import { createAgentCard } from './ui/agent-card';
+import { createCardFlow } from './ui/agent-card-flow';
+import { placeCard } from './ui/agent-card-maths';
+import { cardViewModel } from './ui/agent-card-view';
 import { createServiceWindow } from './ui/service-window';
 import { MESSAGES } from './ui/service-window-maths';
 
@@ -141,6 +150,15 @@ if (root === null) {
   /** The cast on screen, and which of them are on their way out. */
   let cast: AgentView[] = [];
   const leaving = new Set<string>();
+  /**
+   * What each agent offers, formed with the cast and read from here after.
+   *
+   * Deliberately **not** on `AgentView`: that is what reaches the scene, and
+   * `agents` pins its fields to the id, the slot, the claim, the stage and the
+   * verdict — a price travelling that way could be read off a robot before
+   * anybody verified anything.
+   */
+  const offers = new Map<string, Price>();
 
   // The scene and the window each need the other: the scene's click opens the
   // window, and the window's open and close set the gate's state. The scene is
@@ -154,18 +172,36 @@ if (root === null) {
       // question, and `open()` answers `false` if a window is already up.
       serviceWindow.open();
     },
-    // Decision 10's other plain event, and the agent card is spec 07: the id
-    // is logged and nothing else consumes it yet. The ring is already on
+    // Spec 07: a selection now opens that agent's card. The ring is already on
     // screen — the scene draws that itself, because a selection has to show
     // whether or not anybody is listening here.
     onAgentSelected: (id) => {
       console.info(`[voxel-guard/web] agent selected: ${id}`);
+      flow.select(toAgentId(id));
+    },
+    // The card follows its robot on the scene's own frame, after the camera has
+    // settled for it: a position read any earlier is a frame behind the thing
+    // the tail points at.
+    onFrame: (dtMs) => {
+      followCard(dtMs);
     },
   });
 
   /** Push the cast to the scene, which diffs it by id and owns the timing. */
   function showCast(): void {
     scene.setAgents(sceneStateFor(cast, leaving));
+  }
+
+  /**
+   * Record an agent's verdict and redraw the floor.
+   *
+   * The robot's look comes from `appearanceOf` over this value, so this is the
+   * one write that changes a robot after a check — and the card flow calls it
+   * in the same tick as it redraws the card.
+   */
+  function setVerdict(id: AgentId, verdict: AgentVerdict): void {
+    cast = cast.map((view) => (view.id === id ? { ...view, verdict } : view));
+    showCast();
   }
 
   /**
@@ -192,10 +228,148 @@ if (root === null) {
    */
   runtime.subscribe((notice) => {
     if (notice.kind !== 'state-changed') return;
+
+    // An answer may have landed. The flow decides whether it may be shown yet,
+    // which is where the 1200 ms floor lives.
+    flow.settle();
+
     if (runtime.round().phase !== ROUND_FINISHED) return;
     if (cast.length === 0) return;
 
+    flow.reset();
     sendEveryoneHome();
+  });
+
+  /**
+   * Move the open card towards its robot, once per frame.
+   *
+   * Everything decided here is decided by `placeCard`, which is pure and has
+   * the brief's six cases pinned to it. This is only the part that cannot be:
+   * asking the scene where the robot is now, and asking the card how big it is.
+   */
+  function followCard(dtMs: number): void {
+    const open = flow.openCard();
+
+    if (open === null) {
+      return;
+    }
+
+    const anchor = scene.cardAnchor(open);
+
+    if (anchor === null) {
+      // The robot has gone — sent away, or the round ended. The card hides
+      // rather than pointing at where it used to be.
+      card.follow(null, dtMs);
+      return;
+    }
+
+    card.follow(placeCard(anchor, card.size(), scene.viewport()), dtMs);
+  }
+
+  /**
+   * The card that opens beside a selected robot.
+   *
+   * It is handed an already-projected anchor and a view model, and decides
+   * neither: `eslint.config.mjs` does not let the `ui` layer see `scene`, so
+   * here is the only place the robot and its card meet. Every button reports
+   * through the flow below, which is where the rules are and which is testable.
+   */
+  const card = createAgentCard({
+    onVerify: (id) => {
+      flow.verify(id);
+    },
+    onTryAgain: (id) => {
+      flow.verify(id);
+    },
+    onPay: (id) => {
+      flow.pay(id);
+    },
+    onCheckAgain: () => {
+      // Reachable only once a payment can be pending, which this change does
+      // not wire. Pointed at the flow so the payment change finds it here.
+      flow.settle();
+    },
+    onSendAway: (id) => {
+      flow.sendAway(id);
+    },
+    onHidden: (id, reason) => {
+      console.info(`[voxel-guard/web] card hidden for ${id} by ${reason}`);
+      flow.hide();
+    },
+  });
+
+  /**
+   * The card's part of a round: which card is open, and when a verdict shows.
+   *
+   * Every rule is in `agent-card-flow.ts` because this file cannot be tested —
+   * it builds a real renderer, and its own test reads it as text. What is left
+   * here is the wiring, and each port below is one line for that reason.
+   */
+  const flow = createCardFlow({
+    now: () => performance.now(),
+    later: (run, afterMs) => {
+      const handle = window.setTimeout(run, afterMs);
+      return () => {
+        window.clearTimeout(handle);
+      };
+    },
+    // The scene owns the walk's clock, so it is asked rather than guessed: no
+    // card opens on a robot still stepping out of the portal.
+    canSelect: (id) => scene.hasArrived(id),
+    findingFor: (id) => runtime.findings()[id] ?? null,
+    verify: (id) => {
+      const refused = refusalOf(runtime.verifyAgent(id));
+
+      if (refused !== null) {
+        console.error(`[voxel-guard/web] verifying ${id} was ${refused}`);
+      }
+    },
+    sendAway: (id) => {
+      const refused = refusalOf(runtime.sendAgentAway(id));
+
+      if (refused !== null) {
+        console.error(`[voxel-guard/web] sending ${id} away was ${refused}`);
+        return;
+      }
+
+      leaving.add(id);
+      showCast();
+    },
+    show: (id, phase, result) => {
+      const view = cast.find((candidate) => candidate.id === id);
+      const offer = offers.get(id);
+
+      if (view === undefined || offer === undefined) {
+        return;
+      }
+
+      const model = cardViewModel({
+        slot: view.slot,
+        claimed: view.claimed,
+        offer,
+        decimals: EUDEMO_DECIMALS,
+        phase,
+        result,
+      });
+
+      if (card.shownAgent() === id) {
+        card.update(id, model);
+      } else {
+        card.showFor(id, model);
+      }
+    },
+    hide: () => {
+      card.hide();
+    },
+    setVerdict,
+    payRequested: (id) => {
+      // All this change does with a payment. The payment change replaces this
+      // line and finds every state the card needs already built.
+      console.info(`[voxel-guard/web] pay requested: ${id}`);
+    },
+    setSelected: (id) => {
+      scene.select(id);
+    },
   });
 
   /**
@@ -265,6 +439,8 @@ if (root === null) {
 
       leaving.clear();
       cast = [];
+      offers.clear();
+      flow.reset();
 
       // The plan is consumed here and dropped: after this nothing knows which
       // slot holds which kind, which is what stops a slot hinting at a role.
@@ -278,6 +454,10 @@ if (root === null) {
         }
 
         cast.push(arrivingView(agent, entry.slot));
+        // The offer is formed here, where the kind is known for the last time,
+        // and read off the agent afterwards — exactly as its claimed token is.
+        // Nothing downstream ever asks what kind an agent is to price it.
+        offers.set(agent.id, castOfferFor(entry.kind, service));
       }
 
       // Amber means a round is running, by `game-scene`'s own wording — and

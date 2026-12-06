@@ -94,15 +94,11 @@ export const BUTTON_TRANSITION_MS = 120;
  */
 export const REDUCED_MOTION_MS = 1;
 
-/**
- * How far above the quest marker the card's anchor sits, in voxels.
- *
- * The brief gives both the height (82 voxels) and the offset (22 above the
- * marker). Only the offset is stated here: the marker's own height lives in the
- * scene, which is also the only layer that can project anything, so the
- * absolute height is derived there rather than typed twice.
- */
-export const CARD_ANCHOR_ABOVE_MARKER_VOXELS = 22;
+// The card's anchor height is **not** here. It is measured in voxels and it is
+// derived from the quest marker's own height, both of which belong to the
+// scene — `agent-maths.ts` holds `CARD_ANCHOR_VOXELS`, and `ui` may not import
+// `scene` in any case. What arrives here is an anchor already projected into
+// CSS pixels.
 
 /** The figures the stylesheet reads, so it can hold none of them itself. */
 export const AGENT_CARD_CSS_VARIABLES: Readonly<Record<string, string>> = Object.freeze({

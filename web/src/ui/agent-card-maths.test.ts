@@ -12,7 +12,6 @@ import { describe, expect, it } from 'vitest';
 import {
   AGENT_CARD_CSS_VARIABLES,
   BLINK_MS,
-  CARD_ANCHOR_ABOVE_MARKER_VOXELS,
   CARD_WIDTH_PX,
   CHECKING_FLOOR_MS,
   clamp,
@@ -49,12 +48,6 @@ describe('the figures the brief states', () => {
     expect(SNAP_DISTANCE_PX).toBe(120);
     expect(TAIL_INSET_PX).toBe(12);
     expect(BLINK_MS).toBe(800);
-  });
-
-  it('puts the anchor 22 voxels above the quest marker', () => {
-    // 82 voxels in the brief, of which this is the part that is the card's own
-    // business; the marker's 60 belongs to the scene.
-    expect(CARD_ANCHOR_ABOVE_MARKER_VOXELS).toBe(22);
   });
 
   it('offers every figure the stylesheet needs as a custom property', () => {

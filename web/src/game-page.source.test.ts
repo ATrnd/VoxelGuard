@@ -138,13 +138,73 @@ describe('game-page.ts', () => {
     }
   });
 
-  it('logs the selected agent and consumes it no further', async () => {
+  it('opens a card on a selection, through the flow that holds the rules', async () => {
     const source = await readFile(`${WEB}src/game-page.ts`, 'utf8');
 
-    // Spec 07 is the agent card. Until then the id is logged, and nothing on
-    // this page reads it.
     expect(source).toContain('onAgentSelected');
     expect(source).toContain('agent selected');
+    expect(source).toContain('flow.select');
+  });
+
+  it('asks the scene whether a robot has arrived rather than timing it here', async () => {
+    const source = await readFile(`${WEB}src/game-page.ts`, 'utf8');
+
+    // The scene owns the walk's clock. A second copy of the timing here is how
+    // a card would open on a robot still stepping out of the portal.
+    expect(source).toContain('scene.hasArrived');
+    expect(source).not.toContain('WALK_IN');
+  });
+
+  it('runs the game’s real verification, deciding nothing itself', async () => {
+    const source = await readFile(`${WEB}src/game-page.ts`, 'utf8');
+
+    expect(source).toContain('runtime.verifyAgent');
+    // No stand-in, and no verdict reached on this page: the result is read
+    // from the runtime's own findings.
+    expect(source).toContain('runtime.findings');
+    expect(source).not.toContain('fake');
+  });
+
+  it('reports a pay request and pays nothing', async () => {
+    const source = await readFile(`${WEB}src/game-page.ts`, 'utf8');
+
+    expect(source).toContain('pay requested');
+    // The payment change replaces that line. Until it does, nothing on this
+    // page may reach the payment port.
+    expect(source).not.toContain('runtime.payAgent');
+    expect(source).not.toContain('resolvePayment');
+  });
+
+  it('cannot reach a payment state, so the four of them are proven by test only', async () => {
+    const source = await readFile(`${WEB}src/game-page.ts`, 'utf8');
+
+    // The card can render all four; this page can set none of them. They are
+    // built for the payment change and reachable today only from a test.
+    for (const phase of ['paying', 'payment-pending', 'payment-failed', 'paid']) {
+      expect(source, `${phase} must not be reachable from the page`).not.toContain(`'${phase}'`);
+    }
+  });
+
+  it('gives each agent its own offer, formed where the kind is known', async () => {
+    const source = await readFile(`${WEB}src/game-page.ts`, 'utf8');
+
+    expect(source).toContain('castOfferFor');
+    // Decision 14's own rule: no price is typed here, and no kind is read to
+    // choose one — the offer is formed with the cast and read off the agent.
+    expect(source).not.toContain('100000');
+    expect(source).not.toContain('250000');
+    expect(source).not.toMatch(/disguised|claims-nothing/);
+  });
+
+  it('is where the robot and its card meet, and the only place', async () => {
+    const source = await readFile(`${WEB}src/game-page.ts`, 'utf8');
+    const cardModule = await readFile(`${WEB}src/ui/agent-card.ts`, 'utf8');
+
+    expect(source).toContain('scene.cardAnchor');
+    expect(source).toContain('placeCard');
+    // The card may not reach the scene itself; lint forbids it, and this says
+    // so in the one file that can see both.
+    expect(cardModule).not.toMatch(/from\s+['"]\.\.\/scene/);
   });
 
   it('sends the robots home because the round ended, not because it decided to', async () => {
