@@ -189,6 +189,24 @@ describe("the portal's colour", () => {
     portal.dispose();
   });
 
+  it('stays green while the service window is open', () => {
+    const portal = createGatePortal();
+    const colour = uniform(portal, 'uColor').value as Color;
+
+    portal.setState('service-window-open');
+
+    // Spec 03b decision 10: the portal turning amber belongs to the round-flow
+    // change. A window standing open is a question, not a round — so the busy
+    // gate behind the dim is still a green one.
+    expect(colour.getHex()).toBe(0x3ee07a);
+
+    // Including on the way back out, which is the path a cancelled window takes.
+    portal.setState('free');
+    expect(colour.getHex()).toBe(0x3ee07a);
+
+    portal.dispose();
+  });
+
   it('refuses a state it has no colour for', () => {
     const portal = createGatePortal();
 

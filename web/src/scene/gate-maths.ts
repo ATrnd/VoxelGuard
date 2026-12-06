@@ -40,12 +40,26 @@ import {
  * Which state the gate is in, as a plain value.
  *
  * Decision 7: this is what crosses the scene's handle from the page. No three
- * type goes with it, and until the round flow exists the page never sends
- * anything but `'free'` — the amber portal is proven by test.
+ * type goes with it. The round flow does not exist yet, so the page never sends
+ * `'round-running'` — the amber portal is proven by test.
+ *
+ * **Anything that is not `'free'` is busy**, and busy is what the hover light
+ * and the click both read: `hoverLightTarget` gives 0 and `gate-pointer` leaves
+ * the cursor alone. `'service-window-open'` is therefore busy for the pointer
+ * without being a round, which is what spec 03b decision 14 asks for — the
+ * window's backdrop covers the canvas and swallows every later pointer event,
+ * but a pointer already resting on the gate when the window opens would keep its
+ * light without this, because no `pointermove` follows.
+ *
+ * Only a round turns the portal amber. See {@link portalColourHex}.
  */
-export type GateState = 'free' | 'round-running';
+export type GateState = 'free' | 'round-running' | 'service-window-open';
 
-export const GATE_STATES: readonly GateState[] = Object.freeze(['free', 'round-running']);
+export const GATE_STATES: readonly GateState[] = Object.freeze([
+  'free',
+  'round-running',
+  'service-window-open',
+]);
 
 export function isGateState(value: string): value is GateState {
   return GATE_STATES.includes(value as GateState);
@@ -220,6 +234,13 @@ export function portalTime(elapsedSeconds: number): number {
  *
  * An unknown state throws. Decision 4 switches between exactly two colours,
  * and a default would quietly show a round as free.
+ *
+ * **Amber belongs to the round, not to being busy.** Spec 03b decision 10 keeps
+ * the portal green while the service window is open: the window is a question
+ * being asked, and a round has not started until a service is chosen. So a
+ * third state means a third case here rather than a wider amber — which is why
+ * `openspec/specs/game-scene/spec.md`'s "Portal colour per state" had to be
+ * re-worded rather than merely extended.
  */
 export function portalColourLinear(state: GateState): Channels {
   const hex = portalColourHex(state);
@@ -234,7 +255,8 @@ export function portalColourLinear(state: GateState): Channels {
 
 export function portalColourHex(state: GateState): number {
   switch (state) {
-    case 'free': {
+    case 'free':
+    case 'service-window-open': {
       return PORTAL_FREE_COLOUR;
     }
     case 'round-running': {
@@ -378,7 +400,10 @@ export const COLLIDER_SIZE_UNITS: Vector3Like = Object.freeze({
  *
  * Decision 5: the pointer on a **free** gate is the only thing that asks for
  * it. A busy gate gives 0 however the pointer is resting, which is what turns
- * the light off when a round starts without the pointer moving.
+ * the light off when a round starts without the pointer moving — and, since
+ * spec 03b decision 14, when the service window opens over it. The test needs no
+ * new branch for that: the condition is `state === 'free'` and never a list of
+ * the states that are not.
  */
 export function hoverLightTarget(hovered: boolean, state: GateState): number {
   return hovered && state === 'free' ? HOVER_LIGHT_INTENSITY : 0;

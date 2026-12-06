@@ -7,6 +7,7 @@ export * from './payment';
 export * from './round';
 export * from './round-runtime';
 export * from './round-state';
+export * from './services';
 export * from './verification';
 
 import { clamp } from '../shared/index';

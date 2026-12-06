@@ -50,8 +50,11 @@ describe('game.html', () => {
   it('brings in no stylesheet', async () => {
     const html = await page('game.html');
 
-    // `web` has no stylesheet, on purpose. The chrome above is four lines of
-    // page setup, not a design system arriving by the side door.
+    // `web` does have a stylesheet now — the service window's — but it arrives
+    // through `import './service-window.css'`, so Vite bundles and fingerprints
+    // it and the page keeps no link of its own. The chrome above stays four
+    // lines of page setup, not a design system arriving by the side door, and
+    // it stays the only thing that must be right before the first paint.
     expect(html).not.toContain('rel="stylesheet"');
     expect(html).not.toContain('.css');
   });
@@ -63,6 +66,55 @@ describe('game.html', () => {
     // there is not even a marker to type.
     expect(html).not.toContain('dev-round');
     expect(html).not.toContain('/src/dev');
+  });
+});
+
+describe('game-page.ts', () => {
+  it('opens the service window on the gate’s click', async () => {
+    const source = await readFile(`${WEB}src/game-page.ts`, 'utf8');
+
+    // Read as text for the same reason as the HTML: the composition root runs on
+    // import, needs a canvas and three, and building all of that to assert four
+    // lines of wiring would test the harness and not the wiring.
+    expect(source).toContain('onGateClicked');
+    expect(source).toContain('serviceWindow.open()');
+  });
+
+  it('makes the gate busy while the window is open, and free again after', async () => {
+    const source = await readFile(`${WEB}src/game-page.ts`, 'utf8');
+
+    // Spec 03b decision 14, and the whole reason the gate has a third state.
+    expect(source).toContain("scene.setGateState('service-window-open')");
+    expect(source).toContain("scene.setGateState('free')");
+  });
+
+  it('only logs the two events, and takes their words from the window’s module', async () => {
+    const source = await readFile(`${WEB}src/game-page.ts`, 'utf8');
+
+    // Decision 10: the round flow, the caption bar and the activity log are all
+    // someone else's change. Nothing here may start a round.
+    expect(source).toContain('MESSAGES.chose(name)');
+    expect(source).toContain('MESSAGES.notAvailable(name)');
+    expect(source).not.toContain("setGateState('round-running')");
+  });
+
+  it('is the only file where the view and the window meet', async () => {
+    const source = await readFile(`${WEB}src/game-page.ts`, 'utf8');
+    const windowSource = await readFile(`${WEB}src/ui/service-window.ts`, 'utf8');
+
+    expect(source).toContain("from './scene/index'");
+    expect(source).toContain("from './ui/service-window'");
+    // `eslint.config.mjs:32` enforces this, and this says why it matters: the
+    // window must never learn what a camera is. Matched against the import
+    // statements rather than the file's text, because the prose says "no three"
+    // and a substring check cannot tell the two apart.
+    const imports = [...windowSource.matchAll(/^\s*import\s[^\n]*?'([^']+)'/gm)].map(
+      (match) => match[1] ?? '',
+    );
+
+    expect(imports.length).toBeGreaterThan(0);
+    expect(imports.filter((specifier) => specifier.startsWith('../scene/'))).toStrictEqual([]);
+    expect(imports.filter((specifier) => /^three(\/|$)/.test(specifier))).toStrictEqual([]);
   });
 });
 

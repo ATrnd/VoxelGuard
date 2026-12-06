@@ -92,9 +92,26 @@ byte-for-byte; only descriptions change and new scenarios are appended.
 
 `service-window-maths.ts` exports the numbers and a frozen map from CSS custom-property name to
 value string. On open, the window writes that map onto the backdrop element with
-`style.setProperty`, and the stylesheet consumes `var(--vg-sw-*)` with no literal of its own. A
-source test reads `service-window.css` as text and fails if any of the brief's numbers appears in it
-as a literal, which is what brief decision 13 asks for in its last line.
+`style.setProperty`, and the stylesheet consumes `var(--vg-sw-*)`.
+
+**What the source test can actually assert.** A blanket ban on the brief's digits appearing in the
+CSS does not work, and finding that out changed the test rather than the CSS: several of these
+numbers are legitimately other things too. 16 is the edge padding *and* the header gap *and* the
+card's padding; 8 is the entrance lift *and* a border radius; 0.6 is the dim *and* the coming-soon
+fade; 1 is the reduced-motion duration *and* every hairline border. A test forbidding those digits
+would fail on correct CSS, and the only way to keep it green would be to weaken it. So the guard is
+three parts that do hold:
+
+1. the stylesheet declares no `--vg-sw-*` of its own — nothing matches `--vg-sw-x:` — so every
+   property it reads can only have come from the module. This is the assertion brief decision 13
+   actually asks for: a hard-coded `--vg-sw-max-width: 860px` in the CSS would otherwise outrank the
+   module silently and pass every other test in the repo;
+2. every property the module exports is consumed somewhere in the stylesheet, so none can go dead
+   and be quietly replaced by a literal;
+3. the figures that are unambiguous — 860, 92%, 140px, 220ms, 0.96 and the entrance curve — appear
+   nowhere in the file.
+
+Comments are stripped before each assertion, so prose about a number cannot satisfy or trip one.
 
 Nothing in `web/src` writes a CSS custom property today — this is the first. _Alternative
 rejected:_ generating the stylesheet at build time, which would put a number in two files and need a
@@ -172,16 +189,66 @@ The agent's `wholeTokens` (`agent/src/report.ts:102-108`) strips **all** trailin
 `1000000` → `'1'`. The brief requires no fewer than two decimal places, so `1000000` → `'1.00'`.
 The two formatters disagree by specification, not by accident; both render `250000` as `0.25`.
 
+### 9. The agent count is 3, and the round flow must keep it true
+
+**Decided 2026-12-06: the Market data report's available-agent count is 3.** A round sends out three
+agents for it — the legit one, a villain and a stranger — and telling them apart is the game. The
+window therefore reads "3 agents available", and the figure is a promise about what a player will
+meet rather than a decoration.
+
+Nothing in the repo held this number before; the dev harness's four-member cast
+(`web/src/dev/round-session.ts:196-205`) is fixture data and includes an outage case that is not an
+agent arriving. The count now lives in the catalogue, as one value.
+
+**Obligation for the round-flow change:** whichever change sends the agents out MUST keep the cast
+it sends equal to this figure, in both directions. A window promising three agents and a round
+sending two is a lie the player sees, and a round sending four makes the window wrong instead. The
+honest way to hold it is for the round flow to take its cast size from the catalogue rather than
+declare its own, and for a test to fail when the two disagree — the same shape as the price parity in
+decision 10 below. Until that change lands, the catalogue is the only statement of the number and
+nothing contradicts it.
+
+### 10. The price parity is held by a test that reads the agent's source as text
+
+The catalogue's `250000` is a third copy of a figure the browser cannot import (design decision 8).
+A test in `web/src/game/` reads `agent/src/price.ts` as **text** with `node:fs/promises`, extracts
+the `MARKET_DATA_REPORT_PRICE` amount and the `EUDEMO_DECIMALS` value, and fails if either differs
+from the catalogue's. Reading the file is not importing it, so the layer boundary that keeps the
+agent a separate party is untouched — the same move `web/src/assets/torii-boxes.test.ts` makes
+against `docs/`, and the same reason: the game may not import across that line, so a guard is what
+keeps the copy honest.
+
+_Alternative rejected:_ asserting the figure only against the brief, which would let the two drift
+together away from what the agent actually charges — the exact failure the test exists to catch.
+Extraction is by a pinned regular expression over the source text; if the agent's file is
+restructured so the pattern no longer matches, the test fails loudly rather than passing vacuously.
+
+## Found while building
+
+**A second press reported a second choice.** The test written for "reports the id once" caught it:
+a card's click listener still runs after the node is detached, so a double press on the Market data
+report called `onServiceChosen` twice with the window already gone. One press, one answer — this
+project has already paid for an order twice over a repeated press
+(`2026-12-02-unique-order-refs`), and this is the same shape arriving a layer earlier. The card
+handler now returns immediately when the backdrop is gone, which covers every card rather than only
+the available one. Nothing downstream existed to catch it, because nothing downstream exists yet;
+by the time the round flow is listening it would have been a paid order.
+
+**A source test that greps for a word finds the word in prose.** The check asserting that the window
+imports no three failed on the window's own header comment, which says "no three". It now matches
+the import specifiers rather than the file's text. Worth carrying: every `*.source.test.ts` in this
+repo reads a file as a string, and a substring assertion over source cannot tell code from the
+comment explaining it.
+
 ## Risks / Trade-offs
 
-- **The agent count has no source in the repo** → derived as **1** from the brief's own decision 2,
-  "the one real service, sold by agent 1309", and from decision 3 supplying the singular form "1
-  agent available" as something the window must be able to produce. It lives in the catalogue as a
-  single value, so correcting it is a one-line change in data, with the plural path already covered
-  by tests. Flagged for confirmation before apply.
-- **A third copy of the price** → the two existing copies already disagree with nothing, and a
-  mismatch surfaces as a refused payment rather than a wrong charge. The alternative — making
-  `shared-types` ship JavaScript — is a much larger change than this window.
+- **A third copy of the price** → held to the agent's by the parity test of decision 10, so it
+  cannot drift silently. A live mismatch would surface as a refused payment rather than a wrong
+  charge. The alternative — making `shared-types` ship JavaScript — is a much larger change than
+  this window.
+- **The agent count is a promise nothing enforces yet** → recorded as an obligation on the
+  round-flow change in decision 9, and in `docs/handoff/obligations.md` when this change is
+  archived. One value in one place keeps it cheap to correct.
 - **First CSS in the repo** → `prettier --check .` formats CSS, so the file is prettier-clean from
   the start; `eslint .` does not lint CSS at all, so the source test is the only guard on it, which
   is why decision 3's literal check matters.

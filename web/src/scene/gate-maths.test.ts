@@ -22,6 +22,7 @@ import {
   CLICK_THRESHOLD_CSS_PIXELS,
   COLLIDER_CENTRE_UNITS,
   COLLIDER_SIZE_UNITS,
+  GATE_STATES,
   PILLAR_CELLS_FROM_ORIGIN,
   PILLAR_CENTRES_UNITS,
   PILLAR_CENTRES_VOXELS,
@@ -228,16 +229,29 @@ describe("the portal's colour", () => {
   });
 
   it('picks between the two with nothing in between', () => {
-    // Decision 4: it switches, it does not tween. Two states, two colours, and
-    // no third value reachable by any argument.
-    const colours = new Set(
-      ['free', 'round-running'].map((state) => portalColourHex(state as GateState)),
-    );
+    // Decision 4: it switches, it does not tween. Three states, two colours,
+    // and no third colour reachable by any argument.
+    const colours = new Set(GATE_STATES.map((state) => portalColourHex(state)));
 
     expect(colours.size).toBe(2);
     expect(isGateState('free')).toBe(true);
     expect(isGateState('round-running')).toBe(true);
+    expect(isGateState('service-window-open')).toBe(true);
     expect(isGateState('idle')).toBe(false);
+  });
+
+  it('stays green while the service window is open, because amber means a round', () => {
+    // Spec 03b decision 10, and the reason `game-scene`'s "Portal colour per
+    // state" needed re-wording rather than extending: the window is a question
+    // being asked, and a round has not started until a service is chosen. Only
+    // a round is amber.
+    expect(portalColourHex('service-window-open')).toBe(0x3ee07a);
+    expect(portalColourHex('service-window-open')).toBe(portalColourHex('free'));
+    expect(portalColourLinear('service-window-open')).toStrictEqual(portalColourLinear('free'));
+
+    const amber = GATE_STATES.filter((state) => portalColourHex(state) === 0xf5b041);
+
+    expect(amber).toStrictEqual(['round-running']);
   });
 
   it('refuses an unknown state rather than defaulting to free', () => {
@@ -386,6 +400,23 @@ describe("the hover light's switch", () => {
     // without the pointer moving.
     expect(hoverLightTarget(true, 'round-running')).toBe(0);
     expect(hoverLightTarget(false, 'round-running')).toBe(0);
+  });
+
+  it('asks for nothing while the service window is open either', () => {
+    // Spec 03b decision 14. The backdrop swallows every later pointer event, so
+    // this is the case that cannot be reached any other way: the pointer is
+    // already resting on the gate when the window opens, and no `pointermove`
+    // follows to re-decide it.
+    expect(hoverLightTarget(true, 'service-window-open')).toBe(0);
+    expect(hoverLightTarget(false, 'service-window-open')).toBe(0);
+  });
+
+  it('asks for the light in exactly one of its three states', () => {
+    // The failing direction, over the whole vocabulary rather than one state at
+    // a time: a fourth state added later without thought would fail here.
+    const lit = GATE_STATES.filter((state) => hoverLightTarget(true, state) > 0);
+
+    expect(lit).toStrictEqual(['free']);
   });
 
   it('eases by min(1, dt × 8)', () => {

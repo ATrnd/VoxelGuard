@@ -249,6 +249,40 @@ describe('hovering a free gate', () => {
 
     gate.pointer.dispose();
   });
+
+  it('turns off when the service window opens under a resting pointer', () => {
+    const gate = harness();
+
+    gate.element.fire('pointermove', OPENING.x, OPENING.y);
+    expect(gate.hovers).toEqual([true]);
+
+    // Spec 03b decision 14, and the only case the backdrop cannot cover: it
+    // swallows every pointer event from the moment it exists, so a pointer
+    // already resting on the gate gets no `pointermove` to re-decide it. The
+    // light would simply stay on behind the dim.
+    gate.setState('service-window-open');
+
+    expect(gate.hovers).toEqual([true, false]);
+    expect(gate.element.style.cursor).toBe('');
+
+    // And hoverable again the moment the window closes, still without moving.
+    gate.setState('free');
+    expect(gate.hovers).toEqual([true, false, true]);
+    expect(gate.element.style.cursor).toBe('pointer');
+
+    gate.pointer.dispose();
+  });
+
+  it('asks for nothing while the service window is open', () => {
+    const { element, hovers, pointer } = harness('service-window-open');
+
+    element.fire('pointermove', OPENING.x, OPENING.y);
+
+    expect(hovers).toEqual([]);
+    expect(element.style.cursor).toBe('');
+
+    pointer.dispose();
+  });
 });
 
 describe('clicking a free gate', () => {
@@ -297,6 +331,22 @@ describe('clicking a free gate', () => {
     gate.element.fire('pointerdown', OPENING.x, OPENING.y);
     gate.element.fire('pointerup', OPENING.x, OPENING.y);
 
+    expect(gate.clicks).toHaveLength(0);
+
+    gate.pointer.dispose();
+  });
+
+  it('reports nothing while the service window is open', () => {
+    const gate = harness();
+
+    gate.element.fire('pointermove', OPENING.x, OPENING.y);
+    gate.setState('service-window-open');
+    gate.element.fire('pointerdown', OPENING.x, OPENING.y);
+    gate.element.fire('pointerup', OPENING.x, OPENING.y);
+
+    // So a click cannot open a second window even if one reached the canvas,
+    // which is what makes the service window's "gate busy" scenario hold at the
+    // scene's own level rather than only behind the backdrop.
     expect(gate.clicks).toHaveLength(0);
 
     gate.pointer.dispose();

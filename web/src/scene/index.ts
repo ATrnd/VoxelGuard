@@ -9,6 +9,6 @@
 
 export { BACKGROUND_COLOUR, createGameScene } from './game-scene';
 export type { GameScene, GameSceneOptions, ScenePoint, ScenePose } from './game-scene';
-// The gate's state, which is two strings. The page needs the name to say which
-// one it means; it needs nothing else about the gate.
+// The gate's state, which is three strings. The page needs the name to say
+// which one it means; it needs nothing else about the gate.
 export type { GateState } from './gate-maths';

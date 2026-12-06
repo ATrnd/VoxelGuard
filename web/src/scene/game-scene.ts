@@ -90,9 +90,8 @@ export interface GameSceneOptions {
    * Called once when the player clicks the free gate.
    *
    * A plain event with no payload: the scene says what happened and forms no
-   * opinion about what it means. Decision 6 — until the service window exists
-   * the page only logs it, because `openspec/config.yaml` forbids inventing a
-   * placeholder interface.
+   * opinion about what it means. The page opens the service window on it and
+   * sets the gate to `'service-window-open'`; the scene knows nothing of either.
    */
   readonly onGateClicked?: () => void;
 }
@@ -103,11 +102,12 @@ export interface GameScene {
   /** Fit the view to the window, on the next frame. */
   resize(): void;
   /**
-   * Tell the scene whether the gate is free or a round is running.
+   * Tell the scene which of its three states the gate is in.
    *
    * A plain value, by decision 7: the portal's colour switches instantly and
    * the hover is re-decided, so a round starting under a resting pointer turns
-   * the light and the cursor off without the pointer moving.
+   * the light and the cursor off without the pointer moving — and so does the
+   * service window opening over it.
    */
   setGateState(state: GateState): void;
   /**

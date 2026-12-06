@@ -75,7 +75,8 @@ requirement loses a scenario.
   decimals** (`agent/src/price.ts:35-38`, the stated source of truth; the server's copy at
   `server/src/price.ts:122`). The browser cannot import either, so the catalogue is a third copy,
   for the reason `web/src/dev/round-session.ts:238-244` already records.
-- **The agent count has no source anywhere in the repo.** It is derived here as **1**, from the
-  brief's own "sold by agent 1309" — the one real selling agent. Recorded as an assumption in
-  `design.md`; if the intended figure is different it belongs in the catalogue, not in the window.
+- **The agent count had no source anywhere in the repo, and is now decided: 3.** A round sends out
+  the legit agent, a villain and a stranger, and telling them apart is the game. The round-flow
+  change inherits the obligation to keep the cast it sends equal to this figure (`design.md`,
+  decision 9).
 - **Spends nothing.** No chain call, no payment, no API key, no network.

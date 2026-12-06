@@ -107,20 +107,20 @@ The player-facing interface. **`handoff/obligations.md` has one item owed
 before it** — orders surviving a page reload, whose precondition
 `unique-order-refs` has met.
 
-It arrives one brief at a time, and three have landed. **`game-scene`**
+It arrives one brief at a time, and four have landed. **`game-scene`**
 (archived 2026-12-05) built the stage — renderer, background, camera, orbit
 limits, light rig. **`game-grid`** (archived the same day) put the floor on it.
-**`game-torii`** is **proposed, approved and not yet applied**: the gate and
-its portal wall, 22 tasks over six sections, from
-`docs/visual-spec/03-torii-gate.md` with the gate's shape as a 233-box data
-file. Nothing under `web/` has changed for it yet — `107ce60` is the proposal,
-`8cee447` the brief and the data.
+**`game-torii`** (archived the same day too) built the gate and its portal wall
+from `docs/visual-spec/03-torii-gate.md`, with the gate's shape as a 233-box
+data file; its by-hand round cleared framing, glow colours and light direction.
+**`03b-service-window.md`** landed on 2026-12-06 — the modal the gate opens —
+and `service-window` is the change built from it.
 
-**Start there.** Its section 6 is a by-hand round that also clears what the two
-archived changes left owed: framing against `01-first-load.png`, light
-direction, the 115° look-up limit, resize, one more pan at the limits, the
-grid's rim from straight above at distance 400, and a grid line pixel reading
-about #296348. `handoff/obligations.md` carries the full list.
+Of the checks those rounds left owed, only three are still outstanding, all
+banked for the video run: the front and side views, the grid's rim from
+straight above at distance 400, and a grid line pixel reading about #296348.
+`handoff/obligations.md` carries the full list. Nothing from `game-scene`'s own
+backlog is left.
 
 Still unbriefed, and so unbuilt: the service window (spec 03b), the robots, the
 roadmap bar, the Agent Card, the delivery panel, the order tracker, the guide
