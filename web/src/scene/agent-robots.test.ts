@@ -690,3 +690,211 @@ describe('what catches the pointer', () => {
     expect(robots.pick(camera, at.x, at.y)).toBeNull();
   });
 });
+
+describe('an agent sent away stays away', () => {
+  let robots: AgentRobots;
+
+  /** The three, standing in their slots with every walk-in finished. */
+  function threeStanding(): AgentSceneState[] {
+    const cast = [
+      stateFor({ id: 'a', slot: 0 }),
+      stateFor({ id: 'b', slot: 1 }),
+      stateFor({ id: 'c', slot: 2 }),
+    ];
+
+    robots.setAgents(cast);
+    robots.update(0);
+    robots.update(walkInDurationMs(SLOT_COUNT - 1) / 1000 + 0.1);
+
+    return cast;
+  }
+
+  /** One leave, plus a hair, so nothing lands on the boundary. */
+  const leave = (LEAVE_MS / 1000) * 1.01;
+
+  beforeEach(() => {
+    robots = createAgentRobots();
+  });
+
+  it('does not bring the first one back when a second is sent away', () => {
+    threeStanding();
+    let clock = walkInDurationMs(SLOT_COUNT - 1) / 1000 + 0.1;
+
+    // A is sent away. The page keeps it in the list with the flag set, which
+    // is the shape that found this bug by hand.
+    robots.setAgents([
+      stateFor({ id: 'a', slot: 0, leaving: true }),
+      stateFor({ id: 'b', slot: 1 }),
+      stateFor({ id: 'c', slot: 2 }),
+    ]);
+    robots.update(clock);
+    clock += leave;
+    robots.update(clock);
+
+    expect(robots.has('a')).toBe(false);
+
+    // B is sent away, and A is still listed as leaving — which is exactly the
+    // press that used to resurrect A and replay its whole exit.
+    robots.setAgents([
+      stateFor({ id: 'a', slot: 0, leaving: true }),
+      stateFor({ id: 'b', slot: 1, leaving: true }),
+      stateFor({ id: 'c', slot: 2 }),
+    ]);
+    robots.update(clock);
+
+    expect(robots.has('a')).toBe(false);
+    expect(robots.has('b')).toBe(true);
+    expect(robots.has('c')).toBe(true);
+
+    // And it stays gone while B glides home, rather than walking out again.
+    clock += leave / 2;
+    robots.update(clock);
+    expect(robots.has('a')).toBe(false);
+
+    clock += leave;
+    robots.update(clock);
+    expect(robots.has('a')).toBe(false);
+    expect(robots.has('b')).toBe(false);
+    expect(robots.has('c')).toBe(true);
+  });
+
+  it('does not bring either of the first two back when the third goes', () => {
+    threeStanding();
+    let clock = walkInDurationMs(SLOT_COUNT - 1) / 1000 + 0.1;
+
+    for (const going of [['a'], ['a', 'b'], ['a', 'b', 'c']]) {
+      robots.setAgents([
+        stateFor({ id: 'a', slot: 0, leaving: going.includes('a') }),
+        stateFor({ id: 'b', slot: 1, leaving: going.includes('b') }),
+        stateFor({ id: 'c', slot: 2, leaving: going.includes('c') }),
+      ]);
+      robots.update(clock);
+      clock += leave;
+      robots.update(clock);
+    }
+
+    // All three went, each once, and none came back for a second exit.
+    expect(robots.has('a')).toBe(false);
+    expect(robots.has('b')).toBe(false);
+    expect(robots.has('c')).toBe(false);
+  });
+
+  it('draws nothing at all for a departed agent', () => {
+    threeStanding();
+    let clock = walkInDurationMs(SLOT_COUNT - 1) / 1000 + 0.1;
+
+    robots.setAgents([
+      stateFor({ id: 'a', slot: 0, leaving: true }),
+      stateFor({ id: 'b', slot: 1 }),
+      stateFor({ id: 'c', slot: 2 }),
+    ]);
+    robots.update(clock);
+    clock += leave;
+    robots.update(clock);
+
+    robots.setAgents([
+      stateFor({ id: 'a', slot: 0, leaving: true }),
+      stateFor({ id: 'b', slot: 1, leaving: true }),
+      stateFor({ id: 'c', slot: 2 }),
+    ]);
+    robots.update(clock);
+
+    // Two robots are drawn, not three: a departed one has no body and no
+    // marker, so nothing of it can come back.
+    const drawnBodies = [0, 1, 2].filter((index) => isDrawn(robots.body, index * BODY_STRIDE));
+    const drawnMarkers = [0, 1, 2].filter((index) =>
+      isDrawn(robots.markers, index * QUEST_MARKER.cubes.length),
+    );
+
+    expect(drawnBodies).toHaveLength(2);
+    expect(drawnMarkers).toHaveLength(2);
+  });
+
+  it('takes its ring with it, and cannot be selected again', () => {
+    threeStanding();
+    let clock = walkInDurationMs(SLOT_COUNT - 1) / 1000 + 0.1;
+
+    robots.select('a');
+    robots.update(clock);
+    expect(robots.ring.visible).toBe(true);
+
+    robots.setAgents([
+      stateFor({ id: 'a', slot: 0, leaving: true }),
+      stateFor({ id: 'b', slot: 1 }),
+      stateFor({ id: 'c', slot: 2 }),
+    ]);
+    robots.update(clock);
+    clock += leave;
+    robots.update(clock);
+
+    // The ring goes with the robot, and keeps going: selecting a departed
+    // agent lights nothing, so the page cannot bring its card back either.
+    expect(robots.ring.visible).toBe(false);
+    expect(robots.hasArrived('a')).toBe(false);
+
+    robots.select('a');
+    robots.update(clock);
+
+    expect(robots.ring.visible).toBe(false);
+  });
+
+  it('never catches the pointer again once it has gone', () => {
+    threeStanding();
+    let clock = walkInDurationMs(SLOT_COUNT - 1) / 1000 + 0.1;
+
+    robots.setAgents([
+      stateFor({ id: 'a', slot: 0, leaving: true }),
+      stateFor({ id: 'b', slot: 1 }),
+      stateFor({ id: 'c', slot: 2 }),
+    ]);
+    robots.update(clock);
+    clock += leave;
+    robots.update(clock);
+
+    robots.setAgents([
+      stateFor({ id: 'a', slot: 0, leaving: true }),
+      stateFor({ id: 'b', slot: 1, leaving: true }),
+      stateFor({ id: 'c', slot: 2 }),
+    ]);
+    robots.update(clock);
+
+    expect(robots.cardAnchorOf('a')).toBeNull();
+  });
+
+  it('brings all three in fresh in a new round, same ids and all', () => {
+    threeStanding();
+    let clock = walkInDurationMs(SLOT_COUNT - 1) / 1000 + 0.1;
+
+    // The whole cast goes home, as the end of a round sends them.
+    robots.setAgents([
+      stateFor({ id: 'a', slot: 0, leaving: true }),
+      stateFor({ id: 'b', slot: 1, leaving: true }),
+      stateFor({ id: 'c', slot: 2, leaving: true }),
+    ]);
+    robots.update(clock);
+    clock += leave;
+    robots.update(clock);
+
+    expect(robots.has('a')).toBe(false);
+
+    // A new round: the floor is cleared, then the same three ids arrive again.
+    robots.setAgents([]);
+    robots.update(clock);
+    robots.setAgents([
+      stateFor({ id: 'a', slot: 0 }),
+      stateFor({ id: 'b', slot: 1 }),
+      stateFor({ id: 'c', slot: 2 }),
+    ]);
+    robots.update(clock);
+
+    expect(robots.has('a')).toBe(true);
+    expect(robots.has('b')).toBe(true);
+    expect(robots.has('c')).toBe(true);
+
+    clock += walkInDurationMs(SLOT_COUNT - 1) / 1000 + 0.1;
+    robots.update(clock);
+
+    // And they really walk out rather than appearing mid-exit.
+    expect(positionOf(robots.body, 0).y).toBeGreaterThan(0);
+  });
+});

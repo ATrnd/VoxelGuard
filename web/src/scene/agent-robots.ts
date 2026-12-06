@@ -313,6 +313,17 @@ function slotUnits(slot: number): readonly [number, number, number] {
 export function createAgentRobots(): AgentRobots {
   const maxAgents = SLOT_COUNT;
 
+  /**
+   * Agents whose robots have finished walking home.
+   *
+   * Leaving is once per agent per round, and this is what makes it so. The
+   * cast is diffed by id, and a robot dropped after its exit leaves no trace
+   * in `robots` — so an id that is still being listed would look new and be
+   * built again, at its slot, mid-exit. Held until the id stops being listed,
+   * which is how the next round gets the same three back.
+   */
+  const departed = new Set<string>();
+
   const bodyGeometry = new BoxGeometry(1, 1, 1);
   const unlitGeometry = new BoxGeometry(1, 1, 1);
   const flameGeometry = new BoxGeometry(1, 1, 1);
@@ -710,10 +721,24 @@ export function createAgentRobots(): AgentRobots {
     ring,
 
     setAgents(agents: readonly AgentSceneState[]): void {
+      // A departure we are no longer told about is forgotten, so the next
+      // round can bring the same ids in fresh. The page clears the floor
+      // before it forms a new cast, which is what makes this fire.
+      for (const id of [...departed]) {
+        if (!agents.some((state) => state.id === id)) departed.delete(id);
+      }
+
       const byId = new Map(robots.map((robot) => [robot.state.id, robot]));
       const next: Robot[] = [];
 
       for (const state of agents) {
+        // An agent that has already walked home stays home for the rest of
+        // the round, however often it keeps being listed. Without this, an id
+        // whose robot was dropped is indistinguishable from one never seen —
+        // so the next list rebuilt it at its slot and replayed the whole exit,
+        // which is what a by-hand round saw when a second agent was sent away.
+        if (departed.has(state.id)) continue;
+
         const existing = byId.get(state.id);
 
         if (existing === undefined) {
@@ -752,7 +777,11 @@ export function createAgentRobots(): AgentRobots {
 
         const progress = (now - orphan.leftAt) / (LEAVE_MS / 1000);
 
-        if (progress < 1) next.push(orphan);
+        if (progress < 1) {
+          next.push(orphan);
+        } else {
+          departed.add(orphan.state.id);
+        }
       }
 
       robots = next.slice(0, maxAgents);
@@ -771,11 +800,16 @@ export function createAgentRobots(): AgentRobots {
     update(seconds: number): void {
       now = seconds;
 
-      // A robot that has finished walking home is gone for good.
+      // A robot that has finished walking home is gone for good — and is
+      // written down as gone, so a list that still names it cannot build it
+      // again.
       robots = robots.filter((robot) => {
         if (robot.leftAt === null) return true;
 
-        return (now - robot.leftAt) / (LEAVE_MS / 1000) < 1;
+        if ((now - robot.leftAt) / (LEAVE_MS / 1000) < 1) return true;
+
+        departed.add(robot.state.id);
+        return false;
       });
 
       if (selected !== null && !robots.some((robot) => robot.state.id === selected)) {

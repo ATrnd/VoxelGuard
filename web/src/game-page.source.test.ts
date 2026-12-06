@@ -218,6 +218,27 @@ describe('game-page.ts', () => {
     expect(cardModule).not.toMatch(/from\s+['"]\.\.\/scene/);
   });
 
+  it('drops a sent-away agent from the cast rather than flagging it', async () => {
+    const source = await readFile(`${WEB}src/game-page.ts`, 'utf8');
+    const port = source.slice(source.indexOf('sendAway: (id)'));
+    const body = port.slice(0, port.indexOf('\n    },'));
+
+    // `game/cast.ts`: "an agent the player sent away is an agent no longer in
+    // the list". Keeping it listed and flagged is what had a departed robot
+    // resurrected and replaying its exit whenever another was sent away.
+    expect(body).toContain('cast.filter');
+    expect(body).not.toContain('leaving.add');
+  });
+
+  it('clears the floor before forming a new cast', async () => {
+    const source = await readFile(`${WEB}src/game-page.ts`, 'utf8');
+    const chosen = source.slice(source.indexOf('onServiceChosen'));
+
+    // The scene forgets a departure once it stops being told about it, so an
+    // empty list has to reach it before the same three ids arrive again.
+    expect(chosen.indexOf('showCast()')).toBeLessThan(chosen.indexOf('for (const entry of plan)'));
+  });
+
   it('sends the robots home because the round ended, not because it decided to', async () => {
     const source = await readFile(`${WEB}src/game-page.ts`, 'utf8');
 

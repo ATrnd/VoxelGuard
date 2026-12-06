@@ -147,8 +147,16 @@ if (root === null) {
     newOrderRef: createOrderRefs(),
   });
 
-  /** The cast on screen, and which of them are on their way out. */
+  /** The cast on screen. An agent sent away is no longer in it. */
   let cast: AgentView[] = [];
+  /**
+   * The whole cast, on its way out at the end of a round.
+   *
+   * Only the round's end uses this. A single agent sent away is dropped from
+   * the cast instead, as `game/cast.ts` says it should be — this flag exists
+   * because the end of a round sends everyone at once and they all have to
+   * glide rather than vanish, and emptying the cast would do the latter.
+   */
   const leaving = new Set<string>();
   /**
    * What each agent offers, formed with the cast and read from here after.
@@ -347,7 +355,15 @@ if (root === null) {
         return;
       }
 
-      leaving.add(id);
+      // Dropped from the cast rather than flagged in it, which is the model
+      // `game/cast.ts` states: "an agent the player sent away is an agent no
+      // longer in the list, and its robot leaves because it is gone rather
+      // than because it holds a state saying so". Keeping it listed and
+      // flagged is what had an agent resurrected and replaying its exit every
+      // time another was sent away. The scene still glides it home, because an
+      // id that disappears from the list turns back like any other.
+      cast = cast.filter((view) => view.id !== id);
+      offers.delete(id);
       showCast();
     },
     show: (id, phase, result) => {
@@ -456,6 +472,10 @@ if (root === null) {
       cast = [];
       offers.clear();
       flow.reset();
+      // The floor is cleared before the new cast is formed, so the scene stops
+      // being told about last round's departures and forgets them — which is
+      // what lets the same three ids walk out again.
+      showCast();
 
       // The plan is consumed here and dropped: after this nothing knows which
       // slot holds which kind, which is what stops a slot hinting at a role.
