@@ -155,6 +155,17 @@ describe('game-page.ts', () => {
     expect(source).not.toContain('WALK_IN');
   });
 
+  it('takes the round’s pick step before verifying', async () => {
+    const source = await readFile(`${WEB}src/game-page.ts`, 'utf8');
+
+    // The bug a by-hand round found: without this, every Verify is refused
+    // `out-of-order`, because `round-steps` puts picking an agent third and
+    // `round-runtime` never picks on a caller's behalf. Held here as well as
+    // by `agent-card-round.test.ts`, which drives the real runtime.
+    expect(source).toContain('runtime.pickAgent');
+    expect(source.indexOf('runtime.pickAgent')).toBeLessThan(source.indexOf('runtime.verifyAgent'));
+  });
+
   it('runs the game’s real verification, deciding nothing itself', async () => {
     const source = await readFile(`${WEB}src/game-page.ts`, 'utf8');
 

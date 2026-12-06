@@ -49,6 +49,9 @@ function world() {
   const shown: { id: AgentId; phase: string; result: VerificationResult | null }[] = [];
   const verdicts: { id: AgentId; verdict: string }[] = [];
   const verified: AgentId[] = [];
+  const picked: AgentId[] = [];
+  /** Set by a test to make the game refuse the next check. */
+  let refuseWith: string | null = null;
   const sentAway: AgentId[] = [];
   const paid: AgentId[] = [];
   const selected: (AgentId | null)[] = [];
@@ -65,8 +68,12 @@ function world() {
       };
     },
     canSelect: (id) => selectable.has(id),
+    pick: (id) => picked.push(id),
     findingFor: (id) => findings.get(id) ?? null,
-    verify: (id) => verified.push(id),
+    verify: (id) => {
+      verified.push(id);
+      return refuseWith;
+    },
     sendAway: (id) => sentAway.push(id),
     show: (id, phase, result) => shown.push({ id, phase, result }),
     hide: () => hides.push(clock),
@@ -95,6 +102,10 @@ function world() {
     shown,
     verdicts,
     verified,
+    picked,
+    refuse: (why: string | null) => {
+      refuseWith = why;
+    },
     sentAway,
     paid,
     selected,
@@ -514,5 +525,128 @@ describe('the ports it is given', () => {
     flow.verify(LEGIT);
 
     expect(verify).toHaveBeenCalledExactlyOnceWith(LEGIT);
+  });
+});
+
+describe('the round’s pick step, which a card is the only thing that takes', () => {
+  it('picks the agent before verifying it', () => {
+    const w = world();
+    const flow = createCardFlow(w.ports);
+    flow.select(LEGIT);
+
+    flow.verify(LEGIT);
+
+    // The order is the point: `openspec/specs/round-steps` fixes pick before
+    // verify, and skipping it is what had every Verify refused out-of-order.
+    expect(w.picked).toEqual([LEGIT]);
+    expect(w.verified).toEqual([LEGIT]);
+  });
+
+  it('picks each agent as it is verified, in whatever order they are clicked', () => {
+    const w = world();
+    const flow = createCardFlow(w.ports);
+
+    for (const id of [STRANGER, LEGIT, VILLAIN]) {
+      flow.select(id);
+      flow.verify(id);
+      w.answer(id, PASSED);
+      flow.settle();
+      w.advance(CHECKING_FLOOR_MS);
+    }
+
+    expect(w.picked).toEqual([STRANGER, LEGIT, VILLAIN]);
+    expect(w.verified).toEqual([STRANGER, LEGIT, VILLAIN]);
+  });
+});
+
+describe('a check the game refuses to start', () => {
+  it('says the check could not be completed, and offers Try again', () => {
+    const w = world();
+    const flow = createCardFlow(w.ports);
+    flow.select(LEGIT);
+    w.refuse('out-of-order');
+
+    flow.verify(LEGIT);
+
+    // Never left on checking, which is the whole of the by-hand bug.
+    expect(flow.phaseOf(LEGIT)).toBe('answered');
+    expect(w.lastShown()).toMatchObject({
+      phase: 'answered',
+      result: { outcome: 'unavailable', reason: 'out-of-order' },
+    });
+  });
+
+  it('leaves the robot exactly as it was', () => {
+    const w = world();
+    const flow = createCardFlow(w.ports);
+    flow.select(LEGIT);
+    w.refuse('out-of-order');
+
+    flow.verify(LEGIT);
+
+    // `unavailable` is the one verdict that changes no robot.
+    expect(w.verdicts).toEqual([{ id: LEGIT, verdict: 'unavailable' }]);
+  });
+
+  it('reveals nothing about the agent', () => {
+    const w = world();
+    const flow = createCardFlow(w.ports);
+    flow.select(VILLAIN);
+    // An answer is already on record, and a refused press must not show it.
+    w.answer(VILLAIN, CAUGHT);
+    w.refuse('out-of-order');
+
+    flow.verify(VILLAIN);
+
+    expect(w.lastShown()?.result).toMatchObject({ outcome: 'unavailable' });
+  });
+
+  it('takes Try again, and shows the real answer when it is accepted', () => {
+    const w = world();
+    const flow = createCardFlow(w.ports);
+    flow.select(LEGIT);
+    w.refuse('out-of-order');
+    flow.verify(LEGIT);
+    expect(w.lastShown()?.result).toMatchObject({ outcome: 'unavailable' });
+
+    // Try again: the refusal is forgotten and the check runs for real.
+    w.refuse(null);
+    w.answer(LEGIT, PASSED);
+    flow.verify(LEGIT);
+    w.advance(CHECKING_FLOOR_MS);
+
+    expect(flow.phaseOf(LEGIT)).toBe('answered');
+    expect(w.lastShown()?.result).toEqual(PASSED);
+  });
+
+  it('treats a port that throws as a check that could not be run', () => {
+    const w = world();
+    const flow = createCardFlow({
+      ...w.ports,
+      verify: () => {
+        throw new Error('the runtime blew up');
+      },
+    });
+    flow.select(LEGIT);
+
+    flow.verify(LEGIT);
+
+    expect(flow.phaseOf(LEGIT)).toBe('answered');
+    expect(w.lastShown()).toMatchObject({
+      result: { outcome: 'unavailable', reason: 'the runtime blew up' },
+    });
+  });
+
+  it('never refuses after a refusal, because nothing failed', () => {
+    const w = world();
+    const flow = createCardFlow(w.ports);
+    flow.select(LEGIT);
+    w.refuse('out-of-order');
+
+    flow.verify(LEGIT);
+    w.advance(REFUSED_AFTER_MS * 2);
+
+    // The REFUSED pill follows a failed verdict, and an outage is not one.
+    expect(flow.phaseOf(LEGIT)).toBe('answered');
   });
 });

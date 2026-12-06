@@ -317,12 +317,27 @@ if (root === null) {
     // card opens on a robot still stepping out of the portal.
     canSelect: (id) => scene.hasArrived(id),
     findingFor: (id) => runtime.findings()[id] ?? null,
+    // The round's third step, which a card is the only thing that takes. The
+    // page skipped it until a by-hand round found every Verify refused
+    // `out-of-order`: `openspec/specs/round-steps` fixes the order as request,
+    // choose a service, **pick an agent**, verify, pay, receive, and
+    // `round-runtime` is explicit that the runtime never picks on a caller's
+    // behalf. A refusal here is not acted on — see the port's own note.
+    pick: (id) => {
+      const refused = refusalOf(runtime.pickAgent(id));
+
+      if (refused !== null) {
+        console.info(`[voxel-guard/web] picking ${id} was ${refused}, which the check decides`);
+      }
+    },
     verify: (id) => {
       const refused = refusalOf(runtime.verifyAgent(id));
 
       if (refused !== null) {
         console.error(`[voxel-guard/web] verifying ${id} was ${refused}`);
       }
+
+      return refused;
     },
     sendAway: (id) => {
       const refused = refusalOf(runtime.sendAgentAway(id));

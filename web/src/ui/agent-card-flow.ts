@@ -35,10 +35,26 @@ export interface CardFlowPorts {
   readonly later: (run: () => void, afterMs: number) => () => void;
   /** Whether this agent may be selected at all — it has arrived and is staying. */
   readonly canSelect: (id: AgentId) => boolean;
+  /**
+   * Pick this agent, which is the step the round puts before verifying.
+   *
+   * Attempted rather than required: a pick is refused for an agent that is not
+   * newly arrived — one already judged, or one whose check could not be
+   * completed — and in both of those cases {@link CardFlowPorts.verify} is the
+   * right answer about whether a check may start. So nothing is reported from
+   * here; the verification's own answer is what the card acts on.
+   */
+  readonly pick: (id: AgentId) => void;
   /** The round's answer for this agent, or `null` while there is none. */
   readonly findingFor: (id: AgentId) => VerificationResult | null;
-  /** Start the game's real verification of this agent. */
-  readonly verify: (id: AgentId) => void;
+  /**
+   * Start the game's real verification of this agent.
+   *
+   * Answers `null` when the game accepted it, or why it did not. A refusal is
+   * never a verdict — the card shows that the check could not be completed and
+   * offers Try again, exactly as it does for an outage.
+   */
+  readonly verify: (id: AgentId) => string | null;
   /** Send this agent away, through the game's own action. */
   readonly sendAway: (id: AgentId) => void;
   /** Draw this agent's card in this state. */
@@ -86,6 +102,14 @@ export function createCardFlow(ports: CardFlowPorts): CardFlow {
   const pressedAt = new Map<AgentId, number>();
   /** Timers in flight, so nothing fires after a reset. */
   const cancels = new Set<() => void>();
+  /**
+   * Checks the game refused to start, and why.
+   *
+   * Kept here because the round has no finding for a check that never ran, and
+   * the card still has to say something. It says the same thing it says for an
+   * outage, because that is what happened: nothing was decided.
+   */
+  const couldNotStart = new Map<AgentId, VerificationResult>();
 
   function timer(run: () => void, afterMs: number): void {
     let cancel: () => void = () => undefined;
@@ -116,7 +140,14 @@ export function createCardFlow(ports: CardFlowPorts): CardFlow {
     // A card in `arrived` or `checking` is shown no answer at all, even when
     // one has already landed: there is nothing in the model that could leak,
     // because it is never given one to leak.
-    const result = phase === 'arrived' || phase === 'checking' ? null : ports.findingFor(id);
+    // A check that could not be started outranks an older finding, because it
+    // is the answer to the press the player just made. It is cleared the
+    // moment another check starts, so a successful Try again shows its own
+    // answer rather than this one.
+    const result =
+      phase === 'arrived' || phase === 'checking'
+        ? null
+        : (couldNotStart.get(id) ?? ports.findingFor(id) ?? null);
 
     ports.show(id, phase, result);
   }
@@ -145,6 +176,21 @@ export function createCardFlow(ports: CardFlowPorts): CardFlow {
         draw(id);
       }, REFUSED_AFTER_MS);
     }
+  }
+
+  /**
+   * A check the game would not start, shown as a check that could not be
+   * completed.
+   *
+   * Not a verdict, and not a card left spinning: a refusal is the one outcome
+   * that used to leave "Checking on chain…" on screen for ever, which is how
+   * a by-hand round found that the page was skipping the round's pick step.
+   * `unavailable` is also the verdict that leaves a robot exactly as it was,
+   * so nothing about the agent is revealed by having asked.
+   */
+  function couldNotBeRun(id: AgentId, reason: string): void {
+    couldNotStart.set(id, Object.freeze({ outcome: 'unavailable', reason }));
+    reveal(id, Object.freeze({ outcome: 'unavailable', reason }));
   }
 
   function settle(): void {
@@ -210,9 +256,28 @@ export function createCardFlow(ports: CardFlowPorts): CardFlow {
 
       phases.set(id, 'checking');
       pressedAt.set(id, ports.now());
+      couldNotStart.delete(id);
       draw(id);
-      // The game's own action, which is what actually asks the chain.
-      ports.verify(id);
+
+      // The round puts picking an agent before verifying it, and a card is the
+      // only thing that picks one. Attempted rather than required: for an
+      // agent the round will not re-pick — one already judged, or one whose
+      // check could not be completed — the verification's own answer is the
+      // one that decides, and it is read next.
+      let refused: string | null;
+
+      try {
+        ports.pick(id);
+        refused = ports.verify(id);
+      } catch (error) {
+        refused = error instanceof Error ? error.message : 'the check could not be started';
+      }
+
+      if (refused !== null) {
+        couldNotBeRun(id, refused);
+        return;
+      }
+
       // An answer may already be there — a stand-in answers synchronously —
       // so the floor is applied from here rather than waited for.
       settle();
@@ -241,6 +306,7 @@ export function createCardFlow(ports: CardFlowPorts): CardFlow {
       ports.sendAway(id);
       phases.delete(id);
       pressedAt.delete(id);
+      couldNotStart.delete(id);
 
       if (open === id) {
         open = null;
@@ -255,6 +321,7 @@ export function createCardFlow(ports: CardFlowPorts): CardFlow {
       clearTimers();
       phases.clear();
       pressedAt.clear();
+      couldNotStart.clear();
 
       if (open !== null) {
         open = null;
@@ -270,6 +337,7 @@ export function createCardFlow(ports: CardFlowPorts): CardFlow {
       clearTimers();
       phases.clear();
       pressedAt.clear();
+      couldNotStart.clear();
       open = null;
     },
   };
