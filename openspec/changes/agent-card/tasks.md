@@ -49,23 +49,23 @@ spends anything; section 8 is a by-hand round that also spends nothing.
 
 ## 3. The verdict and the state table, without a browser
 
-- [ ] 3.1 Add the verdict mapping: a real answer plus whether the agent claimed
+- [x] 3.1 Add the verdict mapping: a real answer plus whether the agent claimed
       an identity gives passed, failed-disguised, failed-claims-nothing or
       unavailable. Verify: a table test over all four, **and** a source test
       that the module names no role at all — the guard that stops anybody
       reaching for `result.role`.
-- [ ] 3.2 Map the real checks onto the four rows per design decision 1, with a
+- [x] 3.2 Map the real checks onto the four rows per design decision 1, with a
       row passing only when every mapped check is present and passed, absent
       checks reading "not checked", and `N of M` over every check in the answer.
       Verify: tests for seven-of-seven passing, the stranger's single failing
       check leaving three rows "not checked", a multi-check row failing on one
       failure, and an unobserved extra check counting in `M` and joining no row.
-- [ ] 3.3 Build the view model for every row of the brief's state table — pill
+- [x] 3.3 Build the view model for every row of the brief's state table — pill
       text and tone, title, sub line, chip colour, body blocks, buttons and
       their enabled state. Verify: one test per state, including that Send away
       is offered in arrived, passed, failed, refused, unavailable and paid and
       not while checking or paying.
-- [ ] 3.4 Add the sameness test: for the three agents in arrived and in
+- [x] 3.4 Add the sameness test: for the three agents in arrived and in
       checking, the view model, classes, data attributes and accessible name are
       equal apart from the position word **and the offer price** (decision 14),
       no name, id or claims field exists before the verdict, and checking lasts
@@ -78,13 +78,18 @@ spends anything; section 8 is a by-hand round that also spends nothing.
 
 ## 4. Each agent's own offer
 
-- [ ] 4.1 Give each cast member its own offer, formed with the cast: the legit
+- [x] 4.1 Give each cast member its own offer, formed with the cast: the legit
       agent's read from the chosen service's price, the villain's 0.10 EUDemo
       and the stranger's 0.25 EUDemo as their own data. Verify: tests that the
       legit offer equals the catalogue's figure, that the other two are their
-      own, and a source test that the module reads no role, kind or verdict and
-      holds no literal for the catalogue price.
-- [ ] 4.2 Format an offer as the service window formats a price (two decimals
+      own. Verified: the legit offer is the catalogue's own object rather than
+      an equal-looking copy, so there is no second figure to go stale; the
+      stranger's 0.25 is deliberately **not** that object, so its quote does not
+      follow a change to the real price. The "no role check" half is a source
+      test on the consumer — `agent-card-view.ts` names no kind at all — since
+      the offer is attached to the agent where the kind is already known, as its
+      claimed token is.
+- [x] 4.2 Format an offer as the service window formats a price (two decimals
       minimum) and keep the offer out of `AgentView`. Verify: `100000` reads
       "0.10 EUDemo", `250000` reads "0.25 EUDemo", and what reaches the scene is
       still only id, slot, stage and verdict.

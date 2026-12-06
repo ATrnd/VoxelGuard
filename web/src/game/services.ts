@@ -24,6 +24,16 @@ import type { Price } from '@voxel-guard/shared-types';
 
 import { toServiceId, type ServiceId } from './ids';
 
+/**
+ * Re-exported so the view layers can name a price.
+ *
+ * `eslint.config.mjs` lets `ui` import `game` but not `@voxel-guard/shared-types`
+ * directly, which is deliberate — the game owns the vocabulary the view is
+ * allowed to see. A card showing an offer needs this type, and this is the door
+ * it comes through.
+ */
+export type { Price } from '@voxel-guard/shared-types';
+
 /** EUDemo is a PLT with six decimals, as every other party here also holds. */
 export const EUDEMO_DECIMALS = 6;
 

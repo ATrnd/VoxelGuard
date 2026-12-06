@@ -27,9 +27,65 @@
 
 import { toAgentTokenId, UNESTABLISHED_ROLE, type Agent, type AgentId } from './agent';
 import type { CastKind } from './cast';
+import type { GameService, Price } from './services';
 
 /** The service every agent in a round claims to offer. */
 export const CLAIMED_SERVICE = 'market data report';
+
+/**
+ * What the villain asks for its work: **0.10 EUDemo**, well under the going
+ * rate.
+ *
+ * Decision 14, taken by the owner on 2026-12-06. It overrides decision 1 of
+ * `docs/visual-spec/07-agent-card.md`, which had every arrived card showing the
+ * catalogue price and differing in nothing: the price is now a **deliberate
+ * tell**, shown before anybody verifies anything, and an undercut is the oldest
+ * lure there is.
+ *
+ * It is still not a role check. The offer is attached to the agent when the
+ * cast is formed, in the one place a kind is known, and is read from the agent
+ * afterwards — exactly as its claimed token is. Nothing downstream asks what
+ * kind an agent is in order to price it.
+ */
+export const VILLAIN_OFFER: Price = Object.freeze({ amount: '100000', asset: 'EUDemo' });
+
+/**
+ * What the stranger asks: **0.25 EUDemo**, its own figure.
+ *
+ * It happens to equal the catalogue price today, which is the point — quoting
+ * the going rate is what makes a stranger with no record look ordinary. It is
+ * its own data all the same, so if the real service's price moves, the
+ * stranger's quote deliberately does not follow it. A test pins both halves of
+ * that: the figure, and that the legit agent's is *not* this constant.
+ */
+export const STRANGER_OFFER: Price = Object.freeze({ amount: '250000', asset: 'EUDemo' });
+
+/**
+ * What one cast member offers to do the work for.
+ *
+ * The legit agent's comes from the chosen service itself, so the card and the
+ * service window can never disagree about what the real thing costs, and there
+ * is no second copy of the real price to go stale. The other two are their own.
+ */
+export function castOfferFor(kind: CastKind, service: GameService): Price {
+  if (kind === 'disguised') {
+    return VILLAIN_OFFER;
+  }
+
+  if (kind === 'claims-nothing') {
+    return STRANGER_OFFER;
+  }
+
+  const price = service.price;
+
+  if (price === undefined) {
+    throw new Error(
+      `[voxel-guard/web] the ${service.name} states no price, so no agent can offer it`,
+    );
+  }
+
+  return price;
+}
 
 /**
  * What each kind claims on chain, or `null` for a kind that claims nothing.

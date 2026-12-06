@@ -394,3 +394,26 @@ describe('the look needs no role', () => {
     expect(AGENT_STAGES).not.toContain('dismissed');
   });
 });
+
+describe('what reaches the scene, and what does not', () => {
+  it('is exactly the id, the slot, the claim, the stage and the verdict', () => {
+    const view = arrivingView(agentClaiming('agent-legit', 'JyP9USAPxy4jtXQMrtKT9'), 0);
+
+    // `agents`' requirement "Agents reach the scene as plain state" pins this
+    // list. The card shows an offer price and, after a verdict, a token id —
+    // and neither may travel this way, because the scene draws every robot
+    // identically until a check has run.
+    expect(Object.keys(view).sort()).toEqual(['claimed', 'id', 'slot', 'stage', 'verdict']);
+  });
+
+  it('carries no price and no offer, so a robot cannot be priced by eye', () => {
+    const view = arrivingView(agentClaiming('agent-villain', 'JyP9XjhfyVMA6MyyU4S8Y'), 1);
+    const written = JSON.stringify(view);
+
+    expect(written).not.toContain('100000');
+    expect(written).not.toContain('250000');
+    expect(written).not.toContain('EUDemo');
+    expect(view).not.toHaveProperty('offer');
+    expect(view).not.toHaveProperty('price');
+  });
+});

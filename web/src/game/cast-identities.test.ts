@@ -14,8 +14,16 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { toAgentId } from './agent';
-import { CAST_AGENT_IDS, CLAIMED_SERVICE, CLAIMED_TOKENS, castAgentFor } from './cast-identities';
+import {
+  CAST_AGENT_IDS,
+  CLAIMED_SERVICE,
+  CLAIMED_TOKENS,
+  castAgentFor,
+  castOfferFor,
+} from './cast-identities';
 import { CAST_KINDS } from './cast';
+import { findService, MARKET_DATA_REPORT_PRICE } from './services';
+import { toServiceId } from './ids';
 
 /** `web/src/game/` → `web/src/` */
 const SRC = fileURLToPath(new URL('..', import.meta.url));
@@ -131,5 +139,49 @@ describe('the open decision this settles', () => {
     // Settled by the brief's decision 1: every agent arrives in the same
     // unverified look.
     expect(open).not.toContain('starting look');
+  });
+});
+
+describe('what each cast member offers', () => {
+  const service = findService(toServiceId('market-data'));
+
+  if (service === undefined) {
+    throw new Error('the market data report is missing from the catalogue');
+  }
+
+  it('quotes the real catalogue for the legit agent, rather than a copy of it', () => {
+    expect(castOfferFor('legit', service)).toEqual(MARKET_DATA_REPORT_PRICE);
+    // The same object the window reads, not an equal-looking literal.
+    expect(castOfferFor('legit', service)).toBe(service.price);
+  });
+
+  it('undercuts with the villain, at its own figure', () => {
+    expect(castOfferFor('disguised', service)).toEqual({ amount: '100000', asset: 'EUDemo' });
+  });
+
+  it('has the stranger quote the going rate, as its own figure', () => {
+    expect(castOfferFor('claims-nothing', service)).toEqual({ amount: '250000', asset: 'EUDemo' });
+    // Equal to the catalogue today, and deliberately not the same value: the
+    // stranger's quote does not follow a change to the real price.
+    expect(castOfferFor('claims-nothing', service)).not.toBe(service.price);
+  });
+
+  it('prices every kind in the cast', () => {
+    for (const kind of CAST_KINDS) {
+      expect(castOfferFor(kind, service).asset).toBe('EUDemo');
+      expect(castOfferFor(kind, service).amount).toMatch(/^\d+$/);
+    }
+  });
+
+  it('refuses to price a service that states no price', () => {
+    // The coming-soon tiles are exactly this: available false, no price.
+    const priceless = findService(toServiceId('product-order'));
+
+    if (priceless === undefined) {
+      throw new Error('the product order tile is missing from the catalogue');
+    }
+
+    expect(priceless.price).toBeUndefined();
+    expect(() => castOfferFor('legit', priceless)).toThrow(/states no price/);
   });
 });
