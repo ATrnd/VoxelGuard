@@ -51,6 +51,7 @@ import {
   pixelRatioFor,
   radiansToDegrees,
 } from './camera-limits';
+import { createAgentRobots, type AgentSceneState } from './agent-robots';
 import { hoverLightTarget, type GateState } from './gate-maths';
 import { createGatePointer } from './gate-pointer';
 import { createGatePortal } from './gate-portal';
@@ -94,6 +95,13 @@ export interface GameSceneOptions {
    * sets the gate to `'service-window-open'`; the scene knows nothing of either.
    */
   readonly onGateClicked?: () => void;
+  /**
+   * Called once when the player selects an agent, with that agent's id.
+   *
+   * A plain string, and the scene forms no opinion about it either. The page
+   * logs it for now; the agent card is spec 07.
+   */
+  readonly onAgentSelected?: (id: string) => void;
 }
 
 export interface GameScene {
@@ -110,6 +118,15 @@ export interface GameScene {
    * service window opening over it.
    */
   setGateState(state: GateState): void;
+  /**
+   * Hand the scene the round's cast, as plain values.
+   *
+   * The whole list each time, by id: one that is new steps out of the portal,
+   * one already here keeps its clock, and one that has gone or is leaving
+   * glides back. The scene owns the timing because decision 9 gives everything
+   * one clock, and that clock is in here.
+   */
+  setAgents(agents: readonly AgentSceneState[]): void;
   /**
    * Ask the gate's hover light to come up or go down.
    *
@@ -308,6 +325,11 @@ export function createGameScene(container: HTMLElement, options: GameSceneOption
   const portal = createGatePortal(gateState);
   scene.add(portal.mesh);
 
+  // The robots. Added once and empty: nothing is drawn until a cast arrives,
+  // and their instances stand ready rather than being allocated mid-round.
+  const robots = createAgentRobots();
+  scene.add(robots.body, robots.unlit, robots.flame, robots.markers, robots.ring);
+
   function currentPose(): ScenePose {
     return {
       camera: { x: camera.position.x, y: camera.position.y, z: camera.position.z },
@@ -371,6 +393,18 @@ export function createGameScene(container: HTMLElement, options: GameSceneOption
     onClick: () => {
       options.onGateClicked?.();
     },
+    // The robots stand in front of the gate, so they are offered the pointer
+    // first and the nearer of the two wins. The pointer knows them only as
+    // "something selectable at this distance".
+    foreground: () => ({
+      pick: (ndcX: number, ndcY: number) => robots.pick(camera, ndcX, ndcY),
+    }),
+    onForegroundClick: (id: string) => {
+      // Selecting is the scene's own doing — the ring has to appear whether or
+      // not anybody is listening — and then the page is told.
+      robots.select(id);
+      options.onAgentSelected?.(id);
+    },
   });
 
   const framePorts: CameraFramePorts = {
@@ -427,6 +461,10 @@ export function createGameScene(container: HTMLElement, options: GameSceneOption
     // The portal's own clock: seconds since the page opened, wrapped hourly by
     // the maths module. Not `dt`, so a long frame cannot lose it time.
     portal.setElapsedSeconds(nowMs / 1000);
+    // The robots run off the same reading, which is decision 9's one clock:
+    // walking, bobbing, the flame, the marker and the reveal all step together
+    // and a long frame cannot put them out of phase with each other.
+    robots.update(nowMs / 1000);
     // Sets the angle limit, steps the controls, then pulls the focus point
     // back inside — in that order, so nothing renders from outside a limit.
     runCameraFrame(framePorts);
@@ -454,6 +492,14 @@ export function createGameScene(container: HTMLElement, options: GameSceneOption
       pointer.refresh();
     },
 
+    setAgents(agents: readonly AgentSceneState[]): void {
+      robots.setAgents(agents);
+      // The pointer is re-decided for the same reason the gate's state does
+      // it: a robot arriving under or leaving from a resting pointer has to
+      // take or give up the cursor without the pointer moving.
+      pointer.refresh();
+    },
+
     setHoverLight(on: boolean): void {
       hoverOn = on;
     },
@@ -470,6 +516,7 @@ export function createGameScene(container: HTMLElement, options: GameSceneOption
       floor.dispose();
       gate.dispose();
       portal.dispose();
+      robots.dispose();
       renderer.dispose();
       canvas.remove();
     },

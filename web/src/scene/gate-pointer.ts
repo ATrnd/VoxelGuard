@@ -62,6 +62,29 @@ export function rayHitsGate(
 }
 
 /**
+ * How far from the camera a ray meets the gate, or `null` for a miss.
+ *
+ * The same test as {@link rayHitsGate} with the distance kept, so the gate can
+ * be compared with something drawn in front of it rather than merely beaten by
+ * it.
+ */
+export function gateHitDistance(
+  camera: PerspectiveCamera,
+  ndcX: number,
+  ndcY: number,
+  collider: Box3,
+): number | null {
+  const caster = new Raycaster();
+  caster.setFromCamera(new Vector2(ndcX, ndcY), camera);
+
+  const point = caster.ray.intersectBox(collider, new Vector3());
+
+  if (point === null) return null;
+
+  return caster.ray.origin.distanceTo(point);
+}
+
+/**
  * The part of a pointer event this needs: where it is inside the element, in
  * CSS pixels.
  *
@@ -86,6 +109,32 @@ export interface PointerSurface {
   readonly style: { cursor: string };
 }
 
+/**
+ * Something selectable drawn in front of the gate, and how far away it is.
+ *
+ * The distance is what decides, rather than the mere fact of a hit: "a robot
+ * standing in front of the gate receives the pointer before the gate behind
+ * it" is a statement about which is nearer, and the agents' slots being in
+ * front of the portal is a fact about this scene rather than a rule the
+ * arbitration should assume.
+ */
+export interface ForegroundHit {
+  readonly id: string;
+  /** Units from the camera to the hit, so the nearer of two can win. */
+  readonly distance: number;
+}
+
+/**
+ * Whatever is drawn in front of the gate and can be picked.
+ *
+ * Deliberately not "the agents": this module arbitrates a pointer over a
+ * canvas and knows nothing about what a round is or what an agent is. The
+ * robots satisfy this; so does a stub.
+ */
+export interface Foreground {
+  pick(ndcX: number, ndcY: number): ForegroundHit | null;
+}
+
 /** What the pointer needs from the page, so neither a canvas nor a camera is assumed. */
 export interface GatePointerPorts {
   /** The element the controls are on. Listeners go here, and the cursor too. */
@@ -100,6 +149,15 @@ export interface GatePointerPorts {
   onHoverChange(hovered: boolean): void;
   /** Called once per click on a free gate. */
   onClick(): void;
+  /**
+   * Anything selectable in front of the gate, read fresh. Absent while nothing
+   * stands there, which is every scene the gate had to itself.
+   */
+  foreground?: () => Foreground | null;
+  /** Called when the pointer moves onto or off such a thing. */
+  onForegroundHoverChange?: (id: string | null) => void;
+  /** Called once per click on one. */
+  onForegroundClick?: (id: string) => void;
 }
 
 export interface GatePointer {
@@ -122,12 +180,45 @@ export function createGatePointer(ports: GatePointerPorts): GatePointer {
   /** Where a press went down, or null if no button is down. */
   let pressedAt: { readonly x: number; readonly y: number } | null = null;
   let hovering = false;
+  /** Which selectable thing in front is under the pointer, if any. */
+  let foregroundHovered: string | null = null;
 
-  function overGate(x: number, y: number): boolean {
+  /**
+   * What the pointer is over: the nearer of the gate and anything drawn in
+   * front of it. One decision, made once, so hover and click can never
+   * disagree about who won.
+   */
+  function targetAt(x: number, y: number): { gate: boolean; foreground: string | null } {
     const { width, height } = ports.size();
     const ndc = pointerToNdc(x, y, width, height);
 
-    return rayHitsGate(ports.camera, ndc.x, ndc.y, collider);
+    const front = ports.foreground?.()?.pick(ndc.x, ndc.y) ?? null;
+    const gateDistance = gateHitDistance(ports.camera, ndc.x, ndc.y, collider);
+
+    if (front === null) {
+      return { gate: gateDistance !== null, foreground: null };
+    }
+
+    // A miss on the gate leaves the thing in front holding the pointer on its
+    // own; a hit on both goes to whichever is nearer the camera.
+    if (gateDistance === null || front.distance <= gateDistance) {
+      return { gate: false, foreground: front.id };
+    }
+
+    return { gate: true, foreground: null };
+  }
+
+  /**
+   * One cursor, decided from both answers at once.
+   *
+   * The gate's hover light and a robot's pointer cursor are separate
+   * behaviours that share one `style.cursor`, so each writing its own would
+   * let the later call undo the earlier one — moving from the gate onto a
+   * robot would set `pointer` and then immediately clear it. The cursor is
+   * therefore derived here, after both have been decided, and nowhere else.
+   */
+  function applyCursor(): void {
+    ports.element.style.cursor = hovering || foregroundHovered !== null ? 'pointer' : '';
   }
 
   function applyHover(next: boolean): void {
@@ -136,19 +227,34 @@ export function createGatePointer(ports: GatePointerPorts): GatePointer {
     }
 
     hovering = next;
-    // The cursor and the light move together, by the same rule: over the gate
-    // and the gate free.
-    ports.element.style.cursor = next ? 'pointer' : '';
     ports.onHoverChange(next);
+  }
+
+  /** A pointer cursor, and no highlight on the thing itself (decision 6). */
+  function applyForegroundHover(next: string | null): void {
+    if (next === foregroundHovered) {
+      return;
+    }
+
+    foregroundHovered = next;
+    ports.onForegroundHoverChange?.(next);
   }
 
   function decide(): void {
     if (last === null) {
+      applyForegroundHover(null);
       applyHover(false);
+      applyCursor();
       return;
     }
 
-    applyHover(ports.state() === 'free' && overGate(last.x, last.y));
+    const target = targetAt(last.x, last.y);
+
+    // The thing in front first: a robot under the pointer takes it whatever
+    // the gate is doing, and a busy gate does not stop a robot being hovered.
+    applyForegroundHover(target.foreground);
+    applyHover(ports.state() === 'free' && target.gate);
+    applyCursor();
   }
 
   const onPointerMove = (event: GatePointerPlace): void => {
@@ -178,13 +284,23 @@ export function createGatePointer(ports: GatePointerPorts): GatePointer {
       return;
     }
 
+    const target = targetAt(event.offsetX, event.offsetY);
+
+    // Something in front of the gate takes the click, and takes it whatever
+    // the gate's state is: an agent is selectable during a round, which is
+    // exactly when the gate is busy.
+    if (target.foreground !== null) {
+      ports.onForegroundClick?.(target.foreground);
+      return;
+    }
+
     // A busy gate reports nothing at all. The "gate is busy" message belongs
     // to a later change.
     if (ports.state() !== 'free') {
       return;
     }
 
-    if (overGate(event.offsetX, event.offsetY)) {
+    if (target.gate) {
       ports.onClick();
     }
   };

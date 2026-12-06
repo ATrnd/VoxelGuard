@@ -32,55 +32,55 @@ commit and a push, then a stop for the go-ahead.
 
 ## 2. The cast
 
-- [ ] 2.1 Add the plain agent view state to `web/src/game/cast.ts` — id, slot,
+- [x] 2.1 Add the plain agent view state to `web/src/game/cast.ts` — id, slot,
       claimed, stage and verdict — and verify a test shows the eight states the
       brief names are all reachable and that `dismissed` is an agent no longer
       in the list
-- [ ] 2.2 Add the look table to `cast.ts`, deriving look and marker colour from
+- [x] 2.2 Add the look table to `cast.ts`, deriving look and marker colour from
       claim, stage and verdict, and verify tests cover pass → verified + gold,
       a failed claim → villain + red, a failed claim-of-nothing → unverified +
       red, and unavailable → unchanged + silver
-- [ ] 2.3 Verify by test that the look is chosen with no role read, passed or
+- [x] 2.3 Verify by test that the look is chosen with no role read, passed or
       reported, and that for any two true roles the pre-verdict look, face,
       lights, flame colours, marker colour and walk timing are equal
-- [ ] 2.4 Build the cast of three in `cast.ts`, one agent claiming nothing, one
+- [x] 2.4 Build the cast of three in `cast.ts`, one agent claiming nothing, one
       legitimate and one disguised, sizing it from
       `MARKET_DATA_REPORT_AGENT_COUNT`, and verify a test fails if that size is
       written out beside the count instead of read from it — discharging the
       obligation at `web/src/game/services.ts:49`
-- [ ] 2.5 Shuffle slot assignment per round, seeded, and verify tests show the
+- [x] 2.5 Shuffle slot assignment per round, seeded, and verify tests show the
       shuffle is independent of role and that over many seeded rounds every
       role lands in every slot
-- [ ] 2.6 Reject a cast that is not one of each kind, and verify a test shows two
+- [x] 2.6 Reject a cast that is not one of each kind, and verify a test shows two
       of a kind or a kind missing cannot be formed
 
 ## 3. The robots in the scene
 
-- [ ] 3.1 Add `web/src/scene/agent-robots.ts` drawing the 2,212 visible voxels as
+- [x] 3.1 Add `web/src/scene/agent-robots.ts` drawing the 2,212 visible voxels as
       one instanced body mesh plus one unlit mesh for the light voxels and
       glowing face cells, and verify the robot's shape by hand against
       `05-robot-front.png` and `05-robot-side.png` in task 4.4
-- [ ] 3.2 Recolour per instance on the one geometry for the three looks, keeping
+- [x] 3.2 Recolour per instance on the one geometry for the three looks, keeping
       no second robot, and verify a source test reads the drawing code as text
       and fails on any colour it writes out itself
-- [ ] 3.3 Draw the flame as 57 unlit cubes updated per frame from the shared
+- [x] 3.3 Draw the flame as 57 unlit cubes updated per frame from the shared
       clock with the seed fixed per slot, and verify a source test shows every
       flame value comes from `agent-maths.ts`
-- [ ] 3.4 Draw the marker as one instanced mesh of 5 cubes and the selection ring
+- [x] 3.4 Draw the marker as one instanced mesh of 5 cubes and the selection ring
       on the floor following x and z but not the bob, and verify a source test
       shows both read their numbers from `agent-maths.ts`
-- [ ] 3.5 Drive walking, bobbing, the marker and the reveal from one clock, the
+- [x] 3.5 Drive walking, bobbing, the marker and the reveal from one clock, the
       reveal landing on the next frame, and verify a test shows no intermediate
       look between the unverified look and a verdict look
-- [ ] 3.6 Give the scene handle `setAgents` and `onAgentSelected` taking and
+- [x] 3.6 Give the scene handle `setAgents` and `onAgentSelected` taking and
       returning only plain values, and verify the existing lint boundary still
       passes and a test shows no type from the rendering library crosses the
       handle and the scene reads no service
-- [ ] 3.7 Hit-test the robot's visible voxels, its flame and its marker, with
+- [x] 3.7 Hit-test the robot's visible voxels, its flame and its marker, with
       hidden things never catching the pointer, and verify tests pin the 6 CSS
       pixel click threshold, selection only while selectable, and the cursor
       reset when a hovered robot disappears
-- [ ] 3.8 Give robots pointer priority over the gate in `gate-pointer.ts`, and
+- [x] 3.8 Give robots pointer priority over the gate in `gate-pointer.ts`, and
       verify tests show a click on a robot drawn over the gate reports the agent
       and no "gate clicked", and that the gate's hover light stays out behind a
       robot

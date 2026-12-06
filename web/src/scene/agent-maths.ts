@@ -223,6 +223,16 @@ export function bobUnits(seconds: number, slotXVoxels: number): number {
   return BOB_AMPLITUDE_UNITS * Math.sin(BOB_RATE * seconds + slotXVoxels);
 }
 
+/**
+ * A slot's x in voxels, which is the bob's phase for the robot standing there.
+ *
+ * A convenience over {@link SLOTS_VOXELS} so the drawing code never has to
+ * index the slots itself — and so a slot's x is never written out beside it.
+ */
+export function slotXVoxels(slot: number): number {
+  return SLOTS_VOXELS[slot]?.[0] ?? SPAWN_VOXELS[0];
+}
+
 // ---------------------------------------------------------------------------
 // The flame
 // ---------------------------------------------------------------------------
