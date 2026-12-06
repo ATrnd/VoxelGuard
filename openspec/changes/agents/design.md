@@ -138,18 +138,15 @@ Two gaps, neither blocking this change:
   flame is the only per-frame write; if it costs too much, the fallback is one
   shared flame animation phase-shifted per slot, which the fixed seed already
   makes equivalent in shape. Measured in the by-hand check, not guessed.
-- **The brief names four images that are not in the tree**:
-  `05-before-verdict-stranger`, `05-verdict-villain-caught`,
-  `05-verdict-stranger-failed` and `05-front-pose`. Two of them are cited by
-  scenarios in the `agents` spec. The scenarios stand as written — they describe
-  a look the tests pin — but the by-hand comparison against those two images
-  cannot be done until they land, and that is recorded as owed rather than
-  worked around.
-- **The brief's decision 4 ends mid-sentence** — "its other slots stay unused.)"
-  with an unmatched bracket, after the three slots are given in full. The three
-  slots and the shuffle are unambiguous, so the build uses them as written and
-  nothing is invented to fill the gap; the dangling clause is reported to the
-  owner rather than guessed at.
+- **The four images the brief names arrived late**, from Machine B on
+  2026-12-06: `05-before-verdict-stranger`, `05-verdict-villain-caught`,
+  `05-verdict-stranger-failed` and `05-front-pose`. Two are cited by scenarios
+  in the `agents` spec, so the verdict comparison is part of the by-hand check
+  rather than owed after it.
+- **Decision 4 is complete as written** (confirmed by the owner 2026-12-06): the
+  bracket closes after "stay unused.", the three slots are the first row in
+  front of the portal and the grid's other slots stay unused. Nothing is
+  missing and nothing is inferred.
 - **Pointer priority touches a tested guarantee.** `game-scene`'s "The whole
   gate is the target" is checked against a box that is never drawn, and that box
   now has robots in front of it. The delta adds the occlusion case rather than

@@ -1,0 +1,93 @@
+{
+  "description": "Quest marker ('!') above an agent robot, and the selection ring at its feet.",
+  "units": "Orbit voxels; 1 voxel = 0.16 scene units (scene units given in brackets in the notes)",
+  "axes": "robot frame: y up, origin on the ground under the robot, +z = the robot's front. The marker spins about y, so x/z facing does not matter",
+  "marker": {
+    "note": "5 cubes of 3.875 voxels (0.62 units), unlit, not tone mapped, one colour. Rest height of the group 60 voxels (9.6 units); animation: y += 0.25 units * sin(2.2 t), rotation.y = 0.9 t (t in seconds, same phase for every marker). Rides on the robot's own bob",
+    "colors": {
+      "gold": "#f2c94c",
+      "silver": "#c0c7d0",
+      "red": "#ff5a5a"
+    },
+    "colorRule": "red if the disguise dropped or verification failed; otherwise gold if the agent claims the verified look, else silver",
+    "hiddenWhen": [
+      "paying",
+      "settled",
+      "dismissed"
+    ],
+    "cubeCount": 5,
+    "boundingBox": {
+      "min": [
+        -1.9375,
+        58.0625,
+        -1.9375
+      ],
+      "max": [
+        1.9375,
+        82.8625,
+        1.9375
+      ]
+    },
+    "cubes": [
+      {
+        "position": [
+          0,
+          68.37,
+          0
+        ],
+        "size": 3.875,
+        "cell": 2,
+        "part": "stem"
+      },
+      {
+        "position": [
+          0,
+          72.555,
+          0
+        ],
+        "size": 3.875,
+        "cell": 3,
+        "part": "stem"
+      },
+      {
+        "position": [
+          0,
+          76.74,
+          0
+        ],
+        "size": 3.875,
+        "cell": 4,
+        "part": "stem"
+      },
+      {
+        "position": [
+          0,
+          80.925,
+          0
+        ],
+        "size": 3.875,
+        "cell": 5,
+        "part": "stem"
+      },
+      {
+        "position": [
+          0,
+          60.0,
+          0
+        ],
+        "size": 3.875,
+        "cell": 0,
+        "part": "dot"
+      }
+    ]
+  },
+  "ring": {
+    "note": "flat ring on the ground under the selected robot; unlit, not tone mapped, colour #3ee07a at opacity 0.85; 40 segments; rides on the robot's bob (no animation of its own)",
+    "innerRadius": 13.75,
+    "outerRadius": 16.25,
+    "y": 0.1875,
+    "segments": 40,
+    "color": "#3ee07a",
+    "opacity": 0.85
+  }
+}

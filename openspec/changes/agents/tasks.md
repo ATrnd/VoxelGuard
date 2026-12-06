@@ -6,26 +6,26 @@ commit and a push, then a stop for the go-ahead.
 
 ## 1. The data and the numbers
 
-- [ ] 1.1 Copy `docs/visual-spec/data/05-robot.json` and `05-quest-marker.json`
+- [x] 1.1 Copy `docs/visual-spec/data/05-robot.json` and `05-quest-marker.json`
       into `web/src/assets/` as `robot.json` and `quest-marker.json`, and verify
       a test reads each copy and its source as text and fails on any difference,
       as `torii-boxes.test.ts` already does for the gate
-- [ ] 1.2 Add `web/src/assets/agent-model.ts`, validating both copies once into a
+- [x] 1.2 Add `web/src/assets/agent-model.ts`, validating both copies once into a
       frozen narrow type and throwing on mismatch, and verify tests pin 7,224
       voxels, 2,212 visible, 18 lights, the body bounding box, the role counts
       and the face cell counts 9 / 9 / 13
-- [ ] 1.3 Add `web/src/scene/agent-maths.ts` (importing no three) holding the
+- [x] 1.3 Add `web/src/scene/agent-maths.ts` (importing no three) holding the
       three palettes, and verify a test checks every hex per role for
       unverified, verified and villain, plus the face and light rule per look
-- [ ] 1.4 Add the flame to `agent-maths.ts` — the 57 cells over 5 levels, the
+- [x] 1.4 Add the flame to `agent-maths.ts` — the 57 cells over 5 levels, the
       mount, and `n`, `out`, `heat`, `k`, `w` and the colour mix — and verify
       tests pin the cell count and push order, the mount factors, and `k`, `w`
       and `heat` at a fixed `t` and seed
-- [ ] 1.5 Add the motion to `agent-maths.ts` — ease-out cubic, the walk-in per
+- [x] 1.5 Add the motion to `agent-maths.ts` — ease-out cubic, the walk-in per
       slot, the leave, the bob and the hidden-at-the-portal threshold — and
       verify tests pin each one and that a robot still walking in turns back
       from where it is
-- [ ] 1.6 Add the marker and ring to `agent-maths.ts` — the 5 cubes, their pitch
+- [x] 1.6 Add the marker and ring to `agent-maths.ts` — the 5 cubes, their pitch
       and base, the marker's bob and spin, the colour per state and the ring's
       radii, segments, colour, opacity and height — and verify tests pin them
       and that the marker is hidden while paying, settled and dismissed
@@ -109,8 +109,6 @@ commit and a push, then a stop for the go-ahead.
 - Record as owed: the per-agent paying gap in `round-runtime`'s "What is in
   flight is visible without being part of the game", for the change that wires
   payment.
-- Record as owed: the by-hand comparison against `05-verdict-villain-caught.png`
-  and `05-verdict-stranger-failed.png`, which are not in the tree yet.
-- Report to the owner: decision 4's truncated clause ("its other slots stay
-  unused.)"), and the four images the brief names that are missing.
+- The four screenshots the brief names arrived from Machine B on 2026-12-06, so
+  the verdict comparison is no longer owed; it is part of the by-hand check.
 - Archive the change once the by-hand check and the review are done.
