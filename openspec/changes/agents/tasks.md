@@ -87,20 +87,20 @@ commit and a push, then a stop for the go-ahead.
 
 ## 4. The wiring and the check
 
-- [ ] 4.1 Wire the service window's "service chosen" in `web/src/game-page.ts` to
+- [x] 4.1 Wire the service window's "service chosen" in `web/src/game-page.ts` to
       request a round and hand the round's cast to the scene as the agents
       arrive, and verify a test shows choosing the market data report starts a
       round whose cast is three
-- [ ] 4.2 Log "agent selected" with the agent's id in `game-page.ts`, and verify
+- [x] 4.2 Log "agent selected" with the agent's id in `game-page.ts`, and verify
       a test shows the id reaches the log and that nothing else consumes it yet
-- [ ] 4.3 Glide all robots back into the portal when the round resets, and the
+- [x] 4.3 Glide all robots back into the portal when the round resets, and the
       one agent the player sends away, and verify tests pin both against the
       leave timing in `agent-maths.ts`
 - [ ] 4.4 Run the brief's "How to check the rebuild" by hand at 1440 × 900,
       pixel ratio 1, from the front start pose — stepping out, sameness over two
       or three rounds, the marker, select and hover, and leaving — and record
       what it cleared and what it left in `docs/handoff/obligations.md`
-- [ ] 4.5 Remove "the agents' starting look" from the open decisions in
+- [x] 4.5 Remove "the agents' starting look" from the open decisions in
       `openspec/config.yaml`, settled by the brief's decision 1, and verify
       `npm run check` passes and `openspec validate agents --strict` is clean
 
@@ -109,6 +109,20 @@ commit and a push, then a stop for the go-ahead.
 - Record as owed: the per-agent paying gap in `round-runtime`'s "What is in
   flight is visible without being part of the game", for the change that wires
   payment.
+- Record as owed: by-hand step 5, the robots leaving. Nothing on the page can
+  finish a round yet — the steps past choosing a service are verification and
+  payment — so `runtime.endRound()` is wired to the runtime's own finished
+  phase and reached by test, not by hand. It joins the by-hand check of the
+  change that wires payment.
+- Record as owed: the verdict looks by hand. The same reason — a verdict needs
+  a verification — so verified, villain and the red markers are proven by test
+  here and compared against `05-verdict-villain-caught.png` and
+  `05-verdict-stranger-failed.png` then.
+- Settled on the way through: "how the villain's credentials are broken" moved
+  from `openspec/config.yaml`'s open list to its decided list, because
+  promoting token 1484 into the player-facing game is what answers it. The
+  open list is now empty.
 - The four screenshots the brief names arrived from Machine B on 2026-12-06, so
-  the verdict comparison is no longer owed; it is part of the by-hand check.
+  the verdict comparison is no longer waiting on an image — only on a
+  verification, as recorded above.
 - Archive the change once the by-hand check and the review are done.

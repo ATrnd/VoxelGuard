@@ -12,6 +12,7 @@
  */
 
 import {
+  CLAIMED_TOKENS as GAME_CLAIMED_TOKENS,
   toAgentId,
   toAgentTokenId,
   toAmount,
@@ -27,6 +28,7 @@ import { createWalletPort, type WalletPort } from '../services/wallet';
 import { createDeliveryPort } from '../services/delivery';
 import { createPaymentPort } from '../services/payment';
 import { createOrderRefs, type NewOrderRef } from '../services/order-ref';
+import { PAYMENT_TIMEOUT_MS, SERVER_TIMEOUT_MS, serverUrl } from '../services/server-url';
 import {
   createAnchorAsk,
   createLogReader,
@@ -136,34 +138,6 @@ export function defaultCast(): Cast {
   };
 }
 
-/**
- * Where the server is, and how long to wait for it.
- *
- * `127.0.0.1` rather than `localhost` because that is the address the server
- * binds to, and on some machines they resolve differently. The dev server is
- * pinned to port 5173 so this keeps agreeing with the server's one allowed
- * origin — see `web/vite.config.ts`.
- */
-const DEFAULT_SERVER_URL = 'http://127.0.0.1:8787';
-
-/** Long enough for a badge check, which fetches a card over the internet. */
-const SERVER_TIMEOUT_MS = 20000;
-
-/**
- * Longer still for a payment.
- *
- * A payment verifies the agent again, reads a balance, submits a transaction
- * and then waits for the chain to finalise it. The server has its own bounded
- * deadline for all of that; this only has to outlast it, so the browser hears
- * the answer rather than giving up first.
- */
-const PAYMENT_TIMEOUT_MS = 120000;
-
-function serverUrl(): string {
-  const configured: unknown = import.meta.env.VITE_SERVER_URL;
-  return typeof configured === 'string' && configured !== '' ? configured : DEFAULT_SERVER_URL;
-}
-
 /** The stand-ins' word for what the harness calls `outage`. */
 function toFakeRole(role: CastRole): FakeAgentRole {
   return role === 'outage' ? 'unreachable' : role;
@@ -194,13 +168,17 @@ function toFakeRole(role: CastRole): FakeAgentRole {
  * outage, stop the server.
  */
 const CLAIMED_TOKENS: { readonly [role in CastRole]: string | null } = {
-  // Token 1309, the legit merchant. Its badge is valid.
-  legit: 'JyP9USAPxy4jtXQMrtKT9',
-  // Token 1484, permanently broken: its card no longer hashes to the chain.
-  villain: 'JyP9XjhfyVMA6MyyU4S8Y',
-  // No on-chain record at all, which decides the matter by itself.
-  stranger: null,
-  // Well-formed enough to be sent, invalid enough that no verdict comes back.
+  // The three the player-facing game uses, read from the game layer rather
+  // than kept here: they moved to `game/cast-identities.ts` when the robots
+  // gave the real page a cast, and two copies of a token address is exactly
+  // the drift worth avoiding. The names differ because this harness names
+  // roles and the game names what the player can see.
+  legit: GAME_CLAIMED_TOKENS.legit,
+  villain: GAME_CLAIMED_TOKENS.disguised,
+  stranger: GAME_CLAIMED_TOKENS['claims-nothing'],
+  // Dev-only, and the one deliberately synthetic address here: well-formed
+  // enough to be sent, invalid enough that no verdict comes back. The real
+  // game has no such agent, which is why this stays in the harness.
   outage: 'JyP9ZZZZZZZZZZZZZZZZZ',
 };
 

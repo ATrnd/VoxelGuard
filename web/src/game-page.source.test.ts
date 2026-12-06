@@ -88,14 +88,89 @@ describe('game-page.ts', () => {
     expect(source).toContain("scene.setGateState('free')");
   });
 
-  it('only logs the two events, and takes their words from the window’s module', async () => {
+  it('takes the window’s words from the window’s own module', async () => {
     const source = await readFile(`${WEB}src/game-page.ts`, 'utf8');
 
-    // Decision 10: the round flow, the caption bar and the activity log are all
-    // someone else's change. Nothing here may start a round.
+    // So the caption-bar change inherits the wording rather than inventing it
+    // twice. The assertion that nothing here may start a round was true until
+    // the robots arrived; starting one is now this file's job, and what that
+    // looks like is asserted below instead.
     expect(source).toContain('MESSAGES.chose(name)');
     expect(source).toContain('MESSAGES.notAvailable(name)');
-    expect(source).not.toContain("setGateState('round-running')");
+  });
+
+  it('starts a round through the runtime when a service is chosen', async () => {
+    const source = await readFile(`${WEB}src/game-page.ts`, 'utf8');
+
+    // The brief: agents appear when a service is chosen, using the game's
+    // existing round runtime for the cast and its arrival. So the page asks
+    // the runtime rather than keeping a round of its own.
+    expect(source).toContain('createRoundRuntime');
+    expect(source).toContain('runtime.requestRound()');
+    expect(source).toContain('runtime.chooseService(id)');
+    expect(source).toContain('runtime.agentArrives(agent)');
+    // Amber means a round is running, which this page now has.
+    expect(source).toContain("scene.setGateState('round-running')");
+  });
+
+  it('reads the cast size from the service rather than naming it', async () => {
+    const source = await readFile(`${WEB}src/game-page.ts`, 'utf8');
+
+    // `buildCastPlan` sizes itself from the service it is given and throws if
+    // the service and the kinds disagree, so the window's promise and the
+    // number of robots cannot drift apart. A count typed here would be the
+    // third copy the obligation at `services.ts:49` warns about.
+    expect(source).toContain('buildCastPlan(service');
+    expect(source).toContain('findService(id)');
+    expect(source).not.toContain('MARKET_DATA_REPORT_AGENT_COUNT');
+    expect(source).not.toMatch(/agentCount\s*[:=]\s*\d/);
+  });
+
+  it('hands the cast over as plain values, deciding no look of its own', async () => {
+    const source = await readFile(`${WEB}src/game-page.ts`, 'utf8');
+
+    // The look comes from `appearanceOf`, in `game`, so the table that decides
+    // it exists once. A hex or a look name here would be a second opinion.
+    expect(source).toContain('appearanceOf(view)');
+    expect(source).toContain('scene.setAgents(');
+    for (const forbidden of ['#b9bcc0', '#2667ff', '#f2c94c', "'villain'", "'verified'"]) {
+      expect(source, `game-page.ts must not decide ${forbidden}`).not.toContain(forbidden);
+    }
+  });
+
+  it('logs the selected agent and consumes it no further', async () => {
+    const source = await readFile(`${WEB}src/game-page.ts`, 'utf8');
+
+    // Spec 07 is the agent card. Until then the id is logged, and nothing on
+    // this page reads it.
+    expect(source).toContain('onAgentSelected');
+    expect(source).toContain('agent selected');
+  });
+
+  it('sends the robots home because the round ended, not because it decided to', async () => {
+    const source = await readFile(`${WEB}src/game-page.ts`, 'utf8');
+
+    // Read from the runtime's own phase. Nothing on this page can finish a
+    // round yet — the steps past choosing a service are verification and
+    // payment — so this is the wiring, in place and waiting.
+    expect(source).toContain('ROUND_FINISHED');
+    expect(source).toContain('runtime.subscribe');
+    expect(source).toContain('sendEveryoneHome');
+  });
+
+  it('builds the real ports, with no stand-in on the player’s path', async () => {
+    const source = await readFile(`${WEB}src/game-page.ts`, 'utf8');
+
+    // "Design for features, not for the demo: no demo-only screens or code
+    // paths." The runtime needs four ports; these are the real ones, and the
+    // server address comes from the one module that reads the environment.
+    expect(source).toContain('createVerificationPort');
+    expect(source).toContain('createPaymentPort');
+    expect(source).toContain('createDeliveryPort');
+    expect(source).toContain('createOrderRefs()');
+    expect(source).toContain('serverUrl()');
+    expect(source).not.toContain('fake');
+    expect(source).not.toContain('127.0.0.1');
   });
 
   it('is the only file where the view and the window meet', async () => {

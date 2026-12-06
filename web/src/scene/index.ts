@@ -12,3 +12,8 @@ export type { GameScene, GameSceneOptions, ScenePoint, ScenePose } from './game-
 // The gate's state, which is three strings. The page needs the name to say
 // which one it means; it needs nothing else about the gate.
 export type { GateState } from './gate-maths';
+// One agent as the scene draws it: an id, a slot, a look, a marker colour and
+// two booleans. Plain values throughout, so the page can hand a cast over
+// without meeting three — and the look arrives already decided, because what a
+// verdict means is the game's business and drawing it is this layer's.
+export type { AgentSceneState } from './agent-robots';

@@ -68,13 +68,22 @@ context: |
     change at a time.
 
   ## Open decisions — never guessed in code or specs
-  - How the villain's credentials are broken.
-  - The agents' starting look (neutral or player theme) — open here, and
-    settled by `docs/visual-spec/` rather than in this repo. Naming that source
-    is the only part decided; until the brief that covers the agents lands,
-    the look stays unguessed.
+  - None open.
 
   ## Decided — reasoning in `docs/handoff/decisions.md`
+  - How the villain's credentials are broken: it claims token 1484, whose card
+    no longer hashes to the chain, so the badge check fails however convincing
+    the disguise. A real testnet token, verified against the live registry —
+    the chain decides, not a flag in the browser. This was already the choice
+    the moment 1484 was picked for the harness; it became the game's answer on
+    2026-12-06, when the agent robots gave the player-facing page a cast and
+    the identity moved to `web/src/game/cast-identities.ts`.
+  - The agents' starting look: every agent arrives in the same unverified
+    look — the stranger palette, the neutral face, lights grey and not
+    glowing, the pale flame and a silver marker — and nothing about the model,
+    face, lights, flame, marker, slot or timing depends on its true role
+    before its verification finishes. Settled by
+    `docs/visual-spec/05-robots.md` decision 1, approved 2026-12-06.
   - Paid agents do not leave by themselves. An agent stays until the player
     presses "Send away"; the order continues in the background either way and
     the report lands in the delivery panel regardless, so sending an agent away
