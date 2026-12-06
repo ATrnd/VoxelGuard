@@ -326,7 +326,8 @@ next change to need this.
 is a silent no-op.** It prints "Nothing to validate" and exits **0**, so any
 script or habit relying on that form validates nothing and passes. Use
 `--all --strict`, or `--specs --strict` and `--changes --strict`. The archive
-above was verified with `--all --strict`: 23 passed, 0 failed.
+above was verified with `--all --strict`: 23 passed, 0 failed **at the time** —
+the count is 24 now that `service-window` has landed.
 
 Three findings from the installed three@0.187 are recorded in the change's
 `design.md`: `colorspace_fragment` still exists and still works for a
@@ -362,16 +363,19 @@ eight pillar lights at exactly #3ee07a, the portal wall flowing in two fold
 layers over a vertical ramp, and hover and click over the whole gate. The
 section above is the by-hand record.
 
-**A player now sees the gate standing on the lit floor, and nothing else, and
-that is correct.** The robots, the service window and every panel — the roadmap
-bar included — are out of all three briefs' scope and each wait for a brief of
-their own. A click on the gate logs "gate clicked" and opens nothing, by
-decision 6: there is no placeholder interface.
+**A player sees the gate standing on the lit floor, and clicking it opens the
+service window.** That last part arrived with `service-window` on 2026-12-06;
+this section's own decision 6 — a click logs "gate clicked" and opens nothing,
+because there is no placeholder interface — held until the brief for the window
+landed, and is the reason the window waited for one. The robots and every panel,
+the roadmap bar included, are still out of all four briefs' scope and each wait
+for a brief of their own.
 
-**The pose a player first sees is about to change.** `start-pose` makes it a
+**The pose a player first sees changed on 2026-12-05.** `start-pose` made it a
 front view, camera (0, 17.5, 123) looking at (0, 32, 8.5) — so the numbers below
-and the brief's screenshots describe the pose the game opened on **until**
-that change. `handoff/decisions.md` has the reasoning.
+and the brief's screenshots describe the pose the game opened on **until** that
+change, and not what it opens on today. `handoff/decisions.md` has the
+reasoning.
 
 **What the by-hand check settled**: flat #14171f with no scroll bars and no
 error from our own code, the start pose exact to the brief's own numbers
@@ -393,8 +397,10 @@ rendered and reported from just outside the limit — y 67.5 against 67.2, a pan
 radius of 60.1 against 60 — and snapped back a frame later. The frame is now a
 named function over a small port, with the angle limit set before the
 controls' step and the focus point pulled back after it, and seven tests hold
-the order and all three observed overshoots. The corrected numbers have not
-been watched in a browser yet.
+the order and all three observed overshoots. **The corrected numbers have since
+been watched**, during `start-pose`'s round on 2026-12-05: at the edge of the
+pan circle the logged pose never went past a limit, and the look-up limit
+stopped the camera dead with no bounce.
 
 The page is `game.html`; the root URL still opens the ordinary page and the
 harness still lives behind `?dev-round`. **Before the video that has to swap
@@ -455,10 +461,10 @@ findings and one refusal.
 
 **29 archived**, in `openspec/changes/archive/` — the dated directories there
 are the record of what was built and why. The most recent is
-`2026-12-06-service-window`, the first player-facing interface; the four before
+`2026-12-06-service-window`, the first player-facing interface; the five before
 it are all 2026-12-05: `start-pose`, `game-torii`, `game-grid`, `game-scene`
-and, before them,
-`age-anchor-visibility`, server-only and spending nothing: the
+and `age-anchor-visibility`, the last of those server-only and spending
+nothing: the
 labelled line, the server's own index of the audit anchors it submits, and the
 pre-flight that lists them and resolves one by hand. Before it,
 `2026-12-04-age-proof-browser` brought the age check's browser half and the new
@@ -536,7 +542,7 @@ Its text is held by test and the real path runs the identical code, but an age
 check that anchors costs ~8.85 CCD and this change spent nothing. It will be
 observed during the video recording, which includes a real pass anyway.
 
-After `game-torii`, `handoff/next.md` has the order.
+After `service-window`, `handoff/next.md` has the order.
 
 Its by-hand round on 2026-12-02 is the shortest evidence in this file and the
 most pointed: **the first and only Pay press went through.** Order

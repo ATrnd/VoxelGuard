@@ -1,5 +1,9 @@
 # The next changes, in order
 
+**Nothing is active.** The most recent change is `service-window`, archived on
+2026-12-06 as the 29th; `openspec/changes/` holds only `archive/`. Every section
+below is labelled with where it stands.
+
 ## 1. Age verification
 
 A real unlock gating other, locked features. **Planned and split in two**; the

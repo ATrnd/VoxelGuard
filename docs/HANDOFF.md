@@ -13,9 +13,10 @@ listing what is sold at the price and agent count the game's own data states.
 
 ## The active change
 
-**None.** `service-window` was built, checked by hand and archived on
-2026-12-06; `game-torii` and `start-pose` on 2026-12-05. `handoff/next.md` has
-what comes next, in order.
+**None.** `service-window` was built, checked by hand and archived on 2026-12-06
+as the **29th** archived change; `game-torii` and `start-pose` on 2026-12-05.
+`openspec/changes/` holds only `archive/`. `handoff/next.md` has what comes
+next, in order.
 
 **`service-window`** built the modal the gate opens from
 `docs/visual-spec/03b-service-window.md`: four cards, the three ways of closing,
