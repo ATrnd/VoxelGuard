@@ -12,19 +12,20 @@
  * See openspec/specs/fake-services.
  */
 
-import type {
-  Agent,
-  AgentId,
-  Amount,
-  DeliveryPort,
-  DeliveryResult,
-  LegitAgent,
-  OrderRef,
-  PaymentPort,
-  PaymentResult,
-  VerificationCheck,
-  VerificationPort,
-  VerificationResult,
+import {
+  toRegistryTokenId,
+  type Agent,
+  type AgentId,
+  type Amount,
+  type DeliveryPort,
+  type DeliveryResult,
+  type LegitAgent,
+  type OrderRef,
+  type PaymentPort,
+  type PaymentResult,
+  type VerificationCheck,
+  type VerificationPort,
+  type VerificationResult,
 } from '../game/index';
 
 /** Unique marker proving the stand-ins never reach a production build. */
@@ -146,11 +147,27 @@ function checksWith(failing: { readonly [name: string]: boolean }): Verification
   return CHECK_NAMES.map((name) => ({ name, passed: failing[name] ?? true }));
 }
 
+/**
+ * The token id a stand-in verdict names its agent with.
+ *
+ * Deliberately **not** the real 1309 or 1484: a stand-in that answers with the
+ * real registry's ids invites a reader to trust the number, and this module
+ * exists to be obviously deterministic rather than convincing. What matters to
+ * anything downstream is only that a verdict names somebody and an unconfirmed
+ * claim names nobody, and both of those are what this reproduces.
+ */
+const STAND_IN_TOKEN_IDS = {
+  legit: toRegistryTokenId('900001'),
+  villain: toRegistryTokenId('900002'),
+} as const;
+
 /** No such agent on chain: nothing after the lookup could be examined. */
 function notFound(): VerificationResult {
   return {
     outcome: 'failed',
     role: 'stranger',
+    // Nobody confirmed, so nobody is named.
+    tokenId: null,
     checks: [
       { name: 'on_chain_agent_found', passed: false },
       ...CHECK_NAMES.slice(1).map((name) => ({ name, passed: false })),
@@ -224,6 +241,7 @@ export function createFakeServices(
           return {
             outcome: 'passed',
             role: 'legit',
+            tokenId: STAND_IN_TOKEN_IDS.legit,
             checks: checksWith({}),
             issues: [],
           };
@@ -231,6 +249,9 @@ export function createFakeServices(
           return {
             outcome: 'failed',
             role: 'villain',
+            // Found on chain, so it is named — a caught disguise still has an
+            // identity, which is the whole point of catching it.
+            tokenId: STAND_IN_TOKEN_IDS.villain,
             // Mirrors the real registry's broken-badge case: found and active,
             // but the card no longer hashes to what was recorded on chain.
             checks: checksWith({ hash_matches_on_chain: false }),

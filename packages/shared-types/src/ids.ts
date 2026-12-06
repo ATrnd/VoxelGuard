@@ -16,3 +16,17 @@ import type { Branded } from './branded.js';
  * game's. `null` elsewhere means an agent claims no on-chain record at all.
  */
 export type AgentTokenId = Branded<string, 'AgentTokenId'>;
+
+/**
+ * The agent registry's own numeric token id, as text.
+ *
+ * **A different identifier from {@link AgentTokenId}, not a second spelling of
+ * it.** An agent claims a base58 token *address*; the registry answers about it
+ * with a decimal id (`1309`), which is what `get_agent_wallet` is keyed by and
+ * what a verdict names the agent with. Branded apart because the two are both
+ * opaque strings about the same agent, which is exactly the pair a reader would
+ * otherwise pass in the wrong order.
+ *
+ * Only ever the registry's answer. Nothing narrows a claim into this type.
+ */
+export type RegistryTokenId = Branded<string, 'RegistryTokenId'>;

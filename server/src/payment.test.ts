@@ -12,7 +12,7 @@
  */
 
 import type { PaymentOutcome, PaymentRequest } from '@voxel-guard/shared-types';
-import type { VerificationResult } from '@voxel-guard/shared-types';
+import type { RegistryTokenId, VerificationResult } from '@voxel-guard/shared-types';
 
 import { describe, expect, it } from 'vitest';
 
@@ -33,7 +33,16 @@ const PAYEE = '3X1KoThneXvcquLG34ywC6jXDx9KNcVmyUSNiD4sQTYXauC5Y1';
 const PLAYER = '4JPYw1tFceEy9WbkstsKgKFLJhThnhUvfAK8azupgCBkXTrCsG';
 const TRANSACTION = 'a'.repeat(64);
 
-const LEGIT: VerificationResult = { outcome: 'passed', role: 'legit', checks: [], issues: [] };
+const LEGIT_TOKEN_ID = '1309' as RegistryTokenId;
+const VILLAIN_TOKEN_ID = '1484' as RegistryTokenId;
+
+const LEGIT: VerificationResult = {
+  outcome: 'passed',
+  role: 'legit',
+  tokenId: LEGIT_TOKEN_ID,
+  checks: [],
+  issues: [],
+};
 
 const REQUEST: PaymentRequest = {
   order: 'order-1',
@@ -60,7 +69,8 @@ function parts(
 
   const badges: BadgeCheck = {
     check: () => Promise.resolve(LEGIT),
-    establish: (): Promise<EstablishedBadge> => Promise.resolve({ result: LEGIT, tokenId: '1309' }),
+    establish: (): Promise<EstablishedBadge> =>
+      Promise.resolve({ result: LEGIT, tokenId: LEGIT_TOKEN_ID }),
   };
 
   const payees: PayeeLookup = {
@@ -214,8 +224,12 @@ describe('an order that was already attempted', () => {
 
 describe('an agent that must verify again, at the moment of paying', () => {
   it.each([
-    ['villain', { outcome: 'failed', role: 'villain', checks: [], issues: [] }],
-    ['stranger', { outcome: 'failed', role: 'stranger', checks: [], issues: [] }],
+    [
+      'villain',
+      { outcome: 'failed', role: 'villain', tokenId: VILLAIN_TOKEN_ID, checks: [], issues: [] },
+    ],
+    // A stranger is named by nobody, so its verdict names nobody either.
+    ['stranger', { outcome: 'failed', role: 'stranger', tokenId: null, checks: [], issues: [] }],
   ] as const)('refuses a %s, however it verified earlier', async (_role, result) => {
     const journal: Journal = [];
     const built = parts({}, journal);
@@ -224,7 +238,7 @@ describe('an agent that must verify again, at the moment of paying', () => {
       ...built,
       badges: {
         check: () => Promise.resolve(result as VerificationResult),
-        establish: () => Promise.resolve({ result, tokenId: '1484' }),
+        establish: () => Promise.resolve({ result, tokenId: VILLAIN_TOKEN_ID }),
       },
     }).pay(REQUEST);
 

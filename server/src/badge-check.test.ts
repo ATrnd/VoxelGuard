@@ -11,6 +11,7 @@ import {
   claimProblemOf,
   createBadgeCheck,
   looksLikeTokenAddress,
+  tokenIdFor,
   verdictFor,
 } from './badge-check.js';
 import type { RegistryAnswer, RegistryClient } from '@voxel-guard/concordium-registry';
@@ -30,9 +31,13 @@ const ALL_PASSING = {
   badge_well_formed: true,
 };
 
+/** The numeric id the registry answers with, beside the address it was asked about. */
+const LEGIT_TOKEN_ID = 1309;
+
 function report(overrides: Record<string, unknown> = {}, badgeValid = true): unknown {
   return {
     token_address: LEGIT_ADDRESS,
+    token_id: LEGIT_TOKEN_ID,
     badge_valid: badgeValid,
     checks: { ...ALL_PASSING, ...overrides },
     issues: [],
@@ -190,6 +195,71 @@ describe('the checks a verdict carries', () => {
 
     expect(verdict).not.toHaveProperty('checks');
     expect(verdict).not.toHaveProperty('issues');
+  });
+});
+
+describe('the agent a verdict names', () => {
+  it('names the agent the registry named, when it named one', () => {
+    const verdict = verdictFor(report());
+
+    expect(verdict.outcome === 'passed' && verdict.tokenId).toBe('1309');
+  });
+
+  it('names a caught disguise too, because being caught needs an identity', () => {
+    const verdict = verdictFor(report({ hash_matches_on_chain: false }, false));
+
+    expect(verdict).toMatchObject({ outcome: 'failed', role: 'villain', tokenId: '1309' });
+  });
+
+  it('names nobody when the registry has no record of the claim', () => {
+    // The payload still echoes the id it was asked about, which is exactly the
+    // value that must not come back: nobody confirmed it.
+    const verdict = verdictFor(report({ on_chain_agent_found: false }, false));
+
+    expect(verdict).toMatchObject({ outcome: 'failed', role: 'stranger', tokenId: null });
+  });
+
+  it('names nobody when nothing was claimed', async () => {
+    const registry = registryThatSays({ ok: true, payload: report() });
+
+    const result = await createBadgeCheck(registry).check(null);
+
+    expect(registry.calls).toBe(0);
+    expect(result).toMatchObject({ outcome: 'failed', tokenId: null });
+  });
+
+  it('has nowhere to name anybody when the check could not be run', async () => {
+    const registry = registryThatSays({ ok: false, reason: 'the registry was unreachable' });
+
+    const result = await createBadgeCheck(registry).check(LEGIT_ADDRESS);
+
+    expect(result).not.toHaveProperty('tokenId');
+  });
+
+  it('reads the id whether the registry sends a number or a numeric string', () => {
+    expect(tokenIdFor({ token_id: 1309 })).toBe('1309');
+    expect(tokenIdFor({ token_id: '1309' })).toBe('1309');
+  });
+
+  it.each([
+    ['missing', {}],
+    ['a negative number', { token_id: -1 }],
+    ['a fraction', { token_id: 1.5 }],
+    ['text that is not a number', { token_id: 'JyP9USAPxy4jtXQMrtKT9' }],
+    ['not an object at all', 'nonsense'],
+  ])('names nobody when the id is %s', (_label, payload) => {
+    expect(tokenIdFor(payload)).toBeNull();
+  });
+
+  it('still hands the id to paying as its own value, beside the verdict', async () => {
+    const registry = registryThatSays({ ok: true, payload: report() });
+
+    const established = await createBadgeCheck(registry).establish(LEGIT_ADDRESS);
+
+    // Both come from the same answer, so the two can never disagree — but they
+    // stay separate values, and only this one may route a payment.
+    expect(established.tokenId).toBe('1309');
+    expect(established.result).toMatchObject({ outcome: 'passed', tokenId: '1309' });
   });
 });
 

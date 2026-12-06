@@ -20,7 +20,7 @@ import type { ChainClient } from './chain.js';
 import type { Settings } from './config.js';
 import { createAnchoring } from './anchoring.js';
 import { createDeliveryService, DELIVERY_PARAM, type DeliveryService } from './delivery.js';
-import type { LogEntry, LogView } from '@voxel-guard/shared-types';
+import type { LogEntry, LogView, RegistryTokenId } from '@voxel-guard/shared-types';
 
 import {
   createHttpServer,
@@ -94,15 +94,19 @@ function badgesThatSay(result: Awaited<ReturnType<BadgeCheck['check']>>): BadgeC
     },
     establish: () => {
       badges.calls += 1;
-      return Promise.resolve({ result, tokenId: '1309' });
+      return Promise.resolve({ result, tokenId: REGISTRY_TOKEN_ID });
     },
   };
   return badges;
 }
 
+/** The id the registry answers with, branded as only the registry's answer is. */
+const REGISTRY_TOKEN_ID = '1309' as RegistryTokenId;
+
 const LEGIT_VERDICT = {
   outcome: 'passed',
   role: 'legit',
+  tokenId: REGISTRY_TOKEN_ID,
   checks: [{ name: 'hash_matches_on_chain', passed: true }],
   issues: [],
 } as const;
@@ -294,6 +298,8 @@ describe('asking the server to verify an agent', () => {
     const badges = badgesThatSay({
       outcome: 'failed',
       role: 'stranger',
+      // Nothing claimed, so the registry named nobody.
+      tokenId: null,
       checks: [{ name: 'on_chain_agent_found', passed: false }],
       issues: [],
     });
@@ -303,6 +309,76 @@ describe('asking the server to verify an agent', () => {
 
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toMatchObject({ outcome: 'failed', role: 'stranger' });
+  });
+
+  it('carries the agent the registry named', async () => {
+    const base = await serve();
+
+    const response = await verify(base, { claimedToken: LEGIT_ADDRESS });
+
+    await expect(response.json()).resolves.toMatchObject({ tokenId: '1309' });
+  });
+
+  it('names nobody when the registry named nobody', async () => {
+    const badges = badgesThatSay({
+      outcome: 'failed',
+      role: 'stranger',
+      tokenId: null,
+      checks: [{ name: 'on_chain_agent_found', passed: false }],
+      issues: [],
+    });
+    const base = await serve(REACHABLE, badges);
+
+    const response = await verify(base, { claimedToken: null });
+
+    await expect(response.json()).resolves.toMatchObject({ tokenId: null });
+  });
+
+  it('spends nothing: it reaches no payment, no anchor and no chain writer', async () => {
+    // Every part that could cost anything is either absent or a stand-in that
+    // throws if it is reached. `REACHABLE` already rejects `settlement` and
+    // `holding`, so even asking the chain a paid question fails here.
+    const anchors: AnchorParts = {
+      writer: { write: () => Promise.reject(new Error('a verification must not anchor')) },
+      standing: {
+        standing: () => Promise.reject(new Error('a verification must not read a standing')),
+      },
+      afterPayment: {
+        after: () => {
+          throw new Error('a verification must not anchor');
+        },
+        drained: () => Promise.resolve(),
+      },
+    };
+    // No payments and no deliveries at all: there is nothing here to sign with.
+    const base = await serve(
+      REACHABLE,
+      badgesThatSay(LEGIT_VERDICT),
+      undefined,
+      undefined,
+      undefined,
+      anchors,
+    );
+
+    const response = await verify(base, { claimedToken: LEGIT_ADDRESS });
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({ outcome: 'passed' });
+  });
+
+  it('has nowhere to name an agent when the check could not be run', async () => {
+    const badges = badgesThatSay({
+      outcome: 'unavailable',
+      reason: 'the registry was unreachable',
+    });
+    const base = await serve(REACHABLE, badges);
+
+    const response = await verify(base, { claimedToken: LEGIT_ADDRESS });
+
+    await expect(response.json()).resolves.toEqual({
+      outcome: 'unavailable',
+      reason: 'the registry was unreachable',
+    });
   });
 
   it.each([

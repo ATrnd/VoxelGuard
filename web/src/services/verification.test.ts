@@ -34,6 +34,7 @@ function anAgent(claimed: string | null = ADDRESS): Agent {
 const PASSED = {
   outcome: 'passed',
   role: 'legit',
+  tokenId: '1309',
   checks: [{ name: 'hash_matches_on_chain', passed: true }],
   issues: [],
 };
@@ -75,10 +76,11 @@ afterEach(() => {
 });
 
 describe('believing a reply only when it is shaped like one', () => {
-  it('accepts a passed verdict with its checks', () => {
+  it('accepts a passed verdict with its checks and the agent it names', () => {
     expect(asVerificationResult(PASSED)).toEqual({
       outcome: 'passed',
       role: 'legit',
+      tokenId: '1309',
       checks: [{ name: 'hash_matches_on_chain', passed: true }],
       issues: [],
     });
@@ -88,11 +90,35 @@ describe('believing a reply only when it is shaped like one', () => {
     const result = asVerificationResult({
       outcome: 'failed',
       role,
+      tokenId: '1484',
       checks: [{ name: 'hash_matches_on_chain', passed: false }],
       issues: [{ field: 'metadata_hash', severity: 'error', message: 'does not match' }],
     });
 
-    expect(result).toMatchObject({ outcome: 'failed', role });
+    expect(result).toMatchObject({ outcome: 'failed', role, tokenId: '1484' });
+  });
+
+  it('takes a verdict that names nobody as naming nobody', () => {
+    const result = asVerificationResult({ ...PASSED, tokenId: null });
+
+    expect(result).toMatchObject({ outcome: 'passed', tokenId: null });
+  });
+
+  it('reads a verdict from a server too old to name an agent', () => {
+    // An older server simply does not send the field. That is an ordinary
+    // thing and not a reply we refuse — an id is not what makes a verdict
+    // usable, so a missing one reads as "nobody was named".
+    const withoutTheField = {
+      outcome: PASSED.outcome,
+      role: PASSED.role,
+      checks: PASSED.checks,
+      issues: PASSED.issues,
+    };
+
+    expect(asVerificationResult(withoutTheField)).toMatchObject({
+      outcome: 'passed',
+      tokenId: null,
+    });
   });
 
   it('accepts an unavailable answer', () => {
@@ -115,7 +141,18 @@ describe('believing a reply only when it is shaped like one', () => {
     ['failed revealing legit', { outcome: 'failed', role: 'legit', checks: [], issues: [] }],
     ['a verdict with no role', { outcome: 'passed', checks: [], issues: [] }],
     ['unavailable carrying a role', { outcome: 'unavailable', reason: 'down', role: 'legit' }],
+    // An outage that names an agent is refused for the same reason as one
+    // carrying a role: there must be nothing in it to work an identity out of.
+    ['unavailable naming an agent', { outcome: 'unavailable', reason: 'down', tokenId: '1309' }],
+    [
+      'unavailable naming nobody, explicitly',
+      { outcome: 'unavailable', reason: 'down', tokenId: null },
+    ],
     ['unavailable with no reason', { outcome: 'unavailable' }],
+    [
+      'a verdict whose named agent is not text',
+      { outcome: 'passed', role: 'legit', tokenId: 1309, checks: [], issues: [] },
+    ],
     [
       'checks that are not an array',
       { outcome: 'passed', role: 'legit', checks: 'all', issues: [] },
@@ -208,6 +245,7 @@ describe('a verdict that arrives', () => {
     const villain = {
       outcome: 'failed',
       role: 'villain',
+      tokenId: '1484',
       checks: [
         { name: 'on_chain_agent_found', passed: true },
         { name: 'hash_matches_on_chain', passed: false },

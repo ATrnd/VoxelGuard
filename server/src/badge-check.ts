@@ -14,6 +14,7 @@
  */
 
 import type {
+  RegistryTokenId,
   VerificationCheck,
   VerificationIssue,
   VerificationResult,
@@ -30,12 +31,15 @@ export type BadgeCheck = {
   /** `null` means the agent claims no on-chain token at all. */
   readonly check: (claimedToken: string | null) => Promise<VerificationResult>;
   /**
-   * The same check, plus the token id the registry reported.
+   * The same check, plus the token id the registry reported, beside the verdict
+   * rather than inside it.
    *
-   * Paying needs both: a verdict established now, and the numeric token id that
-   * identifies the agent to `get_agent_wallet`. The id comes from this answer
-   * rather than from the request, so a payee cannot be redirected by asking
-   * about one agent and paying another.
+   * Paying needs the id as its own value: `get_agent_wallet` is keyed by it,
+   * and it comes from this answer rather than from the request, so a payee
+   * cannot be redirected by asking about one agent and paying another. A
+   * verdict now also *names* the agent, but the two are not the same value —
+   * a stranger's verdict names nobody while this still reports whatever the
+   * registry echoed, and only this one may route a payment.
    */
   readonly establish: (claimedToken: string | null) => Promise<EstablishedBadge>;
 };
@@ -44,7 +48,7 @@ export type BadgeCheck = {
 export type EstablishedBadge = {
   readonly result: VerificationResult;
   /** The registry's numeric token id, or `null` when it reported none. */
-  readonly tokenId: string | null;
+  readonly tokenId: RegistryTokenId | null;
 };
 
 /** Why a claim never reached the registry. Not a verdict about an agent. */
@@ -141,9 +145,13 @@ export function verdictFor(payload: unknown): VerificationResult {
   const report = reportOf(payload);
   const checks = checksFrom(report);
   const issues = issuesFrom(report);
+  const tokenId = tokenIdFor(payload);
 
   if (checkValue(report, 'on_chain_agent_found') === false) {
-    return { outcome: 'failed', role: 'stranger', checks, issues };
+    // Nobody confirmed, so nobody is named. The registry may still echo the id
+    // it was asked about, and reporting that back would turn an unconfirmed
+    // claim into an identity a card could show beside a verdict.
+    return { outcome: 'failed', role: 'stranger', tokenId: null, checks, issues };
   }
 
   if (checkValue(report, 'card_fetched') === false) {
@@ -154,10 +162,10 @@ export function verdictFor(payload: unknown): VerificationResult {
   }
 
   if (report.badge_valid === true) {
-    return { outcome: 'passed', role: 'legit', checks, issues };
+    return { outcome: 'passed', role: 'legit', tokenId, checks, issues };
   }
 
-  return { outcome: 'failed', role: 'villain', checks, issues };
+  return { outcome: 'failed', role: 'villain', tokenId, checks, issues };
 }
 
 /**
@@ -170,6 +178,8 @@ export function strangerForNoClaim(): VerificationResult {
   return {
     outcome: 'failed',
     role: 'stranger',
+    // Nothing was claimed, so the registry was never asked and names nobody.
+    tokenId: null,
     checks: [{ name: 'on_chain_agent_found', passed: false }],
     issues: [
       {
@@ -188,15 +198,15 @@ export function strangerForNoClaim(): VerificationResult {
  * string. Converted in one place, and only for a whole non-negative number, so
  * nothing downstream has to guess which form it holds.
  */
-export function tokenIdFor(payload: unknown): string | null {
+export function tokenIdFor(payload: unknown): RegistryTokenId | null {
   const report = reportOf(payload);
   const id = report.token_id;
 
   if (typeof id === 'number' && Number.isInteger(id) && id >= 0) {
-    return String(id);
+    return String(id) as RegistryTokenId;
   }
   if (typeof id === 'string' && /^\d+$/.test(id)) {
-    return id;
+    return id as RegistryTokenId;
   }
   return null;
 }
@@ -217,8 +227,9 @@ export function createBadgeCheck(registry: RegistryClient): BadgeCheck {
   };
 
   return {
-    // Verifying is the same call with the id dropped, so the two can never
-    // disagree about what the registry said.
+    // Verifying is the same call, keeping only the verdict — which now names
+    // the agent itself, so nothing is dropped that a caller would have to ask
+    // for again, and the two can never disagree about what the registry said.
     check: async (claimedToken: string | null): Promise<VerificationResult> =>
       (await establish(claimedToken)).result,
     establish,

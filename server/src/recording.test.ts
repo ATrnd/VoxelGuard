@@ -24,6 +24,7 @@ import type {
   LogPayload,
   PaymentOutcome,
   PaymentRequest,
+  RegistryTokenId,
   VerificationResult,
 } from '@voxel-guard/shared-types';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -79,9 +80,12 @@ const CHAIN: ChainClient = {
   holding: () => Promise.reject(new Error('this test must not ask about a balance')),
 };
 
+const REGISTRY_TOKEN_ID = '1309' as RegistryTokenId;
+
 const PASSED: VerificationResult = {
   outcome: 'passed',
   role: 'legit',
+  tokenId: REGISTRY_TOKEN_ID,
   checks: [
     { name: 'on_chain_agent_found', passed: true },
     { name: 'badge_well_formed', passed: true },
@@ -91,7 +95,9 @@ const PASSED: VerificationResult = {
 
 const BADGES: BadgeCheck = {
   check: () => Promise.resolve(PASSED),
-  establish: () => Promise.resolve({ result: PASSED, tokenId: 'JyP9USAPxy4jtXQMrtKT9' }),
+  // The registry's numeric id, which is what `get_agent_wallet` is keyed by —
+  // not the base58 token address an agent claims.
+  establish: () => Promise.resolve({ result: PASSED, tokenId: REGISTRY_TOKEN_ID }),
 };
 
 const PAID: PaymentOutcome = { outcome: 'paid', transaction: 'a'.repeat(64) };
@@ -251,12 +257,18 @@ describe('what an entry says about what happened', () => {
     });
     expect(JSON.stringify(payload)).not.toContain('legit');
     expect(JSON.stringify(payload)).not.toContain('role');
+    // A verdict now names the agent the registry answered about, and the
+    // record still does not: the entry carries the claim that was made, which
+    // is all the server knows it was asked about.
+    expect(JSON.stringify(payload)).not.toContain('tokenId');
+    expect(JSON.stringify(payload)).not.toContain(REGISTRY_TOKEN_ID);
   });
 
   it('records a failed verdict without naming villain or stranger', () => {
     const payload = verificationRecorded(LEGIT_ADDRESS, {
       outcome: 'failed',
       role: 'villain',
+      tokenId: REGISTRY_TOKEN_ID,
       checks: [{ name: 'badge_well_formed', passed: false }],
       issues: [{ field: 'badge', severity: 'error', message: 'bad' }],
     });

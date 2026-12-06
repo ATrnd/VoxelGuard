@@ -6,18 +6,18 @@ spends anything; section 8 is a by-hand round that also spends nothing.
 
 ## 1. The verdict names the agent
 
-- [ ] 1.1 Add the agent's registry token id to the passed and failed answers in
+- [x] 1.1 Add the agent's registry token id to the passed and failed answers in
       `packages/shared-types/src/verification.ts`, absent on unavailable, as its
       own kind so it cannot be swapped with a game-side agent id. Verify: the
       typecheck passes, and a probe that puts an id on an unavailable answer, and
       one that assigns a game-side id to it, both fail to compile.
-- [ ] 1.2 Stop `badge-check`'s `check()` dropping the established token id
+- [x] 1.2 Stop `badge-check`'s `check()` dropping the established token id
       (`server/src/badge-check.ts:220-223`), and have `strangerForNoClaim` carry
       none. Verify: tests that a registered claim answers with the registry's
       id, that nothing claimed answers with none, and that an unregistered claim
       answers with none; the existing payee tests still show the payee coming
       from `get_agent_wallet` and never from the id.
-- [ ] 1.3 Carry the id through `POST /verify` and the browser's answer check in
+- [x] 1.3 Carry the id through `POST /verify` and the browser's answer check in
       `web/src/services/verification.ts`, refusing an unavailable answer that
       names one. Verify: route tests for all three answers, a test that the
       trust-log entry's fields are unchanged, and a probe that `/verify` submits
@@ -25,19 +25,23 @@ spends anything; section 8 is a by-hand round that also spends nothing.
 
 ## 2. Placing the card, without a browser
 
-- [ ] 2.1 Add `web/src/game/agent-card-maths.ts` holding every figure in the
+- [x] 2.1 Add `web/src/ui/agent-card-maths.ts` holding every figure in the
       brief's Values tables, exported for the stylesheet as custom properties.
-      Verify: a source test that the stylesheet declares none of the card's own
-      properties itself, that every exported property is consumed, and that the
-      unambiguous figures (300, 180 ms, 1200 ms, 120 px, 82 voxels, 16, 14)
-      appear nowhere else.
-- [ ] 2.2 Implement `placeCard(anchor, size, viewport, margin, gap, avoid)`
+      **Path corrected from `game/` to `ui/`**: the figures belong beside the
+      stylesheet as `service-window-maths.ts` does, and `eslint.config.mjs`
+      lets `ui` import `game` but not the reverse, so the module could not have
+      lived in `game` and still fed the CSS. Verify: tests that the figures are
+      the brief's. The stylesheet guard — no `--vg-ac-*` declared in the CSS,
+      every exported property consumed, the unambiguous figures absent — lands
+      with the stylesheet in 5.1, because it cannot be written before the file
+      it reads exists.
+- [x] 2.2 Implement `placeCard(anchor, size, viewport, margin, gap, avoid)`
       exactly as the brief's eight steps. Verify: the six test cases from the
       brief pass byte for byte — (640,400)→x 490/y 186/above/tail 150,
       (640,100)→below/y 114/tail 150, (1270,400)→x 964/no tail, (60,400)→x
       16/tail 44, (2000,300) off screen→pinned/x 964/y 86/no tail, and
       (400,700) avoiding {16,540,830,164}→y 324/no tail.
-- [ ] 2.3 Implement the time-based follow factor `k = 1 − 0.75^(dt/16.67)` with
+- [x] 2.3 Implement the time-based follow factor `k = 1 − 0.75^(dt/16.67)` with
       the snap cases, and the tail's limits. Verify: tests that 60 Hz and 120 Hz
       close the same share of the gap in the same wall time, that a move over
       120 px snaps, that a first placement, a new agent, a missing anchor and a

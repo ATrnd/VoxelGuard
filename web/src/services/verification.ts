@@ -15,12 +15,13 @@
  */
 
 import type {
+  RegistryTokenId,
   VerificationCheck,
   VerificationIssue,
   VerificationResult,
 } from '@voxel-guard/shared-types';
 
-import type { Agent, VerificationPort } from '../game/index';
+import { toRegistryTokenId, type Agent, type VerificationPort } from '../game/index';
 
 /** Short, written here, and never built from a response body. */
 const REASONS = {
@@ -98,6 +99,22 @@ function readIssues(value: unknown): readonly VerificationIssue[] | null {
 }
 
 /**
+ * The agent the registry named, when the reply names one.
+ *
+ * A missing `tokenId` reads as "nobody was named" rather than as a bad reply,
+ * because a server older than this field is an ordinary thing and an id is not
+ * what makes a verdict usable. A `tokenId` that is present and is neither text
+ * nor `null` is a reply we do not understand, so it is refused.
+ */
+function readTokenId(body: Record<string, unknown>): RegistryTokenId | null | 'bad' {
+  const id = body['tokenId'];
+  if (id === undefined || id === null) {
+    return null;
+  }
+  return typeof id === 'string' ? toRegistryTokenId(id) : 'bad';
+}
+
+/**
  * Turn a reply into a result, or answer `null`.
  *
  * `null` means "the server did not answer", which the caller reports as an
@@ -107,9 +124,13 @@ function readIssues(value: unknown): readonly VerificationIssue[] | null {
  *   claiming `passed` with `role: 'villain'` is refused rather than repaired.
  *   That contradiction is exactly what the game's types make unrepresentable,
  *   and accepting it here would import it;
- * - an `unavailable` must carry **no** role at all;
+ * - an `unavailable` must carry **no** role at all, and must name **no** agent:
+ *   an outage that arrives carrying an id is refused for the same reason as one
+ *   carrying a role, because there must be nothing in it to work an identity
+ *   out of;
  * - unknown extra fields are **ignored**, so a newer server that adds
- *   information stays compatible.
+ *   information stays compatible. A `tokenId` on an outage is not an unknown
+ *   field — it is a known one in a place it may not appear.
  *
  * This guards against a different version of our own server — an ordinary
  * thing — rather than against a hostile one.
@@ -122,8 +143,8 @@ export function asVerificationResult(body: unknown): VerificationResult | null {
   const outcome = body['outcome'];
 
   if (outcome === 'unavailable') {
-    // No role, ever: that is what makes an outage harmless.
-    if (typeof body['reason'] !== 'string' || 'role' in body) {
+    // No role and no agent, ever: that is what makes an outage harmless.
+    if (typeof body['reason'] !== 'string' || 'role' in body || 'tokenId' in body) {
       return null;
     }
     return { outcome: 'unavailable', reason: body['reason'] };
@@ -146,9 +167,14 @@ export function asVerificationResult(body: unknown): VerificationResult | null {
     return null;
   }
 
+  const tokenId = readTokenId(body);
+  if (tokenId === 'bad') {
+    return null;
+  }
+
   return outcome === 'passed'
-    ? { outcome: 'passed', role: 'legit', checks, issues }
-    : { outcome: 'failed', role: role as 'villain' | 'stranger', checks, issues };
+    ? { outcome: 'passed', role: 'legit', tokenId, checks, issues }
+    : { outcome: 'failed', role: role as 'villain' | 'stranger', tokenId, checks, issues };
 }
 
 /**

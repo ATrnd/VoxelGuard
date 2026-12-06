@@ -5,6 +5,7 @@ import {
   isLegit,
   toAgentId,
   toAgentTokenId,
+  toRegistryTokenId,
   UNESTABLISHED_ROLE,
   type Agent,
 } from './agent';
@@ -20,6 +21,7 @@ function passed(): Extract<VerificationResult, { outcome: 'passed' }> {
   return {
     outcome: 'passed',
     role: 'legit',
+    tokenId: toRegistryTokenId('1309'),
     checks: [{ name: 'hash_matches_on_chain', passed: true }],
     issues: [],
   };
@@ -29,6 +31,8 @@ function failed(role: 'villain' | 'stranger'): Extract<VerificationResult, { out
   return {
     outcome: 'failed',
     role,
+    // A stranger is in no registry, so nothing named it.
+    tokenId: role === 'stranger' ? null : toRegistryTokenId('1484'),
     checks: [{ name: 'hash_matches_on_chain', passed: false }],
     issues: [{ field: 'metadata_hash', severity: 'error', message: 'does not match' }],
   };
@@ -133,6 +137,7 @@ describe('verification results are recordable', () => {
     const result: VerificationResult = {
       outcome: 'failed',
       role: 'villain',
+      tokenId: toRegistryTokenId('1484'),
       checks: [
         { name: 'on_chain_agent_found', passed: true },
         { name: 'card_fetched', passed: true },

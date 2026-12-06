@@ -8,7 +8,7 @@
  * producer. See openspec/specs/agent-identity.
  */
 
-import type { AgentTokenId } from '@voxel-guard/shared-types';
+import type { AgentTokenId, RegistryTokenId } from '@voxel-guard/shared-types';
 
 import type { Branded } from '../shared/index';
 
@@ -25,12 +25,25 @@ export type AgentId = Branded<string, 'AgentId'>;
  */
 export type { AgentTokenId } from '@voxel-guard/shared-types';
 
+/**
+ * The registry's own numeric token id for an agent, as it appears in a verdict.
+ *
+ * Re-exported for the same reason, and kept distinct from a claimed token: one
+ * is what an agent says about itself, the other is what the registry answered.
+ * Only a verification result produces one — nothing narrows a claim into it.
+ */
+export type { RegistryTokenId } from '@voxel-guard/shared-types';
+
 export function toAgentId(value: string): AgentId {
   return value as AgentId;
 }
 
 export function toAgentTokenId(value: string): AgentTokenId {
   return value as AgentTokenId;
+}
+
+export function toRegistryTokenId(value: string): RegistryTokenId {
+  return value as RegistryTokenId;
 }
 
 /** What an agent can turn out to be once verified. */

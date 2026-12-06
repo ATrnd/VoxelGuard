@@ -1,7 +1,7 @@
 export type { AgeOutcome, AgeSessionRef, GateState } from './age-proof.js';
 export type { Branded } from './branded.js';
 export type { DeliveryAnswer, DeliveryRequest, ServedDelivery } from './delivery.js';
-export type { AgentTokenId } from './ids.js';
+export type { AgentTokenId, RegistryTokenId } from './ids.js';
 export type { PaymentOutcome, PaymentRequest } from './payment.js';
 export type { EudemoAsset, EudemoDecimals, Price } from './price.js';
 export type {
@@ -22,4 +22,12 @@ export type {
   PaymentPayload,
   VerificationPayload,
 } from './trust-log.js';
-export type { VerificationCheck, VerificationIssue, VerificationResult } from './verification.js';
+export type {
+  ClaimIsNotARegistryId,
+  RegistryIdIsNotAClaim,
+  RegistryIdIsNotAString,
+  UnavailableNamesNoAgent,
+  VerificationCheck,
+  VerificationIssue,
+  VerificationResult,
+} from './verification.js';
