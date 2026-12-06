@@ -100,11 +100,20 @@ before section 7.3's by-hand round, which is taken one step at a time.
       `web/src/game-page.source.test.ts` still passes unchanged, `web/game.html` being untouched.
 - [x] 7.2 Run `npm run check` on Node 26.13.1 and verify every workspace passes, reporting the new
       web test count against the 864 it stands at today.
-- [ ] 7.3 Do the by-hand browser round of the brief's "How to check the rebuild", all five steps at
+- [x] 7.3 Do the by-hand browser round of the brief's "How to check the rebuild", all five steps at
       1440 × 900 and pixel ratio 1 — placement and size against `03b-window-open.png`, type and
       colour, the hover, focus and coming-soon states, closing and the camera, and 900 × 900 for the
       narrow case — and verify each, recording what passed, what was deferred and why. Any pixel
       reading needs the Display-P3 → sRGB conversion first.
+
+      **Done 2026-12-06. Passed:** the window centred over the dimmed scene, the 2 × 2 cards with
+      their icons, the Market data report reading "from 0.25 EUDemo · Instant · 3 agents available"
+      — the price and the count arriving from the catalogue, which is what decision 3 is for — three
+      amber coming-soon cards, no focus ring on open (decision 6), and nothing in the bottom 140 px.
+      **Deferred to the video run**, and listed in `handoff/obligations.md`: hover on both kinds of
+      card, the Tab ring, the three ways of closing with the camera still behind the dim, and the
+      narrow window. All four are held by test — which is why the round stopped rather than being
+      blocked — and what no test can give is the look of them.
 
 ## Workflow follow-up
 

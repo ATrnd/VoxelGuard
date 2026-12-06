@@ -113,18 +113,26 @@ limits, light rig. **`game-grid`** (archived the same day) put the floor on it.
 **`game-torii`** (archived the same day too) built the gate and its portal wall
 from `docs/visual-spec/03-torii-gate.md`, with the gate's shape as a 233-box
 data file; its by-hand round cleared framing, glow colours and light direction.
-**`03b-service-window.md`** landed on 2026-12-06 — the modal the gate opens —
-and `service-window` is the change built from it.
+**`service-window`** (archived 2026-12-06) built the modal the gate opens from
+`docs/visual-spec/03b-service-window.md` — the first player-facing interface,
+and the first thing a click on the gate does.
 
-Of the checks those rounds left owed, only three are still outstanding, all
-banked for the video run: the front and side views, the grid's rim from
-straight above at distance 400, and a grid line pixel reading about #296348.
-`handoff/obligations.md` carries the full list. Nothing from `game-scene`'s own
-backlog is left.
+Of the checks those rounds left owed, seven are banked for the video run: the
+gate's front and side views, the grid's rim from straight above at distance 400,
+a grid line pixel reading about #296348, and the service window's hover, Tab
+ring, closing routes and narrow layout. `handoff/obligations.md` carries the
+full list. Nothing from `game-scene`'s own backlog is left.
 
-Still unbriefed, and so unbuilt: the service window (spec 03b), the robots, the
-roadmap bar, the Agent Card, the delivery panel, the order tracker, the guide
-hand and the walkthrough. Never invent their layout — `openspec/config.yaml`.
+**What the service window stops short of, by its decision 10:** choosing a
+service emits "service chosen" and the page logs it. No round starts, no agent
+walks out, and the portal stays green — amber is the round's, not the window's.
+That is the round flow's change, and it inherits one obligation from this one:
+**the cast it sends must be the three agents the window promises**, read from
+the catalogue rather than declared again.
+
+Still unbriefed, and so unbuilt: the robots, the roadmap bar, the Agent Card,
+the delivery panel, the order tracker, the guide hand and the walkthrough. Never
+invent their layout — `openspec/config.yaml`.
 
 **`start-pose` is archived (2026-12-05).** The game opens on a **front view**:
 camera **(0, 17.5, 123)** looking at **(0, 32, 8.5)**, field of view unchanged

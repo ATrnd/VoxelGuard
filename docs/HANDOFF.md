@@ -7,12 +7,26 @@ agent is its own process, paying itself on chain; the server hash-chains what
 it witnesses, **with that head on Concordium where it cannot rewrite it**. A
 real wallet's proof has passed twice; the `failed` verdict never has. The
 player-facing page opens front-on to the torii gate standing on a lit floor, and
-clicking it reports a click. 23 capabilities, 330 reqs, 2083 tests.
+**clicking it opens the service window** — the first player-facing interface,
+listing what is sold at the price and agent count the game's own data states.
+24 capabilities, 338 reqs, 2196 tests.
 
 ## The active change
 
-**None.** `game-torii` and `start-pose` were both built, checked by hand and
-archived on 2026-12-05. `handoff/next.md` has what comes next, in order.
+**None.** `service-window` was built, checked by hand and archived on
+2026-12-06; `game-torii` and `start-pose` on 2026-12-05. `handoff/next.md` has
+what comes next, in order.
+
+**`service-window`** built the modal the gate opens from
+`docs/visual-spec/03b-service-window.md`: four cards, the three ways of closing,
+a focus trap whose order the browser's own would get wrong, and two plain events
+the page only logs. The gate gained a third state so the window makes it busy
+for hover **without** turning the portal amber — amber means a round — which
+forced `game-scene`'s "Portal colour per state" to be re-worded rather than
+extended. The price and the agent count come from a new browser-side catalogue;
+**the count is 3**, decided the same day, and the round flow owes a cast that
+size. Its by-hand round took the window's shape and content and **left four
+state checks to the video run**.
 
 **`game-torii`** put the gate on the floor — 233 boxes as two instanced meshes,
 the portal wall, hover and click — from `docs/visual-spec/03-torii-gate.md` and
@@ -29,11 +43,13 @@ re-shooting them, and cleared **resize**, the **115° look-up limit** and **one
 more pan at the limits**. **The framing gets one more look when the robots
 arrive.**
 
-**Three by-hand checks are owed at the video run**, listed in
-`handoff/obligations.md`: the front and side views, the grid's rim from straight
-above at distance 400, and a line pixel reading about #296348. None depends on
-the start pose, and **nothing from `game-scene`'s own backlog is left** — its
-five deferred checks are all settled. **Sampling a colour on this machine needs
+**Seven by-hand checks are owed at the video run**, listed in
+`handoff/obligations.md`: the gate's front and side views, the grid's rim from
+straight above at distance 400, a line pixel reading about #296348, and the
+service window's hover, Tab ring, closing routes and narrow layout. None
+depends on the start pose, all seven are held by test where a test can hold
+them, and **nothing from `game-scene`'s own backlog is left** — its five
+deferred checks are all settled. **Sampling a colour on this machine needs
 a Display-P3-to-sRGB conversion first** — raw, the pillar light reads #48de7e.
 
 ## Topic files — read only the ones your task needs

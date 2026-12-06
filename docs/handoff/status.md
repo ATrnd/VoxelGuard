@@ -8,12 +8,15 @@ re-reading the chain, and the report the agent produced for that payment came
 back through the server to the browser. **The server now keeps a hash-chained
 record of everything it witnesses**, readable in the harness and provably
 breakable by hand. **The player-facing page opens front-on to the torii gate
-standing on its lit floor, and the gate has been clicked** — `game-torii` and
-`start-pose` are both built, checked by hand and archived. **Nothing is active.**
+standing on its lit floor, and clicking it now opens the service window** — the
+first player-facing interface in the repo, listing what is for sale with the
+price and the agent count taken from the game's own data. `game-torii`,
+`start-pose` and `service-window` are all built, checked by hand and archived.
+**Nothing is active.**
 
 ## Capabilities
 
-**23 capabilities, 330 requirements.** Each one's requirements live in
+**24 capabilities, 338 requirements.** Each one's requirements live in
 `openspec/specs/<name>/spec.md` — read those, not a summary of them.
 
 | capability           | reqs | what it owns                                                 |
@@ -35,6 +38,7 @@ standing on its lit floor, and the gate has been clicked** — `game-torii` and
 | `market-data-report` | 8    | what is sold: chain figures, both forms, the AI summary      |
 | `fake-services`      | 6    | deterministic stand-ins, never in production                 |
 | `game-scene`         | 18   | the player's view: the stage, camera, floor, gate and portal |
+| `service-window`     | 8    | the modal the gate opens: what is sold, and the two answers  |
 | `payment`            | 5    | only a verified-legit agent can be paid; three outcomes      |
 | `shared-types`       | 14   | the vocabulary the browser and the server share              |
 | `delivery`           | 4    | opaque reference, view and download                          |
@@ -44,12 +48,110 @@ standing on its lit floor, and the gate has been clicked** — `game-torii` and
 
 ## Tests
 
-2082 (863 web, 923 server, 276 agent, 20 registry), plus 11 read-only live
+2196 (977 web, 923 server, 276 agent, 20 registry), plus 11 read-only live
 checks run by hand per workspace (`npm run test:network --workspace …`,
 excluded from `npm run check`) and **2 that spend real EUDemo**, gated again
 behind `VG_ALLOW_LIVE_PAYMENT=yes`. The agent's live checks sit behind that
 same gate but spend nothing; the one that calls the Anthropic API needs
 `VG_ALLOW_LIVE_SUMMARY=yes` too.
+
+## `service-window` — built, checked by hand, archived 2026-12-06
+
+**Clicking the gate opens a window, and it lists what is sold.** The first
+player-facing interface in the repo, built from
+`docs/visual-spec/03b-service-window.md`: the backdrop, the window, four cards
+in a two-by-two grid, the three ways of closing, a focus trap, and two plain
+events. `web` went from 864 tests to **977**; the repo holds **2196**. A new
+capability, `service-window`, with **8 requirements**. It spent nothing — no
+chain call, no payment, no API key.
+
+**What the by-hand round settled**, at 1440 × 900 and pixel ratio 1: the window
+centred over the dimmed scene, the four cards with their icons, the Market data
+report reading **"from 0.25 EUDemo · Instant · 3 agents available"** — the price
+and the count arriving from the catalogue rather than typed into the window,
+which is the whole of decision 3 — three amber coming-soon cards, no focus ring
+on open, and nothing in the bottom 140 px.
+
+**Four checks were deliberately not taken** and are listed in
+`handoff/obligations.md`: hover on both kinds of card, the Tab ring, the three
+ways of closing with the camera still behind the dim, and the narrow window.
+Every one is held by test, which is why the round stopped rather than being
+blocked; what no test can give is the look of them, and the video run is already
+a sitting with the app open.
+
+**The gate has a third state, and only a round is amber.** `GateState` gained
+`'service-window-open'`, so the window-open gate is busy everywhere busy already
+meant something — `hoverLightTarget` and `gate-pointer` needed **no new branch**,
+because their condition was already `=== 'free'` and never a list of what is
+not. Only `portalColourHex` grew a case. That is also what forced a `game-scene`
+rewrite rather than an extension: **"Portal colour per state" said #3ee07a while
+free and #f5b041 while a round is running, which leaves a third state's portal
+unstated**, and the brief requires green. It now ties amber to the round. Two
+requirements modified, every existing scenario heading byte-identical, one
+scenario added to each — `game-scene` still carries **18**.
+
+The case that cannot be reached any other way is a pointer already resting on
+the gate when the window opens: the backdrop swallows every event after that, so
+no `pointermove` follows to re-decide the hover. `setGateState`'s existing
+`pointer.refresh()` covers it, and a test holds it.
+
+**The window's numbers live in one DOM-free module** and reach the stylesheet as
+custom properties written on open. **A blanket ban on the brief's numbers
+appearing in the CSS turned out to be impossible**: 16 is the edge padding _and_
+the header gap _and_ the card's padding, 8 is the entrance lift _and_ a border
+radius, 0.6 is the dim _and_ the coming-soon fade. So the source test asserts
+what does hold — the stylesheet declares no `--vg-sw-*` of its own, every
+exported property is consumed, and the unambiguous figures (860, 92%, 140px,
+220ms, 0.96, the curve) appear nowhere. The one number that can never be a
+variable is the 760 px breakpoint, because a `@media` query cannot read `var()`;
+its literal is pinned to the module instead.
+
+**This is the repo's first CSS.** It arrives through
+`import './service-window.css'`, so Vite bundles and fingerprints it and
+`game.html` keeps no stylesheet link — which is why
+`game-page.source.test.ts`'s "brings in no stylesheet" still passes unchanged.
+The fonts are self-hosted from `@fontsource/jetbrains-mono` and
+`@fontsource/inter`, pinned exact; the build emits 22 woff2 files and no CDN is
+reached. Neither `eslint.config.mjs` nor `tsconfig` needed a line: externals are
+allowed by default with only `three` carved out, and `web/tsconfig.json` already
+types `vite/client`, which declares `*.css`.
+
+**The price is now a fourth copy, and the first one held by a test.** The real
+figure is **0.25 EUDemo = `250000` atomic units at 6 decimals**, stated by
+`agent/src/price.ts:35-38`. The browser can import neither the agent's nor the
+server's copy, and `shared-types` ships no JavaScript, so the catalogue carries
+its own. `web/src/game/services.price.test.ts` reads the agent's source as
+**text** — reading a file is not importing it, so the boundary keeping the
+merchant a separate party is untouched — and fails if the amount, asset or
+decimals differ. Asserting against the brief instead would have let both copies
+drift together away from what the agent charges. The web formatter also differs
+from the agent's `wholeTokens` on purpose: two decimals minimum, so `1000000`
+reads `1.00` and not `1`.
+
+**The agent count is 3, decided 2026-12-06** — the legit agent, a villain and a
+stranger, and telling them apart is the game. Nothing in the repo held the figure
+before. **The round-flow change inherits the obligation** to take its cast size
+from the catalogue rather than declare its own; recorded in
+`handoff/obligations.md`.
+
+**Two findings worth carrying.** A card's click listener still runs after the
+node is detached, so a double press reported a **second** choice with the window
+already gone — the same shape as the order paid twice in `unique-order-refs`,
+arriving a layer earlier, and caught by the test written for "reports the id
+once". Nothing downstream would have caught it, because nothing downstream exists
+yet; by the time the round flow is listening it would have been a paid order. And
+**a source test that greps for a word finds the word in prose**: the check that
+the window imports no three failed on the window's own comment saying "no three".
+It matches import specifiers now, and every `*.source.test.ts` in this repo reads
+a file as a string, so the lesson generalises.
+
+**The brief's Values section cites a combined `03b-icons.svg` that does not
+exist** — four separate drawings were delivered and the brief's own file list
+names them, so the four are the authority. They are copied into
+`web/src/assets/` with a byte-for-byte guard, as the gate's box data is, and need
+**no** `.prettierignore` entry because prettier has no SVG parser. All four carry
+`fill`, `stroke`, `stroke-width` and the cap and join on the **root `<svg>`**,
+not on the paths, so the paths alone render nothing.
 
 ## `start-pose` — built, checked by hand, archived 2026-12-05
 
@@ -351,10 +453,11 @@ findings and one refusal.
 
 ## Archived changes
 
-**28 archived**, in `openspec/changes/archive/` — the dated directories there
-are the record of what was built and why. The most recent five are all
-2026-12-05: `start-pose`, `game-torii`, `game-grid`, `game-scene` and, before
-them,
+**29 archived**, in `openspec/changes/archive/` — the dated directories there
+are the record of what was built and why. The most recent is
+`2026-12-06-service-window`, the first player-facing interface; the four before
+it are all 2026-12-05: `start-pose`, `game-torii`, `game-grid`, `game-scene`
+and, before them,
 `age-anchor-visibility`, server-only and spending nothing: the
 labelled line, the server's own index of the audit anchors it submits, and the
 pre-flight that lists them and resolves one by hand. Before it,
@@ -402,10 +505,11 @@ would have let the next attempt pay twice.
 
 ## Where to look for the active change
 
-**Nothing is active.** `start-pose` and `game-torii` were both archived on
-2026-12-05, along with `game-grid`, `game-scene` and `age-anchor-visibility`;
-`age-proof-browser` and `age-proof-body-limit` on 2026-12-04.
-`handoff/next.md` has what comes next, in order.
+**Nothing is active.** `service-window` was archived on 2026-12-06;
+`start-pose`, `game-torii`, `game-grid`, `game-scene` and
+`age-anchor-visibility` on 2026-12-05; `age-proof-browser` and
+`age-proof-body-limit` on 2026-12-04. `handoff/next.md` has what comes next, in
+order.
 
 **An audit anchor is now findable, and finding one cost nothing.**
 `age-anchor-visibility` labelled the success line so a watching operator sees

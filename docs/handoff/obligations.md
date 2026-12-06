@@ -273,6 +273,45 @@
   anything. All three are `game-grid`'s or the gate's own silhouette — nothing
   from `game-scene` is left. They need one sitting with the app open.
 
+- **Four of the service window's checks are owed at the video run.** Its
+  by-hand round on 2026-12-06 passed on everything that is about what the
+  window _is_: centred over the dimmed scene, the 2 × 2 cards with their icons,
+  the Market data report reading **"from 0.25 EUDemo · Instant · 3 agents
+  available"** — the price and the count arriving from the catalogue and not
+  from the window — three amber coming-soon cards, no focus ring on open
+  (decision 6), and nothing in the bottom 140 px. What was **not** taken is
+  everything that needs a second interaction:
+
+  1. **Hover** — the available card's green edge and glow against
+     `03b-tile-hover.png`, and a coming-soon card keeping its amber with no
+     green glow (decision 8).
+  2. **Tab order** — the ring cards → close → first card, with the ring landing
+     where `03b-tile-focus.png` shows it. This is the one most worth seeing: the
+     close button sits earlier in the document than every card, so the browser's
+     own order is wrong here and the trap overrides it.
+  3. **The three ways of closing**, and that the camera does not move behind the
+     dim — Esc, a full click outside, a press outside released inside leaving it
+     open, and the × — each leaving the gate free and hoverable again.
+  4. **Narrow** — about 799 px wide and still 2 × 2 at 900 × 900
+     (`03b-window-narrow.png`), stacking below 760 px.
+
+  **All four are held by test**, which is why the round stopped where it did
+  rather than being blocked: 113 new tests cover the focus ring in both
+  directions, every close route, the press/release pair and the breakpoint. What
+  no test can give is the look of them, and a stand-in and the real thing can
+  disagree about what decides an answer. They need one sitting with the app
+  open, and the video run is already that sitting.
+
+- **The round flow must send as many agents as the window promises.** The
+  catalogue says **3** available agents for the market data report — the legit
+  agent, a villain and a stranger — and the player reads that before any agent
+  exists. Whichever change sends them out must take its cast size from
+  `MARKET_DATA_REPORT_AGENT_COUNT` rather than declare its own, with a test that
+  fails when the two disagree. A window promising three and a round sending two
+  is a lie the player sees; a round sending four makes the window wrong instead.
+  Decided 2026-12-06; the reasoning is in `service-window`'s `design.md`,
+  decision 9.
+
 - **Settled: the clamp was a frame late, and the fix has now been watched.**
   Found during `game-scene`'s by-hand check: the logged focus point reached y
   67.5 against a limit of 67.2, y −0.1 against 0, and a pan radius of 60.1
@@ -288,10 +327,20 @@
   here rather than deleted because the overshoot numbers are the only record of
   what the bug looked like from outside.
 
-- **The EUDemo price lives in two places** — `server/src/price.ts` and the
-  harness's `payAmountFor` — because the browser cannot import the server. Safe
-  only because `/pay` refuses a mismatch loudly. Removing the duplicate means
-  moving the price into `shared-types` or behind a route.
+- **The EUDemo price lives in four places** — `agent/src/price.ts`, which states
+  it, `server/src/price.ts`, the harness's `payAmountFor`, and now
+  `web/src/game/services.ts`, which shows it to the player. The browser can
+  import none of the others, and `shared-types` ships no JavaScript, so it
+  cannot hold the value either.
+
+  **One of the four is now held by a test.** `service-window` added
+  `web/src/game/services.price.test.ts`, which reads `agent/src/price.ts` as
+  **text** — reading a file is not importing it, so the boundary that keeps the
+  merchant a separate party is untouched — and fails if the catalogue's amount,
+  asset or decimals differ from the agent's. The other two copies are still safe
+  only because `/pay` refuses a mismatch loudly. That test is the cheap pattern
+  for closing the rest; the expensive one is moving the price into
+  `shared-types` or behind a route.
 
 ## Owed before the real game page
 
