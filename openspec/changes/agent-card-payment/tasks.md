@@ -12,14 +12,14 @@ and are excluded from `npm run check`. Only section 7 spends, by hand, once.
 
 ## 1. The explorer link, built in one place
 
-- [ ] 1.1 Add the transaction-link builder to the card's DOM-free figures module
+- [x] 1.1 Add the transaction-link builder to the card's DOM-free figures module
       (beside `web/src/ui/agent-card-view.ts`'s existing numbers home), building
       `https://ccdexplorer.io/testnet/transaction/<hash>` and nothing else. It
       takes a transaction and gives a link or nothing. Verify: a new DOM-free
       test covers a real-shaped 64-hex hash, nothing, an empty value, a
       too-short value, a non-hex value and one with a path separator in it —
       each of the last five giving no link.
-- [ ] 1.2 Probe it in the failing direction: make the builder accept any
+- [x] 1.2 Probe it in the failing direction: make the builder accept any
       non-empty string and confirm exactly the malformed-hash tests fail, then
       restore. Verify: the host appears in that one module only, asserted by a
       source test that reads the other card modules as text and finds
