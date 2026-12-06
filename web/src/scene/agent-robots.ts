@@ -13,16 +13,21 @@
  * `agent-robots.source.test.ts` reads this file as text to say that nothing was
  * typed again here.
  *
- * **Why the face and the lights have slots of their own.** The data's voxel
- * list carries the *smile* face baked in as its nine `glyph` voxels, and each
- * theme swaps in its own overlay in their place. So the nine are left out of
- * the body's static set and the current look's overlay is drawn into dedicated
- * slots instead — otherwise an overlay would z-fight the face underneath it.
- * The same trick covers the lights: a look either glows them, in which case
- * they belong to the unlit mesh, or it does not, in which case they are
- * ordinary tone-mapped body voxels. Both sets of instances exist and the look
- * decides which is scaled to nothing — that is cheaper and simpler than
- * swapping a material, which cannot vary per instance.
+ * **Why the visor is drawn as a plate.** The data's voxel list carries the
+ * *smile* baked in as its nine `glyph` voxels, standing where nine visor
+ * voxels would otherwise be — so the visor's front is only complete while the
+ * robot is smiling. Drawing each overlay on its own left a hole wherever the
+ * smile had a cell and the new face did not: two beside the neutral mouth,
+ * four behind the X eyes. So the whole front face is drawn every frame as a
+ * complete plate in the visor colour, and a face only **recolours** the cells
+ * it occupies. Nothing is left out, so no hole can open.
+ *
+ * **Why the lights have instances in two meshes.** A look either glows them,
+ * in which case they belong to the unlit mesh, or it does not, in which case
+ * they are ordinary tone-mapped body voxels. Both sets of instances exist and
+ * the look decides which is scaled to nothing — cheaper and simpler than
+ * swapping a material, which cannot vary per instance. A glowing face cell
+ * moves between the meshes the same way.
  */
 
 import {
@@ -42,12 +47,13 @@ import {
   type PerspectiveCamera,
 } from 'three';
 
-import { AGENT_ROBOT, QUEST_MARKER, type RobotVoxel } from '../assets/index';
+import { AGENT_ROBOT, QUEST_MARKER, type RobotVector, type RobotVoxel } from '../assets/index';
 
 import {
   BODY_MATERIAL_COLOUR,
   BODY_METALNESS,
   BODY_ROUGHNESS,
+  FACE_LIGHT_ROLES,
   FLAME_CELL_VOXELS,
   FLAME_CUBE_COUNT,
   LEAVE_MS,
@@ -115,9 +121,99 @@ export const FACE_SLOTS = Math.max(
   ...Object.values(AGENT_ROBOT.faces).map((cells) => cells.length),
 );
 
-/** The visible voxels, less the baked face, which an overlay replaces. */
+/**
+ * The visor's front face, where every expression is drawn.
+ *
+ * Read off the overlays rather than typed: every face cell in the data sits at
+ * one depth, and that depth is what "the visor's front" means. Asserted,
+ * because the whole plate below is selected by it.
+ */
+const VISOR_Z = (() => {
+  const depths = new Set(
+    Object.values(AGENT_ROBOT.faces).flatMap((cells) => cells.map((cell) => cell.position[2])),
+  );
+  const only = [...depths];
+
+  if (only.length !== 1 || only[0] === undefined) {
+    throw new Error(
+      `[voxel-guard/web] the face overlays span ${only.length} depths, so there is no one visor front`,
+    );
+  }
+
+  return only[0];
+})();
+
+/**
+ * The visor plate: every cell of the visor's front face, face or no face.
+ *
+ * **Why this exists.** The data bakes the *smile* in: its nine `glyph` voxels
+ * stand where nine visor voxels would otherwise be, so the visor's front face
+ * is only complete while the robot is smiling. Swapping in another overlay
+ * leaves holes wherever the smile had a cell and the new face does not —
+ * `neutral` has two, beside the mouth, and the X eyes have four. Found by
+ * hand, and it would have been invisible to any test that only counted cells.
+ *
+ * So the plate is drawn **complete and in the visor colour under every face**,
+ * and a face only recolours the cells it occupies. The holes cannot come back
+ * because nothing is ever left out.
+ *
+ * It is derived from the data rather than typed — the visor cells plus the
+ * baked face — and asserted to be the solid rectangle it looks like, so a
+ * regenerated model with a different visor fails here rather than on screen.
+ */
+const VISOR_PLATE: readonly RobotVector[] = Object.freeze(
+  (() => {
+    const cells = new Map<string, RobotVector>();
+
+    for (const voxel of AGENT_ROBOT.voxels) {
+      if (voxel.position[2] !== VISOR_Z) continue;
+      if (voxel.role !== 'visor' && voxel.role !== 'glyph') continue;
+
+      cells.set(`${voxel.position[0]},${voxel.position[1]}`, voxel.position);
+    }
+
+    // Every overlay has to land on the plate, or a face cell would be the one
+    // thing holding a hole open.
+    for (const face of Object.values(AGENT_ROBOT.faces)) {
+      for (const cell of face) {
+        const key = `${cell.position[0]},${cell.position[1]}`;
+
+        if (!cells.has(key)) {
+          throw new Error(`[voxel-guard/web] the face cell ${key} is outside the visor plate`);
+        }
+      }
+    }
+
+    const xs = [...cells.values()].map((cell) => cell[0]);
+    const ys = [...cells.values()].map((cell) => cell[1]);
+    const width = Math.max(...xs) - Math.min(...xs) + 1;
+    const height = Math.max(...ys) - Math.min(...ys) + 1;
+
+    if (cells.size !== width * height) {
+      throw new Error(
+        `[voxel-guard/web] the visor plate is ${cells.size} cells, not the ` +
+          `${width} × ${height} rectangle it spans`,
+      );
+    }
+
+    return [...cells.values()];
+  })(),
+);
+
+/**
+ * The visible voxels the plate does not cover.
+ *
+ * Both the baked face and the visor's own front cells are left out, because
+ * the plate draws that whole face itself. The two sets together come back to
+ * the data's visible count exactly, which `agent-robots.test.ts` checks.
+ */
 const BODY_VOXELS: readonly RobotVoxel[] = Object.freeze(
-  AGENT_ROBOT.voxels.filter((voxel) => voxel.visible && voxel.role !== 'glyph'),
+  AGENT_ROBOT.voxels.filter(
+    (voxel) =>
+      voxel.visible &&
+      voxel.role !== 'glyph' &&
+      !(voxel.position[2] === VISOR_Z && voxel.role === 'visor'),
+  ),
 );
 
 /** The visible light voxels, which a look either glows or leaves alone. */
@@ -130,11 +226,20 @@ const LIGHT_BODY_INDICES: readonly number[] = Object.freeze(
   LIGHT_VOXELS.map((light) => BODY_VOXELS.indexOf(light)).filter((index) => index >= 0),
 );
 
+/** Which cell of which overlay covers a plate cell, by `x,y`. */
+const FACE_CELLS: ReadonlyMap<string, ReadonlyMap<string, string>> = new Map(
+  Object.entries(AGENT_ROBOT.faces).map(([name, cells]) => [
+    name,
+    new Map(cells.map((cell) => [`${cell.position[0]},${cell.position[1]}`, cell.role])),
+  ]),
+);
+
 export const BODY_VOXEL_COUNT = BODY_VOXELS.length;
 export const LIGHT_VOXEL_COUNT = LIGHT_VOXELS.length;
+export const VISOR_PLATE_COUNT = VISOR_PLATE.length;
 
-/** How many body instances one agent owns: its voxels, then its face slots. */
-export const BODY_STRIDE = BODY_VOXEL_COUNT + FACE_SLOTS;
+/** How many body instances one agent owns: its voxels, then its visor plate. */
+export const BODY_STRIDE = BODY_VOXEL_COUNT + VISOR_PLATE_COUNT;
 /** How many unlit instances one agent owns: its lights, then its face slots. */
 export const UNLIT_STRIDE = LIGHT_VOXEL_COUNT + FACE_SLOTS;
 
@@ -361,31 +466,43 @@ export function createAgentRobots(): AgentRobots {
       for (const local of LIGHT_BODY_INDICES) hide(body, base + local);
     }
 
-    // The face overlay, in the body mesh while it is not a glowing one.
-    const faceCells = AGENT_ROBOT.faces[lookFace(look)] ?? [];
-    const faceGlows = faceCells.some((cell) => cell.role !== 'glyph');
+    // The visor plate, complete, with the face recolouring the cells it
+    // occupies. Every cell is drawn every frame — a face that covers fewer
+    // cells than the last one cannot leave a hole behind it, which is the bug
+    // this replaced.
+    const face = FACE_CELLS.get(lookFace(look));
 
-    for (let slotIndex = 0; slotIndex < FACE_SLOTS; slotIndex += 1) {
-      const index = base + BODY_VOXELS.length + slotIndex;
-      const cell = faceCells[slotIndex];
+    VISOR_PLATE.forEach((cell, local) => {
+      const index = base + BODY_VOXELS.length + local;
 
-      if (hidden || faceGlows || cell === undefined) {
+      if (hidden) {
         hide(body, index);
-        continue;
+        return;
+      }
+
+      const faceRole = face?.get(`${cell[0]},${cell[1]}`);
+      // A glowing face cell — the X eyes — belongs to the unlit mesh, so the
+      // plate stands down there and nowhere else.
+      const glows = faceRole !== undefined && FACE_LIGHT_ROLES.includes(faceRole);
+
+      if (glows) {
+        hide(body, index);
+        return;
       }
 
       place(
         body,
         index,
-        x + voxelsToUnits(cell.position[0]),
-        baseY + voxelsToUnits(cell.position[1]),
-        z + voxelsToUnits(cell.position[2]),
+        x + voxelsToUnits(cell[0]),
+        baseY + voxelsToUnits(cell[1]),
+        z + voxelsToUnits(cell[2]),
         voxelsToUnits(1),
         voxelsToUnits(1),
         voxelsToUnits(1),
       );
-      body.setColorAt(index, colour.set(lookColour(look, cell.role)));
-    }
+      // The face's own colour where it has a cell, the visor's everywhere else.
+      body.setColorAt(index, colour.set(lookColour(look, faceRole ?? 'visor')));
+    });
   }
 
   function drawUnlit(robot: Robot, agentIndex: number, baseY: number, hidden: boolean): void {
@@ -415,14 +532,15 @@ export function createAgentRobots(): AgentRobots {
       unlit.setColorAt(index, colour.set(lights.colour));
     });
 
+    // Only the glowing cells of the face — the X eyes. A glyph-roled face is a
+    // tone-mapped part of the visor plate instead, drawn by `drawBody`.
     const faceCells = AGENT_ROBOT.faces[lookFace(look)] ?? [];
-    const faceGlows = faceCells.some((cell) => cell.role !== 'glyph');
 
     for (let slotIndex = 0; slotIndex < FACE_SLOTS; slotIndex += 1) {
       const index = base + LIGHT_VOXELS.length + slotIndex;
       const cell = faceCells[slotIndex];
 
-      if (hidden || !faceGlows || cell === undefined) {
+      if (hidden || cell === undefined || !FACE_LIGHT_ROLES.includes(cell.role)) {
         hide(unlit, index);
         continue;
       }

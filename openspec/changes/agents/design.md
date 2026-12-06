@@ -79,6 +79,27 @@ unavailable = the verdict, failed-disguised and failed-claimed-nothing = the
 verdict with `claimed`, and paying/settled/dismissed = the stage (`dismissed`
 being an agent that has left the list).
 
+### The visor is a plate, not a face drawn on top
+
+Found by hand, after the first by-hand round: the neutral face left two holes
+beside the mouth. The data bakes the *smile* in — its nine `glyph` voxels stand
+where nine visor voxels would otherwise be — so the visor's front face is only
+complete while the robot is smiling. Swapping in another overlay removed the
+smile's cells without restoring the visor under them. `neutral` lost two cells;
+the X eyes would have lost four.
+
+So the whole front face is drawn every frame as a complete 11 × 7 plate in the
+visor colour, and a face only **recolours** the cells it occupies. The plate is
+derived from the data (the visor cells at that depth plus the baked face) and
+asserted to be the solid rectangle it spans, so a regenerated model with a
+different visor fails a test rather than showing a hole.
+
+It also restores an invariant worth having: 2,135 static voxels plus the 77-cell
+plate is 2,212, exactly the data's visible count. A cell-counting test would
+never have caught the holes — the question has to be asked of every plate cell,
+*does something draw you* — which is what `agent-robots.test.ts` now does for
+all three faces.
+
 ### One clock, one geometry
 
 A single scene clock drives walking, bobbing, the flame, the marker spin and the

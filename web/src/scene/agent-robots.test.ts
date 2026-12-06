@@ -18,13 +18,16 @@ import {
   RING_HEIGHT_UNITS,
   SLOTS_UNITS,
   SLOT_COUNT,
+  FACE_LIGHT_ROLES,
   lookColour,
+  lookFace,
   walkInDurationMs,
 } from './agent-maths';
 import {
   BODY_STRIDE,
   BODY_VOXEL_COUNT,
   FACE_SLOTS,
+  VISOR_PLATE_COUNT,
   LIGHT_VOXEL_COUNT,
   UNLIT_STRIDE,
   createAgentRobots,
@@ -63,6 +66,33 @@ function positionOf(mesh: { getMatrixAt(i: number, m: Matrix4): void }, index: n
   return new Vector3().setFromMatrixPosition(matrix);
 }
 
+/**
+ * Where a run of instances is drawn, as a set of positions.
+ *
+ * Keyed on the position so the two meshes can be compared: a cell drawn by
+ * the body and a cell drawn by the unlit mesh land on the same key, which is
+ * how "drawn by both" and "drawn by neither" are told apart.
+ */
+function drawnPositions(
+  mesh: { getMatrixAt(i: number, m: Matrix4): void },
+  from: number,
+  count: number,
+): Set<string> {
+  const keys = new Set<string>();
+
+  for (let local = 0; local < count; local += 1) {
+    const index = from + local;
+
+    if (!isDrawn(mesh, index)) continue;
+
+    const at = positionOf(mesh, index);
+
+    keys.add(`${at.x.toFixed(5)}|${at.y.toFixed(5)}|${at.z.toFixed(5)}`);
+  }
+
+  return keys;
+}
+
 describe('the robots as meshes', () => {
   let robots: AgentRobots;
 
@@ -70,11 +100,26 @@ describe('the robots as meshes', () => {
     robots = createAgentRobots();
   });
 
-  it('draws only the visible voxels, and not the baked face among them', () => {
-    // 2,212 visible less the nine glyph voxels the overlay replaces.
-    expect(BODY_VOXEL_COUNT).toBe(AGENT_ROBOT.visibleCount - 9);
+  it('draws exactly the visible voxels, counting the plate', () => {
+    // The static voxels leave out both the baked face and the visor's own
+    // front cells, because the plate draws that whole face itself. The two
+    // sets together come back to the data's count exactly — which is the
+    // invariant the missing-cell bug broke.
+    expect(BODY_VOXEL_COUNT + VISOR_PLATE_COUNT).toBe(AGENT_ROBOT.visibleCount);
+    expect(BODY_VOXEL_COUNT + VISOR_PLATE_COUNT).toBe(2212);
     expect(LIGHT_VOXEL_COUNT).toBe(AGENT_ROBOT.lightCount);
     expect(FACE_SLOTS).toBe(13);
+  });
+
+  it('is an 11 by 7 visor plate, the whole front face', () => {
+    expect(VISOR_PLATE_COUNT).toBe(77);
+    // The 68 visor cells at z 7 plus the 9 the baked smile stands in for.
+    const visorAtFront = AGENT_ROBOT.voxels.filter(
+      (voxel) => voxel.position[2] === 7 && voxel.role === 'visor',
+    );
+
+    expect(visorAtFront).toHaveLength(68);
+    expect(visorAtFront.length + 9).toBe(VISOR_PLATE_COUNT);
   });
 
   it('allocates one set of instances per slot and no more', () => {
@@ -264,6 +309,83 @@ describe('the look', () => {
 
     // Verified: the 18 lights move to the unlit mesh and glow.
     expect(isDrawn(robots.unlit, 0)).toBe(true);
+  });
+
+  it('leaves no hole in the visor, whichever face is worn', () => {
+    // The bug this replaced, found by hand: the data bakes the smile in, so
+    // swapping to another face removed its cells without restoring the visor
+    // underneath. `neutral` lost two cells beside the mouth; the X eyes lost
+    // four. Counting cells would not have caught it — the question has to be
+    // asked of every plate cell: does *something* draw you?
+    for (const look of ['unverified', 'verified', 'villain'] as const) {
+      robots.setAgents([stateFor({ look })]);
+      robots.update(0.5);
+
+      const plate = drawnPositions(robots.body, BODY_VOXEL_COUNT, VISOR_PLATE_COUNT);
+      const lit = drawnPositions(robots.unlit, LIGHT_VOXEL_COUNT, FACE_SLOTS);
+
+      // Every cell of the plate is drawn exactly once, by one mesh or the
+      // other: never neither, which is a hole, and never both, which
+      // z-fights.
+      expect(plate.size + lit.size, `${look}: cells drawn`).toBe(VISOR_PLATE_COUNT);
+
+      for (const key of lit) {
+        expect(plate.has(key), `${look}: ${key} drawn by both meshes`).toBe(false);
+      }
+
+      // And it is this face that is lit, not the last one's leftovers.
+      const glowing = (AGENT_ROBOT.faces[lookFace(look)] ?? []).filter((cell) =>
+        FACE_LIGHT_ROLES.includes(cell.role),
+      );
+
+      expect(lit.size, `${look}: glowing face cells`).toBe(glowing.length);
+    }
+  });
+
+  it('colours every plate cell either the visor or its own face', () => {
+    // The direction that matters for the neutral face: the smile's corner
+    // cells must come back as visor, not stay glyph and not go missing.
+    robots.setAgents([stateFor({ look: 'unverified' })]);
+    robots.update(0.5);
+
+    const visorHex = new Color(lookColour('unverified', 'visor')).getHexString();
+    const glyphHex = new Color(lookColour('unverified', 'glyph')).getHexString();
+    const counts = { visor: 0, glyph: 0, other: 0 };
+
+    for (let local = 0; local < VISOR_PLATE_COUNT; local += 1) {
+      const colour = new Color();
+
+      robots.body.getColorAt(BODY_VOXEL_COUNT + local, colour);
+
+      const hex = colour.getHexString();
+
+      if (hex === visorHex) counts.visor += 1;
+      else if (hex === glyphHex) counts.glyph += 1;
+      else counts.other += 1;
+    }
+
+    // The neutral face is nine glyph cells; the other 68 are the visor.
+    expect(counts.glyph).toBe(9);
+    expect(counts.visor).toBe(VISOR_PLATE_COUNT - 9);
+    expect(counts.other).toBe(0);
+  });
+
+  it('puts the whole plate on the visor, at one depth', () => {
+    robots.setAgents([stateFor({ look: 'villain' })]);
+    robots.update(0.5);
+
+    const depths = new Set<string>();
+
+    for (const key of drawnPositions(robots.body, BODY_VOXEL_COUNT, VISOR_PLATE_COUNT)) {
+      depths.add(key.split('|')[2] ?? '');
+    }
+    for (const key of drawnPositions(robots.unlit, LIGHT_VOXEL_COUNT, FACE_SLOTS)) {
+      depths.add(key.split('|')[2] ?? '');
+    }
+
+    // One z for all of it, so the face cannot sit in front of or behind the
+    // plate it is part of.
+    expect(depths.size).toBe(1);
   });
 
   it("glows the villain's X eyes and nothing else's face", () => {
