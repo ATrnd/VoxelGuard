@@ -113,8 +113,13 @@ export const AGENT_CARD_CSS_VARIABLES: Readonly<Record<string, string>> = Object
   '--vg-ac-blink-ms': `${BLINK_MS}ms`,
   '--vg-ac-button-ms': `${BUTTON_TRANSITION_MS}ms`,
   '--vg-ac-reduced-motion-ms': `${REDUCED_MOTION_MS}ms`,
-  '--vg-ac-tail-inset': `${TAIL_INSET_PX}px`,
 });
+
+// `TAIL_INSET_PX` is deliberately **not** above. It decides whether a tail is
+// drawn at all, which is `placeCard`'s business and never the stylesheet's —
+// the CSS only needs the tail's own 12 × 12 size, which is a different figure
+// that happens to share a number. The source test caught it being exported
+// here and never used, which is exactly what that assertion is for.
 
 /**
  * The brief's clamp, including its unusual upper bound.

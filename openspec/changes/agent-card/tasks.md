@@ -96,17 +96,17 @@ spends anything; section 8 is a by-hand round that also spends nothing.
 
 ## 5. The card on screen
 
-- [ ] 5.1 Add `web/src/ui/agent-card.ts` and `agent-card.css`: the panel, tail,
+- [x] 5.1 Add `web/src/ui/agent-card.ts` and `agent-card.css`: the panel, tail,
       pill, chip, rows, facts, reason box and buttons, the 180 ms fade in, the
       JetBrains Mono already self-hosted, and the inline SVG icons from the
       brief. Verify: DOM tests over the rendered structure per state, and a
       source test that the module imports no `three` and reaches no service.
-- [ ] 5.2 Write the follow to the DOM each frame — `translate3d` to one decimal,
+- [x] 5.2 Write the follow to the DOM each frame — `translate3d` to one decimal,
       `data-side`, `data-tail`, the tail's custom property, `visibility: hidden`
       until the first placement and whenever there is no anchor. Verify: tests
       that nothing is written before the first placement and that a missing
       anchor hides rather than parks the card.
-- [ ] 5.3 Add the keyboard behaviour: `role="dialog"` not modal, the tab order ×
+- [x] 5.3 Add the keyboard behaviour: `role="dialog"` not modal, the tab order ×
       then the buttons with disabled ones skipped, Escape hiding, the reason
       announced once, focus not moved in on open, and focus moving to the card
       when a focused button removes itself. Verify: tests for each, including

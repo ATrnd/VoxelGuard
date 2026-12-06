@@ -1,0 +1,383 @@
+/*
+ * The agent card, from `docs/visual-spec/07-agent-card.md`, "Box and look".
+ *
+ * Every figure that could only be the brief's arrives as a `--vg-ac-*` custom
+ * property, written on the element by `agent-card.ts` from
+ * `agent-card-maths.ts`. This file declares none of them — `agent-card.source.test.ts`
+ * fails if it does, which is what stops the CSS quietly outranking the module.
+ *
+ * Colours are literals here on purpose, exactly as the service window's are:
+ * a colour is judged against a screenshot in a browser, after a Display-P3 to
+ * sRGB conversion, and never against a test.
+ */
+
+.vg-ac {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 40;
+  box-sizing: border-box;
+  width: var(--vg-ac-width);
+  padding: 12px;
+  border: 1px solid #1f2a33;
+  border-radius: 6px;
+  background: rgba(11, 14, 20, 0.9);
+  box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  backdrop-filter: blur(4px);
+  color: #e6edf3;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 13px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  pointer-events: auto;
+
+  /* Hidden until the first placement, so it never flashes at 0, 0. */
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity var(--vg-ac-entrance-ms) ease-out;
+}
+
+.vg-ac[data-placed='1'] {
+  visibility: visible;
+}
+
+.vg-ac[data-shown='1'] {
+  opacity: 1;
+}
+
+.vg-ac[data-failed='1'] {
+  border-color: rgba(255, 90, 90, 0.55);
+}
+
+.vg-ac:focus-visible,
+.vg-ac__button:focus-visible,
+.vg-ac__close:focus-visible {
+  outline: 2px solid #3ee07a;
+  outline-offset: 2px;
+}
+
+/* The tail: a square turned 45°, with the two edges facing the card erased. */
+.vg-ac__tail {
+  position: absolute;
+  left: var(--vg-ac-tail-x);
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  background: #0b0e14;
+  border: 1px solid #1f2a33;
+  transform: rotate(45deg);
+}
+
+.vg-ac[data-tail='0'] .vg-ac__tail {
+  display: none;
+}
+
+.vg-ac[data-side='above'] .vg-ac__tail {
+  bottom: -7px;
+  border-top: 0;
+  border-left: 0;
+}
+
+.vg-ac[data-side='below'] .vg-ac__tail {
+  top: -7px;
+  border-bottom: 0;
+  border-right: 0;
+}
+
+.vg-ac__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.vg-ac__heading {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.vg-ac__title {
+  font-size: 15px;
+  font-weight: 700;
+  color: #e6edf3;
+  overflow-wrap: anywhere;
+}
+
+.vg-ac__struck {
+  color: #8b95a1;
+  text-decoration: line-through;
+}
+
+.vg-ac__sub {
+  font-size: 11px;
+  font-weight: 400;
+  color: #8b95a1;
+}
+
+.vg-ac__pill {
+  flex: 0 0 auto;
+  padding: 0 7px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.vg-ac__pill[data-tone='amber'] {
+  color: #f5b041;
+}
+.vg-ac__pill[data-tone='green'] {
+  color: #3ee07a;
+}
+.vg-ac__pill[data-tone='red'] {
+  color: #ff5a5a;
+}
+.vg-ac__pill[data-tone='muted'] {
+  color: #8b95a1;
+}
+
+/* The mark chip: a small diamond that glows in the colour of its state. */
+.vg-ac__chip {
+  width: 10px;
+  height: 10px;
+  margin-top: 7px;
+  border-radius: 2px;
+  transform: rotate(45deg);
+}
+
+.vg-ac__chip[data-chip='silver'] {
+  background: #c0c7d0;
+  box-shadow: 0 0 6px #c0c7d0;
+}
+.vg-ac__chip[data-chip='gold'] {
+  background: #f2c94c;
+  box-shadow: 0 0 8px #f2c94c;
+}
+.vg-ac__chip[data-chip='red'] {
+  background: #ff5a5a;
+  box-shadow: 0 0 8px #ff5a5a;
+}
+
+.vg-ac__label {
+  margin: 4px 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #8b95a1;
+}
+
+.vg-ac__facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 10px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.vg-ac__facts dt {
+  color: #8b95a1;
+}
+
+.vg-ac__facts dd {
+  margin: 0;
+  color: #e6edf3;
+}
+
+.vg-ac__hint {
+  margin-top: 8px;
+  font-size: 11px;
+  color: #f5b041;
+}
+
+.vg-ac__rows {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.vg-ac__row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 13px;
+  animation: vg-ac-row-in var(--vg-ac-row-appear-ms) ease-out both;
+}
+
+@keyframes vg-ac-row-in {
+  from {
+    opacity: 0;
+    transform: translateX(calc(-1 * var(--vg-ac-row-slide)));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.vg-ac__row-icon {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+}
+
+.vg-ac__row[data-state='passed'] .vg-ac__row-icon {
+  color: #3ee07a;
+}
+
+.vg-ac__row[data-state='failed'] {
+  color: #ff5a5a;
+}
+
+.vg-ac__row[data-state='checking'] {
+  color: #f5b041;
+}
+
+.vg-ac__row[data-state='checking'] .vg-ac__row-icon {
+  animation: vg-ac-blink var(--vg-ac-blink-ms) steps(1, end) infinite;
+}
+
+@keyframes vg-ac-blink {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+.vg-ac__row[data-state='not-checked'] {
+  color: #8b95a1;
+}
+
+.vg-ac__row-note {
+  font-size: 11px;
+  color: #8b95a1;
+}
+
+.vg-ac__tally {
+  font-size: 11px;
+  color: #8b95a1;
+}
+
+.vg-ac__reason {
+  padding: 6px 8px;
+  border-left: 2px solid #ff5a5a;
+  border-radius: 2px;
+  background: rgba(255, 90, 90, 0.12);
+  font-size: 13px;
+  color: #e6edf3;
+}
+
+.vg-ac__step {
+  font-size: 13px;
+  color: #f5b041;
+}
+
+.vg-ac__done {
+  font-size: 13px;
+  font-weight: 700;
+  color: #3ee07a;
+}
+
+.vg-ac__actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 10px;
+}
+
+.vg-ac__actions:empty {
+  display: none;
+}
+
+.vg-ac__button {
+  border-radius: 4px;
+  padding: 6px 12px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    filter var(--vg-ac-button-ms) ease-out,
+    transform var(--vg-ac-button-ms) ease-out,
+    border-color var(--vg-ac-button-ms) ease-out;
+}
+
+.vg-ac__button--primary {
+  border: 1px solid #3ee07a;
+  background: #3ee07a;
+  color: #0b0e14;
+}
+
+.vg-ac__button--secondary {
+  border: 1px solid #1f2a33;
+  background: transparent;
+  color: #e6edf3;
+}
+
+.vg-ac__button:hover:not(:disabled) {
+  filter: brightness(1.12);
+}
+
+.vg-ac__button--secondary:hover:not(:disabled) {
+  border-color: #8b95a1;
+}
+
+.vg-ac__button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.vg-ac__button:disabled {
+  border-color: #1f2a33;
+  background: transparent;
+  color: #8b95a1;
+  cursor: not-allowed;
+  filter: none;
+}
+
+.vg-ac__note {
+  font-size: 11px;
+  color: #8b95a1;
+}
+
+.vg-ac__close {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #8b95a1;
+  cursor: pointer;
+}
+
+.vg-ac__close:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: #e6edf3;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vg-ac,
+  .vg-ac__button {
+    transition-duration: var(--vg-ac-reduced-motion-ms);
+  }
+
+  .vg-ac__row {
+    animation-duration: var(--vg-ac-reduced-motion-ms);
+  }
+
+  .vg-ac__row[data-state='checking'] .vg-ac__row-icon {
+    animation: none;
+  }
+}
