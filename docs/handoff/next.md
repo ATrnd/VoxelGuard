@@ -1,10 +1,10 @@
 # The next changes, in order
 
-**`agent-card-payment` is active and owes its by-hand round.** It is built and
-`npm run check` passes; nothing in it has paid anything. Every section below is
-labelled with where it stands.
+**Nothing is active.** The most recent change is `agent-card-payment`, archived
+on 2026-12-06 as the **32nd**; `openspec/changes/` holds only `archive/`. Every
+section below is labelled with where it stands.
 
-## 0. The payment wiring — **built 2026-12-06, by-hand round owed**
+## 0. The payment wiring — **archived 2026-12-06**
 
 Done: a real EUDemo payment behind Pay, the payment states driven by the real
 outcomes rather than reachable only from a test, and `round-runtime`'s "What is
@@ -20,8 +20,13 @@ And **the three paying step texts were deleted from `07-agent-card.md`** rather
 than implemented, because `/pay` is one call and there is nothing real to
 report between its halves.
 
-**What is left is the by-hand round, and it is the only step that spends.**
-0.25 EUDemo, once. The checklist is in `docs/visual-spec/07b-payment.md`.
+**Its by-hand round passed and spent 0.25 EUDemo once** — order
+`ord-20261206-203405-wsczeocerh`, transaction `236f50b6…01ce`, the first time a
+press on the player-facing page moved money. **It found no bugs**, which no
+by-hand round here had managed before. Five states it could not force are owed
+at the video run; `handoff/obligations.md` says why each is unforcible, and the
+awkward one is that **`/pay` never answers `unknown`**, so payment-unsure is
+reachable only from Check again on a payment the server can no longer read.
 
 ## 0a. "Finish round" belongs to the delivery panel, not to the card
 
@@ -45,7 +50,7 @@ control does not exist yet.
 
 ## 0b. The page's wiring, lifted out so a test can construct it
 
-**Next, and no longer blocked.** The payment change has landed, so this is the
+**Next.** The payment change has landed and is archived, so this is the
 follow-up it was deliberately scheduled behind. `web/src/game-page.ts` cannot be instantiated in a test — it builds a
 real renderer — so its behaviour is asserted by reading it as text, and
 **both** of `agent-card`'s by-hand bugs lived in that gap: a missing `pickAgent`

@@ -2,7 +2,8 @@
 
 The game core is complete as pure logic, a runtime drives it, and **a whole
 round has been played by hand, ending in a real report the player viewed and
-downloaded**: verification asks the Concordium agent registry, payment moves
+downloaded**, and **a player has now paid for one from the game page itself**:
+verification asks the Concordium agent registry, payment moves
 real testnet EUDemo over x402 to the agent's own on-chain wallet confirmed by
 re-reading the chain, and the report the agent produced for that payment came
 back through the server to the browser. **The server now keeps a hash-chained
@@ -12,14 +13,12 @@ standing on its lit floor, clicking it opens the service window, and choosing a
 service brings three robots out of the portal** — the game's own cast, on screen
 for the first time, arriving as one stranger, one legit agent and one villain
 and giving nothing away until a check has run. `game-torii`, `start-pose`,
-`service-window` and `agents` are all built, checked by hand and archived.
-**Nothing is active.**
+`service-window`, `agents`, `agent-card` and `agent-card-payment` are all
+built, checked by hand and archived. **Nothing is active.**
 
 ## Capabilities
 
-**26 capabilities, 370 requirements** — **375 once `agent-card-payment` is
-archived**, which it is not yet: its five added requirements are still deltas in
-`openspec/changes/`, so the number above is what `openspec/specs/` holds today. Each one's requirements live in
+**26 capabilities, 375 requirements.** Each one's requirements live in
 `openspec/specs/<name>/spec.md` — read those, not a summary of them.
 
 | capability           | reqs | what it owns                                                  |
@@ -44,7 +43,7 @@ archived**, which it is not yet: its five added requirements are still deltas in
 | `fake-services`      | 6    | deterministic stand-ins, never in production                  |
 | `game-scene`         | 18   | the player's view: the stage, camera, floor, gate and portal  |
 | `service-window`     | 8    | the modal the gate opens: what is sold, and the two answers   |
-| `payment`            | 5    | only a verified-legit agent can be paid; three outcomes       |
+| `payment`            | 5    | only a verified-legit agent can be paid; four outcomes        |
 | `shared-types`       | 14   | the vocabulary the browser and the server share               |
 | `delivery`           | 4    | opaque reference, view and download                           |
 | `trust-anchor`       | 15   | the record's head on chain, where its holder cannot edit      |
@@ -60,16 +59,39 @@ behind `VG_ALLOW_LIVE_PAYMENT=yes`. The agent's live checks sit behind that
 same gate but spend nothing; the one that calls the Anthropic API needs
 `VG_ALLOW_LIVE_SUMMARY=yes` too.
 
-## `agent-card-payment` — built, **by-hand round still owed**, not archived
+## `agent-card-payment` — built, checked by hand, archived 2026-12-06
 
-**Pay makes a real payment.** The card's Pay goes through the round runtime's
-`payAgent` to the server's existing `/pay`, the four payment states are driven
-by the real outcomes, Check again asks `/payment-status` through
-`resolvePayment`, and the paid card follows its order's delivery. `web` went
-from 1393 tests to **1506**; the repo holds **2741**. Three capabilities
-modified — `agent-card`, `round-runtime` and `payment` — with three requirements
-re-worded and five added, and **nothing has been paid**: every automated test stands the payment ports in, and the live checks
-stayed behind `VG_ALLOW_LIVE_PAYMENT=yes` and were not run.
+**Pay makes a real payment, and a player has made one.** The card's Pay goes
+through the round runtime's `payAgent` to the server's existing `/pay`, the
+payment states are driven by the real outcomes, Check again asks
+`/payment-status` through `resolvePayment`, and the paid card follows its
+order's delivery. `web` went from 1393 tests to **1506**; the repo holds
+**2741**. Three capabilities modified — `agent-card`, `round-runtime` and
+`payment` — with six requirements re-worded and five added. **No automated test
+pays**: every one stands the payment ports in, and the live checks stayed behind
+`VG_ALLOW_LIVE_PAYMENT=yes` and were not run. The by-hand round spent **0.25
+EUDemo, once**.
+
+**The round passed on 2026-12-06**, and it is the **first time a press on the
+player-facing page has moved money**. Order `ord-20261206-203405-wsczeocerh`,
+transaction `236f50b6…01ce`, 250000 EUDemo to agent 1309's own wallet. What it
+settled: PAYING on the paid agent's card and on neither of the others, the card
+turning PAID and then reading "Paid · report delivered", **View payment ↗**
+opening the real transaction on ccdexplorer.io, the player's EUDemo down by
+**exactly 0.25**, and Pay blocked on both the villain and the stranger.
+`handoff/concordium.md` has the figures.
+
+**It found no bugs** — the first by-hand round in this project that did not.
+The reason is worth naming rather than celebrating: the two bugs it would have
+found were designed out instead of caught, because the payment-row decision was
+written into a pure module from the start rather than into the page, which is
+where the last two hid.
+
+**Five checks were deliberately not taken** and are owed at the video run, each
+because a testnet will not produce the state on request: pending and Check
+again, unsure and no Retry, failed and Retry, delivery failed and Try again, and
+a second paid round. All five are held by test; `handoff/obligations.md` carries
+them with why each is unforcible.
 
 **A failure stopped claiming what it cannot know.** The browser collapsed the
 server's `refused` and `unknown` outcomes into one `failed`, with
@@ -106,10 +128,6 @@ is exactly the kind of decision that hid both of `agent-card`'s by-hand bugs.
 card flow from Verify through to a delivered report — and renders a real card
 under `happy-dom` to read the text and the explorer link off it. **The page's
 own wiring is still only read as text**; the extraction is the next change.
-
-**What is owed: the by-hand round, which spends 0.25 EUDemo.** It has not been
-run. `handoff/obligations.md` carries it, with the three states that may not be
-forcible by hand and why.
 
 ## `agent-card` — built, checked by hand, archived 2026-12-06
 
@@ -614,10 +632,12 @@ findings and one refusal.
 
 ## Archived changes
 
-**31 archived**, in `openspec/changes/archive/` — the dated directories there
+**32 archived**, in `openspec/changes/archive/` — the dated directories there
 are the record of what was built and why. The most recent is
-`2026-12-06-agent-card`, which put a panel beside a selected robot and made a
-player's press ask the chain who an agent is. Before it, the same day,
+`2026-12-06-agent-card-payment`, which made Pay move real money from the
+player-facing page and had the report delivered after it. Before it, the same
+day, `2026-12-06-agent-card`, which put a panel beside a selected robot and made
+a player's press ask the chain who an agent is. Before it, the same day,
 `2026-12-06-agents`, which put the game's own cast on screen and made a player
 action start a round for the first time. Before it, and the same day,
 `2026-12-06-service-window`, the first player-facing interface; the five before
@@ -670,11 +690,12 @@ would have let the next attempt pay twice.
 
 ## Where to look for the active change
 
-**Nothing is active.** `agent-card`, `agents` and `service-window` were
-archived on 2026-12-06; `start-pose`, `game-torii`, `game-grid`, `game-scene` and
-`age-anchor-visibility` on 2026-12-05; `age-proof-browser` and
-`age-proof-body-limit` on 2026-12-04. `handoff/next.md` has what comes next, in
-order.
+**Nothing is active.** `agent-card-payment`, `agent-card`, `agents` and
+`service-window` were archived on 2026-12-06; `start-pose`, `game-torii`,
+`game-grid`, `game-scene` and `age-anchor-visibility` on 2026-12-05;
+`age-proof-browser` and `age-proof-body-limit` on 2026-12-04.
+`handoff/next.md` has what comes next, in order — **the page's own wiring,
+lifted out so a test can construct it**.
 
 **An audit anchor is now findable, and finding one cost nothing.**
 `age-anchor-visibility` labelled the success line so a watching operator sees

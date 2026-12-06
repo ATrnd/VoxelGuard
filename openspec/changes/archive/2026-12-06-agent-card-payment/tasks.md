@@ -145,7 +145,7 @@ and are excluded from `npm run check`. Only section 7 spends, by hand, once.
       paying rows with 07b's, pointing at `07b-payment.md` as their authority.
       Verify: those three strings appear nowhere in `docs/`, `openspec/` or
       `src/`.
-- [ ] 7.2 **The by-hand round in a browser — this is the task that spends 0.25
+- [x] 7.2 **The by-hand round in a browser — this is the task that spends 0.25
       EUDemo.** Follow `07b-payment.md`'s "How to check the rebuild". Take the
       free pre-check against the stand-ins first to rule out a stale tab before
       anything is signed. Note the player's EUDemo and the facilitator's CCD

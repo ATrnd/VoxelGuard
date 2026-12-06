@@ -336,28 +336,70 @@
      from the cast, which is the model `game/cast.ts` already stated, and the
      scene now remembers what has walked home.
 
-- **The payment's by-hand round has not been run, and it is the one step that
-  spends.** `agent-card-payment` was built and checked by `npm run check` on
-  2026-12-06, and **nothing in it has paid anything**: every automated test
-  stands the payment ports in, and the live checks stay behind
-  `VG_ALLOW_LIVE_PAYMENT=yes` and were not run. So the whole of the player's
-  payment path is proven against stand-ins and **not once against the chain**.
+- **Settled: the payment's by-hand round passed, and it spent 0.25 EUDemo once.**
+  On 2026-12-06, order `ord-20261206-203405-wsczeocerh`, transaction
+  `236f50b6…01ce` — the **first time a press on the player-facing page moved
+  money**. PAYING on the paid agent's card and on neither of the others, PAID
+  then "Paid · report delivered", **View payment ↗** opening the real
+  transaction, the player's EUDemo down by exactly 0.25, and Pay blocked on the
+  villain and the stranger. Read back off the chain afterwards for nothing:
+  finalized, one `TokenTransfer` of 250000 EUDemo to agent 1309's wallet, fee
+  sponsored by the facilitator. `handoff/concordium.md` has the figures.
 
-  This project has been wrong about exactly that twice before — a stand-in
-  villain that verified as legit, and the dev page sending a decimal amount
-  where atomic units were wanted — so the round is owed rather than optional.
-  The checklist is in `docs/visual-spec/07b-payment.md`, "How to check the
-  rebuild", and the eight settings it needs are present.
+  **It found no bugs, which is the first time a by-hand round here has not.**
+  Kept rather than deleted because that is a claim worth qualifying: the two
+  bugs it would have caught were designed out rather than found, by writing the
+  payment-row decision into a pure module instead of into the page. The round
+  proved the wiring; it did not prove that a round without findings means the
+  next one will be clean.
 
-  **Three of its states may not be forcible by hand**, and the reason is worth
-  carrying: a testnet will not reject a well-formed payment on request, and
-  **`/pay` never answers `unknown`** — so the payment-unsure row is reachable
-  only by pressing Check again on a pending payment whose record the server can
-  no longer read. Pending, unsure and a failed delivery are therefore expected
-  to move to the video run's list rather than be taken in the first sitting. A
-  second round in the same session is cheap and should be taken: the ledger
-  refuses a re-paid order, so it is the check that proves a fresh round pays
-  again.
+- **Nothing here reads a payment back off the chain, the way `preflight:anchor`
+  reads an anchor.** Found on 2026-12-06 while confirming the round's payment,
+  and it cost more than it should have. `preflight:anchor` resolves the
+  transaction and answers "not a registration of data at all" — which is
+  **correct and sounds like a failure**: that branch in
+  `server/src/anchor-node.ts:109-129` is reachable only after the status is
+  `Finalized`, so the unhelpful answer is itself proof the chain has it. But it
+  reports no asset, amount or parties, and the explorer's API gave nothing
+  either (ccdexplorer v1 `Not Found`, v2 `Unauthorized`), so those had to come
+  from a throwaway `getBlockItemStatus` script.
+
+  The remedy is small and obviously worth it before the video: teach the
+  pre-flight to resolve a **payment** as well as an anchor — the transfer's
+  asset, amount, sender, receiver and finalisation — so confirming a payment is
+  one command and not a script somebody writes twice. It spends nothing, since
+  reading the chain is free.
+
+  One thing that lookup established for the first time and is worth keeping:
+  **the player pays no chain fee.** The transfer's fee was sponsored by the
+  facilitator at a cost of `8337649`, with the sender's own cost `0`. That is
+  what the design intends, and until now it was inferred from two balances
+  rather than read off the transaction.
+
+- **Five of the payment's checks are owed at the video run, and each is owed
+  for a reason, not an oversight.** A testnet will not produce any of these
+  states on request:
+
+  1. **Payment pending, and Check again** — needs a payment that submits and
+     does not confirm. A testnet confirms or rejects.
+  2. **Payment unsure, and no Retry** — the hardest of the five. **`/pay` never
+     answers `unknown`**: it arrives only from `/payment-status`, and only for
+     an order whose record the server can no longer read. Reaching it by hand
+     means damaging the ledger deliberately, which is a different exercise.
+  3. **Payment failed, and Retry** — needs the chain to reject a well-formed
+     payment.
+  4. **Delivery failed, and Try again** — needs the agent to refuse a report it
+     has already been paid for.
+  5. **A second paid round in one session** — cheap, and skipped only because
+     the round was budgeted for one payment. It is the check that proves the
+     ledger does not block a _fresh_ round, as against the same order.
+
+  **All five are held by test**, which is why the round stopped at them rather
+  than being blocked: `web/src/agent-card-round.test.ts` drives every one of
+  them through the real round runtime and the real card flow, and
+  `web/src/ui/agent-card-view.test.ts` pins each row's own view model. What no
+  test gives is the look of them, and the video run is already a sitting with
+  the app open.
 
 - **Three of the agent card's checks are owed at the video run.** Its by-hand
   round on 2026-12-06 passed on sameness, placement beside a robot, verifying

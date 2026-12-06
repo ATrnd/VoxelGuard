@@ -96,6 +96,52 @@ agent 1309's wallet.
 check): both finalized, each one `TokenTransfer` of 250000 EUDemo from the
 player to agent 1309's own wallet.
 
+**And the first one a player made from the game page**, on 2026-12-06, from
+`agent-card-payment`'s by-hand round — the first time a press on the
+player-facing interface has moved money:
+
+| what        | value                                                              |
+| ----------- | ------------------------------------------------------------------ |
+| order       | `ord-20261206-203405-wsczeocerh`                                   |
+| transaction | `236f50b62e5596c9c83ab490b93460550026bf1e5d17c10db119cafd897a01ce` |
+| amount      | 250000 atomic units — 0.25 EUDemo                                  |
+| payee       | `3X1KoThneXvcquLG34ywC6jXDx9KNcVmyUSNiD4sQTYXauC5Y1` (agent 1309)  |
+
+The ledger carries it as `recorded` → `submitted` → `settled`, which is the
+record-before-signing order `x402-payment` requires. The player's EUDemo went
+down by **exactly 0.25**, checked before and after.
+
+**Read back off the chain rather than from the server's claim**, the same day
+and spending nothing: `Finalized` in block
+`a2fd437ea3a50fa591843654fc154a5a63b1bd23b88d09a21390fdee7640c89c`, an
+`accountTransaction` / `tokenUpdate` carrying one `TokenTransfer` event of
+`250000` atomic `EUDemo` from the player account
+`4JPYw1tFceEy9WbkstsKgKFLJhThnhUvfAK8azupgCBkXTrCsG` to agent 1309's wallet.
+
+**The fee was sponsored, and the player paid none of it** — sponsor
+`39N2jBEw45qkKLwJ836R43t4nsSwkjUWyruF1jsSbE3b2thNdL`, the facilitator, at a
+cost of `8337649`, with the sender's own cost `0`. That is the arrangement the
+design intends — the facilitator holds CCD and no EUDemo, the player the
+reverse — and this is the first time it has been read back off the chain rather
+than inferred from the two accounts' balances.
+
+**Worth knowing for the next lookup.** `preflight:anchor` will resolve this
+transaction and say "not a registration of data at all", which sounds like a
+failure and is not: that branch in `server/src/anchor-node.ts:109-129` is
+reachable only _after_ the status is `Finalized`, so the unhelpful-looking
+answer is itself proof the chain has the transaction and has finalised it. The
+explorer's own API gave nothing — ccdexplorer v1 answered `Not Found` and v2
+`Unauthorized` — so the asset, amount and parties had to come from
+`getBlockItemStatus` through this repo's own node client. **There is no
+read-only tool here that reports a payment the way `preflight:anchor` reports
+an anchor**, and that is the gap to close if this needs doing again.
+
+**The transaction was opened on the explorer by hand**, through the card's own
+**View payment ↗** link — `https://ccdexplorer.io/testnet/transaction/<hash>`.
+That is also the first use of that URL shape in this project: it existed only
+as prose in two documents until `explorer-link.ts` was written, and it is now
+the only place the host is named.
+
 ## Age verification (researched 2026-12-03)
 
 Every fact below was read from the current docs or from the installed package,
