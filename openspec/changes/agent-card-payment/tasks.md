@@ -27,23 +27,23 @@ and are excluded from `npm run check`. Only section 7 spends, by hand, once.
 
 ## 2. A failure stops claiming what it cannot know
 
-- [ ] 2.1 Add the fourth outcome to the game core's payment port in
+- [x] 2.1 Add the fourth outcome to the game core's payment port in
       `web/src/game/payment.ts:18-47` — unsure, carrying a reason and no
       transaction reference — and keep the recordable-data proof passing.
       Verify: the plain-data compile-time assertion still holds, and a test
       round-trips an unsure outcome through text unchanged.
-- [ ] 2.2 Stop the collapse in `web/src/services/payment.ts:128-135`: `unknown`
+- [x] 2.2 Stop the collapse in `web/src/services/payment.ts:128-135`: `unknown`
       maps to unsure and loses the `"; it may still have moved value"` suffix,
       which the card's own text replaces; `refused` still maps to failed,
       because a refusal does mean nothing was signed. Verify: a test per server
       outcome over the five, asserting the mapped outcome and that no reason
       carries an appended clause.
-- [ ] 2.3 Make the widening a compile error rather than a silent pass — the
+- [x] 2.3 Make the widening a compile error rather than a silent pass — the
       consumer in `web/src/services/round-runtime.ts:430-437` becomes a `switch`
       with a `never` default. Verify: probe by removing the unsure case and
       confirming the typecheck fails, then restore. (This repo has widened
       `PaymentResult` before and got zero errors; that is what this task is for.)
-- [ ] 2.4 Carry unsure through the runtime so it is announced without being read
+- [x] 2.4 Carry unsure through the runtime so it is announced without being read
       as a failure, and record what the round does with it. Verify: a runtime
       test asserts an unsure answer leaves the round unpaid, announces no
       payment failure, and leaves the payment unresolved so it can be asked

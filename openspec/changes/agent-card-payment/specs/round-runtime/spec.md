@@ -58,3 +58,34 @@ as it now is.
 - **GIVEN** a payment running for one agent
 - **WHEN** a payment is asked for on another agent
 - **THEN** it is refused, and what is in flight still names only the first
+
+## ADDED Requirements
+
+### Requirement: An answer that cannot say whether value moved is kept, not failed
+
+An outcome that can neither confirm a payment nor rule out that it moved value
+SHALL be kept as unresolved rather than reported as a failure, SHALL be
+distinguishable from a submitted-and-unconfirmed payment, and SHALL leave the
+round unpaid.
+
+#### Scenario: An answer that cannot tell
+
+- **GIVEN** a payment whose answer can neither confirm it nor say the money
+  stayed where it was
+- **WHEN** the round, the orders and the accepted events are examined
+- **THEN** no payment failure was announced, no order was created, and the round
+  is unpaid
+- **AND** it is kept as unresolved, so asking again is still possible
+
+#### Scenario: Told apart from a pending payment
+
+- **WHEN** an unsure and a pending payment are both unresolved
+- **THEN** each says which kind it is, rather than being told apart by whether a
+  transaction happens to be present
+
+#### Scenario: A pending payment that turns unsure
+
+- **GIVEN** an unresolved payment carrying a transaction
+- **WHEN** asking about it answers that nothing can be told
+- **THEN** it becomes the unsure kind and keeps the transaction already known,
+  because a reference held is still the way back to that payment

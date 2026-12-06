@@ -98,7 +98,7 @@ export function asPaymentOutcome(body: unknown): PaymentOutcome | null {
 /**
  * What the game is told about a server outcome.
  *
- * The core now has three cases and the server five, and the mapping is where
+ * The core now has four cases and the server five, and the mapping is where
  * the care goes:
  *
  * - `paid` → paid, carrying the transaction as the opaque reference.
@@ -108,12 +108,20 @@ export function asPaymentOutcome(body: unknown): PaymentOutcome | null {
  *   player can resolve it.
  * - `failed` → failed. Either nothing was submitted, or the chain rejected it.
  * - `refused` → failed. Nothing was signed, so the money certainly did not
- *   move, and the server's reason is already in plain words.
- * - `unknown` → **pending without a reference**, which the core cannot hold —
- *   so it becomes a failure whose reason says the money may have moved. Only
- *   reachable by asking about an order whose payment was never confirmed
- *   submitted; the browser never has such an order in hand, because it only
- *   asks about payments it saw come back pending.
+ *   move, and the server's reason is already in plain words. This is the one
+ *   case where two server outcomes still meet, and they meet because they
+ *   assert the same thing.
+ * - `unknown` → **unsure**. The reason travels as the server wrote it, with
+ *   nothing appended: the card says what an unsure outcome means, in its own
+ *   words, from its own module. Only reachable by asking about an order whose
+ *   payment was never confirmed submitted — `/pay` never answers `unknown` —
+ *   so in practice it arrives from Check again and never from pressing Pay.
+ *
+ * `unknown` used to become a `failed` carrying "; it may still have moved
+ * value". That made the only difference between "your money is where it was"
+ * and "your money may be gone" a substring of a reason string, and it
+ * contradicted `openspec/specs/payment/spec.md`, which says a failure means no
+ * value moved. The outcome carries it now.
  */
 export function asPaymentResult(outcome: PaymentOutcome): PaymentResult {
   switch (outcome.outcome) {
@@ -129,10 +137,7 @@ export function asPaymentResult(outcome: PaymentOutcome): PaymentResult {
     case 'refused':
       return { outcome: 'failed', reason: outcome.reason };
     case 'unknown':
-      return {
-        outcome: 'failed',
-        reason: `${outcome.reason}; it may still have moved value`,
-      };
+      return { outcome: 'unsure', reason: outcome.reason };
   }
 }
 

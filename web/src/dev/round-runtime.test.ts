@@ -804,6 +804,113 @@ describe('a payment that comes back pending', () => {
   });
 });
 
+describe('an answer that cannot say whether value moved', () => {
+  const UNSURE = 'no usable record of that payment';
+
+  /** Pay the legit agent and let an unsure answer arrive. */
+  async function payAndNotKnow(config: FakeServicesConfig = {}) {
+    const built = build({ paymentUnsure: UNSURE, ...config });
+    openRound(built.runtime);
+    built.runtime.pickAgent(LEGIT);
+    built.runtime.verifyAgent(LEGIT);
+    await settle();
+    built.runtime.payAgent(LEGIT, AMOUNT);
+    await settle();
+    return built;
+  }
+
+  it('announces no failed payment, because a failure would claim too much', async () => {
+    const { notices } = await payAndNotKnow();
+
+    const failures = notices.filter(
+      (notice) => notice.kind === 'event-accepted' && notice.event.type === 'payment-failed',
+    );
+    expect(failures).toEqual([]);
+  });
+
+  it('leaves the round unpaid, with no order', async () => {
+    const { runtime } = await payAndNotKnow();
+
+    expect(Object.keys(runtime.orders())).toEqual([]);
+    expect(runtime.round().orderRef).toBeNull();
+  });
+
+  it('keeps it unresolved, as the weaker kind and with no reference', async () => {
+    const { runtime } = await payAndNotKnow();
+
+    const orders = Object.keys(runtime.unresolved());
+    expect(orders).toHaveLength(1);
+    const kept = runtime.unresolved()[orders[0] as string];
+    // The distinction the card needs: a pending has a transaction to point at
+    // and this does not, which is why they are told apart by `kind` rather than
+    // by whether a hash happens to be present.
+    expect(kept?.kind).toBe('unsure');
+    expect(kept?.transactionRef).toBeNull();
+    expect(kept?.reason).toBe(UNSURE);
+  });
+
+  it('records nothing about it as an event', async () => {
+    const { notices } = await payAndNotKnow();
+
+    const accepted = notices
+      .filter((notice) => notice.kind === 'event-accepted')
+      .map((notice) => (notice.kind === 'event-accepted' ? notice.event.type : ''));
+    expect(accepted).not.toContain('payment-made');
+    expect(accepted).not.toContain('payment-failed');
+  });
+
+  it('can still be asked about, which is the only move it leaves', async () => {
+    const { runtime, fakes } = await payAndNotKnow();
+    const order = Object.keys(runtime.unresolved())[0] as string;
+
+    expect(runtime.resolvePayment(toOrderRef(order)).outcome).toBe('accepted');
+    await settle();
+    // Asking is not paying: exactly one payment was ever made.
+    expect(fakes.payments()).toHaveLength(1);
+  });
+
+  it('is told apart from a pending payment, which keeps its reference', async () => {
+    const { runtime: unsure } = await payAndNotKnow();
+    const pendingBuilt = build({ paymentPends: 'not confirmed in time' });
+    openRound(pendingBuilt.runtime);
+    pendingBuilt.runtime.pickAgent(LEGIT);
+    pendingBuilt.runtime.verifyAgent(LEGIT);
+    await settle();
+    pendingBuilt.runtime.payAgent(LEGIT, AMOUNT);
+    await settle();
+
+    const unsureKept = unsure.unresolved()[Object.keys(unsure.unresolved())[0] as string];
+    const pendingKept =
+      pendingBuilt.runtime.unresolved()[
+        Object.keys(pendingBuilt.runtime.unresolved())[0] as string
+      ];
+
+    expect(unsureKept?.kind).toBe('unsure');
+    expect(pendingKept?.kind).toBe('pending');
+    expect(pendingKept?.transactionRef).not.toBeNull();
+  });
+
+  it('keeps the known transaction when a pending payment turns unsure', async () => {
+    // Asked about a pending payment, the server may lose track of it. The hash
+    // we already hold is still the way back to it, so it is not thrown away.
+    const built = build({ paymentPends: 'not confirmed in time', pendingResolvesTo: 'unsure' });
+    openRound(built.runtime);
+    built.runtime.pickAgent(LEGIT);
+    built.runtime.verifyAgent(LEGIT);
+    await settle();
+    built.runtime.payAgent(LEGIT, AMOUNT);
+    await settle();
+    const order = Object.keys(built.runtime.unresolved())[0] as string;
+
+    built.runtime.resolvePayment(toOrderRef(order));
+    await settle();
+
+    const kept = built.runtime.unresolved()[order];
+    expect(kept?.kind).toBe('unsure');
+    expect(kept?.transactionRef).toBe(`tx-for-${order}`);
+  });
+});
+
 describe('resolving a pending payment', () => {
   const PENDS = 'not confirmed in time';
 

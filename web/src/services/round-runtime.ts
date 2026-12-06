@@ -419,7 +419,28 @@ export function createRoundRuntime(parts: RoundRuntimeParts): RoundRuntime {
             // Submitted, not confirmed. **No failure is announced**, and the
             // order is kept so it can be resolved: the money may have moved.
             keepUnresolved(order, {
+              kind: 'pending',
               transactionRef: result.transactionRef,
+              reason: result.reason,
+              agentId,
+              service,
+              amount,
+              round: askedInRound,
+            });
+            break;
+          case 'unsure':
+            // Weaker than pending and for the same reason not a failure: the
+            // answer cannot say the money stayed put, so nothing here may say
+            // it did. Kept with no transaction, because this answer carries
+            // none — which is what stops a screen offering to pay again.
+            //
+            // Unreachable through this path in practice: `/pay` never answers
+            // `unknown`, so an unsure arrives from asking rather than from
+            // paying. Handled anyway, because the type permits it and the
+            // alternative is the branch that gets written wrong later.
+            keepUnresolved(order, {
+              kind: 'unsure',
+              transactionRef: null,
               reason: result.reason,
               agentId,
               service,
@@ -533,7 +554,15 @@ export function createRoundRuntime(parts: RoundRuntimeParts): RoundRuntime {
           case 'pending':
             // Still unknown. Nothing is announced and nothing is dropped: the
             // only move is to ask again, and the reason may have changed.
-            keepUnresolved(order, { ...pending, reason: result.reason });
+            keepUnresolved(order, { ...pending, kind: 'pending', reason: result.reason });
+            break;
+          case 'unsure':
+            // The server can no longer say. Nothing is announced and nothing is
+            // dropped — asking again is still the only move — but it is kept as
+            // the weaker kind, so a screen stops implying a confirmation is on
+            // its way. The transaction already known is kept: a hash we hold is
+            // still the way back to this payment, whatever the server has lost.
+            keepUnresolved(order, { ...pending, kind: 'unsure', reason: result.reason });
             break;
           default: {
             const unhandled: never = result;

@@ -217,16 +217,56 @@ describe('a pending payment is carried through, never flattened', () => {
     expect(rejected).not.toHaveProperty('transactionRef');
   });
 
-  it('says the money may have moved when nothing is known', () => {
-    // `unknown` has no reference, so the core cannot hold it as pending — but
-    // it must still not read as money that stayed put.
+  it('is unsure, not failed, when nothing is known', () => {
+    // `unknown` has no reference, so the core cannot hold it as pending — and
+    // it must not read as money that stayed put either, because a failure
+    // asserts exactly that. So it is its own outcome.
     const result = asPaymentResult({
       outcome: 'unknown',
       reason: 'the payment was recorded but never confirmed submitted',
     });
 
-    expect(result.outcome).toBe('failed');
-    expect(result.outcome === 'failed' && result.reason).toContain('may still have moved value');
+    expect(result.outcome).toBe('unsure');
+  });
+
+  it('appends nothing to an unsure reason, so no rule rests on a substring', () => {
+    // This used to be a `failed` carrying "; it may still have moved value",
+    // which made "may we offer Retry?" a question about a sentence. The card
+    // says what unsure means, in its own words, from its own module.
+    const reason = 'the payment was recorded but never confirmed submitted';
+    const result = asPaymentResult({ outcome: 'unknown', reason });
+
+    expect(result.outcome === 'unsure' && result.reason).toBe(reason);
+    expect(JSON.stringify(result)).not.toContain('may still have moved value');
+  });
+
+  it('survives the log’s round trip, like every other outcome', () => {
+    // `PaymentResultIsRecordable` proves this at compile time; this proves the
+    // proof is about the right thing, by actually doing the round trip.
+    const result = asPaymentResult({ outcome: 'unknown', reason: 'nothing is known' });
+
+    expect(JSON.parse(JSON.stringify(result))).toEqual(result);
+  });
+
+  it('gives an unsure outcome no reference, because it carries none', () => {
+    const result = asPaymentResult({ outcome: 'unknown', reason: 'nothing is known' });
+
+    expect(result).not.toHaveProperty('transactionRef');
+  });
+
+  it('is the only outcome that neither confirms nor denies that value moved', () => {
+    // The four, read as the one question a player cares about. Exactly one
+    // outcome answers "I cannot tell you", and exactly one asserts "it stayed".
+    const assertsNothingMoved = (outcome: PaymentOutcome): boolean =>
+      asPaymentResult(outcome).outcome === 'failed';
+    const cannotTell = (outcome: PaymentOutcome): boolean =>
+      asPaymentResult(outcome).outcome === 'unsure';
+
+    expect(assertsNothingMoved({ outcome: 'refused', reason: 'the cap was exceeded' })).toBe(true);
+    expect(assertsNothingMoved({ outcome: 'failed', reason: 'the chain rejected it' })).toBe(true);
+    expect(assertsNothingMoved({ outcome: 'unknown', reason: 'nothing is known' })).toBe(false);
+    expect(cannotTell({ outcome: 'unknown', reason: 'nothing is known' })).toBe(true);
+    expect(cannotTell(PENDING)).toBe(false);
   });
 });
 

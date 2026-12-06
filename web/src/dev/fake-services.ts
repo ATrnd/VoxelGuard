@@ -48,11 +48,22 @@ export type FakeServicesConfig = {
    */
   readonly paymentPends?: string;
   /**
+   * When set, a payment comes back **unsure** with this reason — neither
+   * confirmed nor known to have left the money alone — and so does a question
+   * about one, when `pendingResolvesTo` says `unsure`.
+   *
+   * Staged here because the real server answers it only from
+   * `/payment-status`, and only for an order whose record it can no longer
+   * read. That is not a state a testnet can be asked to produce.
+   */
+  readonly paymentUnsure?: string;
+  /**
    * What asking about a pending payment answers. Defaults to settled.
    *
    * `pending` keeps it unresolved, so asking repeatedly can be watched.
+   * `unsure` is the answer that cannot say whether value moved.
    */
-  readonly pendingResolvesTo?: 'paid' | 'failed' | 'pending';
+  readonly pendingResolvesTo?: 'paid' | 'failed' | 'pending' | 'unsure';
   /** When set, every delivery fails with this reason. */
   readonly deliveryFails?: string;
   /** When set, the first delivery per order fails with this reason, then succeeds. */
@@ -288,6 +299,13 @@ export function createFakeServices(
           reason: config.paymentPends,
         };
       }
+      if (config.paymentUnsure !== undefined) {
+        // Weaker than pending: no reference, and no claim either way about
+        // whether value moved. The real server never answers this to a payment
+        // — only to a question about one — so this exists for the branch's
+        // sake rather than to imitate a thing `/pay` does.
+        return { outcome: 'unsure', reason: config.paymentUnsure };
+      }
       return { outcome: 'paid', transactionRef: `tx-for-${order}` };
     },
 
@@ -304,6 +322,14 @@ export function createFakeServices(
             outcome: 'pending',
             transactionRef: `tx-for-${order}`,
             reason: config.paymentPends ?? 'the stand-in is still not sure',
+          };
+        case 'unsure':
+          // The one the real server actually answers this way: asked about an
+          // order it holds no usable record for, it can neither confirm the
+          // payment nor say the money stayed put.
+          return {
+            outcome: 'unsure',
+            reason: config.paymentUnsure ?? 'the stand-in can no longer tell',
           };
         case 'paid':
           return { outcome: 'paid', transactionRef: `tx-for-${order}` };

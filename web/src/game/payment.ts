@@ -36,12 +36,32 @@ export type PaymentResult =
       readonly reason: string;
     }
   | {
+      readonly outcome: 'unsure';
+      /**
+       * The answer could neither confirm the payment nor rule out that it moved
+       * value. **Not a failure, and not pending either.**
+       *
+       * Pending has a transaction to ask the chain about; this does not, which
+       * is exactly what makes it its own case. It arises when the server can
+       * find no usable record of a payment it may nonetheless have submitted —
+       * so the one thing that must not happen is calling it failed, because a
+       * failure asserts the money is still where it was.
+       *
+       * It carried that assertion until 2026-12-06: this was flattened into
+       * `failed` with "; it may still have moved value" glued onto the reason,
+       * which left a player-facing safety rule — may we offer Retry? — resting
+       * on a substring of a sentence. The outcome is the distinction now.
+       */
+      readonly reason: string;
+    }
+  | {
       readonly outcome: 'failed';
       /**
        * Why the payment did not go through, in plain words.
        *
        * A failure means **no value moved**: either nothing was submitted, or
-       * what was submitted was rejected where value moves.
+       * what was submitted was rejected where value moves. Anything that cannot
+       * claim that much is an `unsure`, never this.
        */
       readonly reason: string;
     };

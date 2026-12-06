@@ -62,8 +62,22 @@ export type UnresolvedPayments = {
 
 /** One unresolved payment, and everything needed to finish it. */
 export type UnresolvedPayment = {
-  /** The reference the payment came back with, to ask about again. */
-  readonly transactionRef: string;
+  /**
+   * Which kind of not-yet-known this is.
+   *
+   * `pending` was submitted and carries a transaction the chain can be asked
+   * about. `unsure` is the weaker one: the answer could neither confirm the
+   * payment nor rule out that it moved value, and there may be no transaction
+   * to point at. Both are kept and both can be asked again; they are told apart
+   * because what a screen may safely offer differs — a `pending` may be waited
+   * on, and an `unsure` must never be followed by an unprompted second payment.
+   */
+  readonly kind: 'pending' | 'unsure';
+  /**
+   * The reference the payment came back with, to ask about again, or nothing
+   * when the answer carried none. Only an `unsure` can be missing one.
+   */
+  readonly transactionRef: string | null;
   /** Why it is not yet known, in the service's words. */
   readonly reason: string;
   /** The agent that was paid, so a resolution can announce the right payment. */
