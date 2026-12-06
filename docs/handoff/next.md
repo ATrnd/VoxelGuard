@@ -1,8 +1,34 @@
 # The next changes, in order
 
-**Nothing is active.** The most recent change is `agents`, archived on
-2026-12-06 as the 30th; `openspec/changes/` holds only `archive/`. Every section
-below is labelled with where it stands.
+**Nothing is active.** The most recent change is `agent-card`, archived on
+2026-12-06 as the **31st**; `openspec/changes/` holds only `archive/`. Every
+section below is labelled with where it stands.
+
+## 0. The payment wiring, and a test the page still needs
+
+**Next.** The card is built and a player can verify any of the three agents
+against the live registry, and Pay reports "pay requested" and nothing else.
+What the payment change owes: a real EUDemo payment behind that button, the
+four payment states driven by it rather than reachable only from a test, and
+`round-runtime`'s "What is in flight is visible without being part of the game"
+re-worded to name the paying agent — which `handoff/obligations.md` has carried
+since `agents`.
+
+**It also inherits a follow-up, deliberately scheduled after it rather than
+before.** `web/src/game-page.ts` cannot be instantiated in a test — it builds a
+real renderer — so its behaviour is asserted by reading it as text, and
+**both** of `agent-card`'s by-hand bugs lived in that gap: a missing `pickAgent`
+call, and a sent-away agent kept in the cast and so rebuilt mid-exit.
+`web/src/agent-card-round.test.ts` now drives the real round runtime through
+the card's flow and would have caught the first, but the ports in it are
+written by the test, so the page's own wiring is still only read.
+
+The fix is to lift that wiring out of the page into something a test can
+construct — leaving the page with a `querySelector`, a renderer and a call —
+and then drive the real flow end to end. **After the payment wiring, not
+before**: that change edits the same wiring, and moving it twice would be the
+expensive order. Recorded in `handoff/obligations.md` as well, under what is
+owed.
 
 ## 1. Age verification
 
@@ -122,21 +148,26 @@ data file; its by-hand round cleared framing, glow colours and light direction.
 and the first thing a click on the gate does. **`agents`** (archived the same
 day) brought the cast out of the portal from `docs/visual-spec/05-robots.md`:
 three robots, one of each kind, identical until verified, and the first time a
-player action starts a round.
+player action starts a round. **`agent-card`** (archived 2026-12-06, the 31st)
+built the panel beside a selected robot from
+`docs/visual-spec/07-agent-card.md` and wired Verify to the game's real
+verification — the first time a player's press asks the chain a question, and
+it spends nothing.
 
-Of the checks those rounds left owed, nine are banked for the video run: the
+Of the checks those rounds left owed, **ten** are banked for the video run: the
 gate's front and side views, the grid's rim from straight above at distance 400,
 a grid line pixel reading about #296348, the service window's hover, Tab ring,
-closing routes and narrow layout, and the robots' leaving and verdict looks.
-`handoff/obligations.md` carries the full list. Nothing from `game-scene`'s own
-backlog is left.
+closing routes and narrow layout, and the card's edge placement, keyboard pass
+and fee-balance reading. **The robots' leaving and verdict looks are no longer
+among them** — `agent-card`'s round took both. `handoff/obligations.md` carries
+the full list. Nothing from `game-scene`'s own backlog is left.
 
-**What the round flow stops short of:** the three robots arrive, stand, can be
-hovered and selected, and take the pointer in front of the gate. Nothing moves
-them past that, because the steps after choosing a service are **verification
-and payment** — so no verdict lands, no robot leaves, and "agent selected" is
-logged and consumed by nothing. That is the next change, and the two by-hand
-checks above are its first sitting.
+**What the round flow stops short of is now payment alone.** The three robots
+arrive, stand, can be selected, and a card opens beside the one the player
+chose; Verify runs the real check against the live registry and the verdict
+reaches the robot and its card on the same frame; Send away sends one home.
+**Pay reports "pay requested" and nothing else** — see section 0, which is the
+next change.
 
 Still unbriefed, and so unbuilt: the roadmap bar, the Agent Card (spec 07,
 which must also remove the card's role clues), the delivery panel, the order

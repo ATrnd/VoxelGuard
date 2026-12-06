@@ -316,65 +316,65 @@
   the obligation's own note at `web/src/game/services.ts:41-52` is what the test
   answers.
 
-- **Two of the robots' checks are owed at the video run.** `agents`' by-hand
-  round on 2026-12-06 passed on everything reachable without a verification:
-  stepping out (three robots from the portal centre to left, centre and right,
-  the later ones taking longer), sameness across several rounds, the marker
-  turning flat silver, the selection ring flat on the floor and not bobbing,
-  selection moving between robots with only one ring shown, empty floor changing
-  nothing, and pointer priority — a robot in front of the gate takes the cursor
-  with no gate hover light, and clicking it never opens the service window. What
-  was **not** taken needs a verdict or a payment, neither of which that change
-  wires:
+- **Settled: the robots' leaving and verdict looks have been seen.** `agents`
+  left both owed because nothing on the page could finish a round or reach a
+  verdict. `agent-card`'s by-hand round on 2026-12-06 took them: all three
+  verdict looks landed with their cards, and an agent sent away glided back
+  into the portal. Kept here rather than deleted because the round reached them
+  only after two bugs, and those are worth carrying:
 
-  1. **Leaving** — all three gliding back into the portal centre within 0.8 s
-     and vanishing, and the cursor returning to the default. Nothing on the page
-     can finish a round yet, so `endRound` is wired to the runtime's own
-     finished phase and reached only by test.
-  2. **The verdict looks** — the blue verified robot with its smile and glowing
-     green lights and gold marker, the charcoal villain with glowing red X eyes
-     and a red marker against `05-verdict-villain-caught.png`, and the stranger
-     keeping its grey with a red marker against
-     `05-verdict-stranger-failed.png`.
+  1. **Verify was refused `out-of-order` on every agent.** The round's six steps
+     are fixed and picking an agent is the third; the page went straight from
+     the arrivals to verifying, so step four was always a step early. Fixed by
+     obeying the rule rather than relaxing it — the card picks, then verifies.
+     The dev harness never showed it, because its operator presses a pick
+     button by hand.
+  2. **An agent sent away came back and replayed its exit** whenever another
+     was sent away. The cast is diffed by id, and a robot dropped after its
+     exit left no trace — so an id still being listed looked new and was built
+     again, mid-exit. Fixed on both sides: the page drops a sent-away agent
+     from the cast, which is the model `game/cast.ts` already stated, and the
+     scene now remembers what has walked home.
 
-  **Both are held by test**, including that the change lands on the next frame
-  with no look in between. They belong to the by-hand round of the change that
-  wires payment, which is the first sitting that can reach them.
+- **Three of the agent card's checks are owed at the video run.** Its by-hand
+  round on 2026-12-06 passed on sameness, placement beside a robot, verifying
+  all three against the live registry, the verdict reaching each robot with its
+  card, Pay reporting a request, hiding and sending away. What was **not**
+  taken:
 
-- **A verification names an agent by a number, because there is no name.** The
-  agent card shows a verified agent as **"Agent #1309"** and a caught one as a
-  struck-through **"Agent #1484"** before "Impostor". The brief's decision 2
-  asked for "the registry name and id", and **there is no name to show**:
-  `check_badge` answers with `badge_valid`, `checks`, `issues`, `token_id`,
-  `token_address`, `agent_uri`, `card_sha256` and an `on_chain` block, and the
-  Agent Card document's body is never fetched — only its SHA-256 is compared
-  against the chain.
+  1. **The card at the screen edge** — orbit until a robot leaves the view and
+     compare the parked card against `07-card-edge.png`: 16 px inside the edge
+     and **no tail**, because a tail there would point at nothing. The six
+     placement cases are pinned by test, including that one, so what is missing
+     is the look of it rather than the arithmetic.
+  2. **The keyboard pass** — Tab through a passed card (× then Pay then Send
+     away, each with a 2 px #3ee07a ring, a disabled Pay skipped), and Escape
+     to hide. Every step is held by test; what no test gives is whether the
+     ring is visible against the panel.
+  3. **The fee balance before and after verifying.** Verification is proved to
+     spend nothing by construction — it reads the registry over MCP, and the
+     server's only chain writer is `/anchor` — and a route test runs it against
+     anchor parts that throw if they are reached. **Nobody has watched the
+     balance across a real check**, which is the one reading that would settle
+     it from outside. Free to take: read the facilitator's CCD before the round
+     and after the three checks, and expect no change.
 
-  Three sources were considered and none taken. The **owner account** is real
-  and on chain, but `server/src/payee.ts:10-16` deliberately does not parse it
-  (a payee must come from `get_agent_wallet`, never the owner), and reopening
-  that for a display string is the wrong trade. **Fetching the Agent Card** for
-  a name means a new external HTTP read inside the verification path, plus a
-  parser, plus deciding what a card that 404s means — for one line of text.
-  **Inventing one** is forbidden. So the id stands, and a name is a decision
-  rather than a task if anybody ever wants one. Recorded with the brief, which
-  carries the same note beside its own decision 2.
+- **The game page's own flow is only proved by reading its source.**
+  `web/src/game-page.ts` is the composition root: it builds a real renderer, so
+  it cannot be instantiated in a test, and `game-page.source.test.ts` reads it
+  as text. **Both of `agent-card`'s by-hand bugs lived in exactly that gap** —
+  a missing `pickAgent` call and a sent-away agent kept in the cast. Neither is
+  a rule a source test would think to assert until after it has gone wrong.
 
-- **No check row can carry an explorer link, because a verification has no
-  transaction.** Decision 5 of the brief asks each passed row to keep "a real
-  explorer URL, never a placeholder". The repo holds exactly one explorer
-  shape — `https://ccdexplorer.io/testnet/transaction/<transaction>`,
-  `web/src/dev/README.md:310` — and a verification **submits nothing**: it
-  reads the registry over MCP and the server's only chain writer is `/anchor`.
-  So there is no transaction to address, and the rows ship with no link at all,
-  which is the honest reading of "never a placeholder".
-
-  What would close it is a real URL shape for an **account or a token** on
-  ccdexplorer, which nothing in this repo has ever used and which must not be
-  guessed. Linking `agent_uri` instead was considered and rejected: it is real,
-  but it is the agent's own card rather than an explorer, so it answers a
-  different question than the brief asked. Until a shape is decided, the rows
-  are complete and linkless.
+  Narrowed, not closed. `web/src/agent-card-round.test.ts` now drives the
+  **real** round runtime through the card's own flow, with only the four
+  network ports stood in, and it reproduced the first bug before the fix. What
+  it still does not cover is the page's wiring _into_ that flow: the ports in
+  the test are written by the test. The remaining fix is to lift the page's
+  port wiring into something a test can construct, so the page is left with
+  nothing but `document.querySelector` and a renderer. Scheduled in
+  `handoff/next.md` as a follow-up to the payment wiring, because that change
+  touches the same wiring and should not be made twice.
 
 - **What is in flight does not say whose payment is running.** `round-runtime`'s
   "What is in flight is visible without being part of the game" names only

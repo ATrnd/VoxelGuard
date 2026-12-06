@@ -9,15 +9,32 @@ real wallet's proof has passed twice; the `failed` verdict never has. The
 player-facing page opens front-on to the torii gate standing on a lit floor,
 clicking it opens the service window, and **choosing a service brings three
 robots out of the portal** — the game's own cast, one stranger, one legit agent
-and one villain, identical until a check has run.
-25 capabilities, 352 reqs, 2390 tests.
+and one villain, identical until a check has run. **Selecting one opens its
+card, and Verify asks the live registry who it is** — the first time a player's
+press reaches the chain, and it spends nothing.
+26 capabilities, 370 reqs, 2628 tests.
 
 ## The active change
 
-**None.** `agents` was built, checked by hand and archived on 2026-12-06 as the
-**30th** archived change, with `service-window` the same day; `game-torii` and
-`start-pose` on 2026-12-05. `openspec/changes/` holds only `archive/`.
-`handoff/next.md` has what comes next, in order.
+**None.** `agent-card` was built, checked by hand and archived on 2026-12-06 as
+the **31st** archived change, with `agents` and `service-window` the same day;
+`game-torii` and `start-pose` on 2026-12-05. `openspec/changes/` holds only
+`archive/`. `handoff/next.md` has what comes next, in order — **the payment
+wiring is next**.
+
+**`agent-card`** built the panel beside a selected robot from
+`docs/visual-spec/07-agent-card.md`, and wired Verify to the game's **real**
+verification. Three things the brief could not settle were answered: the
+registry answers with **no agent name**, so a verdict's title is the token id;
+**no row carries an explorer link**, because a verification submits no
+transaction; and **decision 14 makes the price a tell** — the villain undercuts
+at 0.10 in plain sight, which overrides the brief's decision 1 and is recorded
+in it. Pay only reports "pay requested". Its by-hand round **found two bugs,
+both in the page's own wiring** — every Verify refused `out-of-order` because
+the round's pick step was skipped, and an agent sent away replaying its exit
+whenever another was sent — and the lesson is where they hid: `game-page.ts`
+cannot be instantiated in a test and is asserted by reading it as text.
+Narrowing that is scheduled after the payment wiring.
 
 **`agents`** put the game's cast on screen from `docs/visual-spec/05-robots.md`:
 the 2,212 visible voxels of the robot as instanced meshes, four looks, a 57-cube
@@ -58,19 +75,22 @@ re-shooting them, and cleared **resize**, the **115° look-up limit** and **one
 more pan at the limits**. The framing was owed one more look when the robots
 arrived; `agents`' round was that look, and **the pose stands**.
 
-**Nine by-hand checks are owed at the video run**, listed in
+**Ten by-hand checks are owed at the video run**, listed in
 `handoff/obligations.md`: the gate's front and side views, the grid's rim from
 straight above at distance 400, a line pixel reading about #296348, the
 service window's hover, Tab ring, closing routes and narrow layout, and the
-robots' leaving and verdict looks. None depends on the start pose, all nine are
-held by test where a test can hold them, and **nothing from `game-scene`'s own
-backlog is left** — its five deferred checks are all settled. **Sampling a
+card's edge placement, keyboard pass and fee-balance reading. **The robots'
+leaving and verdict looks are no longer among them** — `agent-card`'s round
+took both. None depends on the start pose, all ten are held by test where a
+test can hold them, and **nothing from `game-scene`'s own backlog is left** — its five deferred checks are all settled. **Sampling a
 colour on this machine needs a Display-P3-to-sRGB conversion first** — raw, the
 pillar light reads #48de7e.
 
 **No decision in `openspec/config.yaml` is open any more.** The agents' starting
 look and how the villain's credentials are broken both closed with `agents` on
-2026-12-06. The favicon is still unsettled and was never on that list — it is
+2026-12-06, and `agent-card` added three decided entries the same day: each
+agent's own offer price, a verdict naming an agent by its token id, and a check
+row carrying no explorer link. The favicon is still unsettled and was never on that list — it is
 in `handoff/next.md`, and must not be invented.
 
 ## Topic files — read only the ones your task needs

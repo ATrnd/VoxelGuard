@@ -210,3 +210,53 @@ follows is only the _why_ that no spec states, and that would be guessed wrong.
   enforces it rather than the page because a page-only lock is not a gate:
   `age-gate` already requires an unlock earned rather than claimed, and a
   browser is the one party that must never be believed about it.
+
+- **The price on an agent's card is a tell, not a leak.** Decided 2026-12-06
+  with `agent-card`, as its decision 14, and it **overrides decision 1 of that
+  brief** — which had every arrived card showing the catalogue price and
+  differing in nothing. The legit agent quotes the chosen service's own price,
+  the villain asks 0.10 EUDemo and the stranger 0.25, so the cheap one is
+  visible before anybody verifies anything.
+
+  The reasoning is about what the game is for. Telling a legitimate agent from
+  a convincing fake is the whole exercise, and an undercut is the oldest lure
+  there is — a player who learns to distrust a bargain has learned something
+  the game meant to teach. A price that is identical on all three cards teaches
+  nothing and is one more thing to render.
+
+  **It is still not a role check**, which is the part that matters for the
+  code. The offer is attached to an agent when the cast is formed — the one
+  place a kind is known, and where it is already dropped afterwards — and read
+  off the agent from then on, exactly as its claimed token is. The legit
+  agent's offer is the catalogue's own object rather than a copy, so there is
+  no second figure to go stale; the stranger's 0.25 is deliberately **not**
+  that object, so its quote does not follow a change to the real price.
+
+- **A verdict names an agent by a number, because the registry has no name.**
+  Decided 2026-12-06. `check_badge` answers with `badge_valid`, `checks`,
+  `issues`, `token_id`, `token_address`, `agent_uri`, `card_sha256` and an
+  `on_chain` block, and the Agent Card document's body is never fetched — only
+  its SHA-256 is compared. So a passed card reads "Agent #1309".
+
+  Three sources were considered and none taken: the **owner account** is real
+  but `server/src/payee.ts` deliberately does not parse it, and reopening that
+  boundary for a display string is the wrong trade; **fetching the Agent Card**
+  means a new external read inside verification, a parser, and a decision about
+  what a card that 404s means, for one line of text; and **inventing a name**
+  is forbidden. The id is the registry's own answer, and it stopped being
+  dropped rather than being newly asked for, so nothing more is spent.
+
+- **A step the runtime enforces is obeyed, not relaxed.** Found the expensive
+  way on 2026-12-06: the agent card's Verify was refused `out-of-order` on
+  every agent, because a round's six steps are fixed and picking an agent is
+  the third, and the page went straight from the arrivals to verifying.
+
+  The fix was to pick first. The alternative — letting a verification stand in
+  for the pick it skipped — would have made the round's own step order
+  advisory, and `round-runtime` is explicit that the runtime never takes a
+  player's action on a caller's behalf. The pick is _attempted_ rather than
+  required: the round will not re-pick an agent it has already judged, nor one
+  whose check could not be completed, and for both of those the verification's
+  own answer is the one that decides. Picking unconditionally and trusting the
+  pick would have broken Try again after an outage, whose status is verifiable
+  but not pickable.

@@ -17,22 +17,23 @@ and giving nothing away until a check has run. `game-torii`, `start-pose`,
 
 ## Capabilities
 
-**25 capabilities, 352 requirements.** Each one's requirements live in
+**26 capabilities, 370 requirements.** Each one's requirements live in
 `openspec/specs/<name>/spec.md` — read those, not a summary of them.
 
 | capability           | reqs | what it owns                                                  |
 | -------------------- | ---- | ------------------------------------------------------------- |
 | `round-progression`  | 23   | what may happen when; the core rules                          |
-| `agents`             | 14   | the robots: their looks, the cast of three, arriving, leaving |
+| `agents`             | 16   | the robots: their looks, the cast of three, arriving, leaving |
+| `agent-card`         | 13   | the panel beside a selected agent: its states and its actions |
 | `trust-log`          | 17   | what the server witnessed, chained so an edit shows           |
 | `server-runtime`     | 49   | where the server listens, configured, and its routes          |
 | `round-runtime`      | 25   | the player's actions, guards, findings, unresolved            |
 | `dev-round-page`     | 29   | the harness: a round played by hand, and only in dev          |
 | `x402-payment`       | 15   | how EUDemo is priced, paid, and confirmed on chain            |
-| `agent-badge-check`  | 13   | what the registry is asked, what each answer means            |
+| `agent-badge-check`  | 14   | what the registry is asked, what each answer means            |
 | `age-proof`          | 18   | a player's age proved, nothing disclosed, who decides         |
 | `age-gate`           | 8    | what a locked feature is; an unlock earned, never claimed     |
-| `agent-verification` | 12   | an outage is never a verdict; a verdict says why              |
+| `agent-verification` | 14   | an outage is never a verdict; a verdict says why              |
 | `game-events`        | 11   | the fifteen events, recordable by construction                |
 | `orders`             | 11   | a payment's promise, outliving its round                      |
 | `merchant-agent`     | 9    | the selling agent as its own party: price, payment, one       |
@@ -50,12 +51,70 @@ and giving nothing away until a check has run. `game-torii`, `start-pose`,
 
 ## Tests
 
-2390 (1171 web, 923 server, 276 agent, 20 registry), plus 11 read-only live
+2628 (1393 web, 939 server, 276 agent, 20 registry), plus 11 read-only live
 checks run by hand per workspace (`npm run test:network --workspace …`,
 excluded from `npm run check`) and **2 that spend real EUDemo**, gated again
 behind `VG_ALLOW_LIVE_PAYMENT=yes`. The agent's live checks sit behind that
 same gate but spend nothing; the one that calls the Anthropic API needs
 `VG_ALLOW_LIVE_SUMMARY=yes` too.
+
+## `agent-card` — built, checked by hand, archived 2026-12-06
+
+**A player can ask who an agent is, and the chain answers.** The panel that
+opens beside a selected robot, built from `docs/visual-spec/07-agent-card.md`:
+placement that follows its robot, the whole state table, the four check rows
+over the registry's real checks, and Verify wired to the game's own
+verification. `web` went from 1171 tests to **1393**; the repo holds **2628**.
+A new capability, `agent-card`, with **13 requirements**, and three others
+gained two, two and one. **It spent nothing** — verification reads the registry
+over MCP, and the server's only chain writer is `/anchor`.
+
+**Three decisions the brief could not settle.** There is **no agent name
+anywhere** in what the registry answers, so a verdict's title is the token id:
+"Agent #1309" over "Listed in the Agent Registry", and a caught one reads
+"Impostor" over "Claims to be #1484". **No check row carries an explorer
+link**, because a verification submits no transaction and the only explorer
+shape this repo holds addresses one. And **decision 14 makes the price a
+deliberate tell**: the legit agent quotes the catalogue, the villain undercuts
+at 0.10 and the stranger quotes 0.25, so the cheap one is visible before
+anybody verifies. That overrides the brief's decision 1, and the brief carries
+the amendment rather than contradicting the build.
+
+**The verdict needs no role, and the card obeys that too.** It maps a claim
+plus a plain pass or fail onto one of three faces and never reads the role the
+answer carries, held by a source test that was probed by making the module read
+`result.role` — exactly two tests failed. It is also _more_ correct in one case:
+a claimed token the registry has no record of answers `stranger`, and the card
+rightly calls it an impostor, because it did claim and the claim did not hold.
+
+**Where the real answer and the brief's screenshots disagree, the answer
+wins.** `07-card-villain-caught.png` blanks the rows after the failing one; the
+real answer for token 1484 carries all seven checks with only the hash failing,
+so "Agent is active" shows passed on a caught villain, over "6 of 7 checks
+passed".
+
+**The by-hand round found two bugs, and both were in the page's own wiring.**
+Verify was refused `out-of-order` on every agent, because the round puts
+picking an agent third and the page went straight from the arrivals to
+verifying; and an agent sent away came back to replay its exit whenever another
+was sent, because the page kept it in the cast and a robot dropped after its
+exit left no trace to tell a stale id from a new one. Both fixed with tests
+that failed first, and the second on both sides: the page drops a sent-away
+agent from the cast, which is the model `game/cast.ts` already stated, and the
+scene now remembers what has walked home.
+
+**The lesson worth carrying is where they hid.** `game-page.ts` builds a real
+renderer, so it cannot be instantiated in a test and is asserted by reading it
+as text — and a source test does not think to assert a call nobody knew was
+missing. `web/src/agent-card-round.test.ts` now drives the **real** round
+runtime through the card's flow and reproduced the first bug before the fix,
+but the ports in it are the test's own. Closing the rest is scheduled after the
+payment wiring in `handoff/next.md`.
+
+**Three checks were not taken** and are owed at the video run: the card at the
+screen edge against `07-card-edge.png`, the keyboard pass, and the fee balance
+read before and after verifying — the one reading that would settle "it spends
+nothing" from outside rather than by construction.
 
 ## `agents` — built, checked by hand, archived 2026-12-06
 
@@ -502,8 +561,10 @@ findings and one refusal.
 
 ## Archived changes
 
-**30 archived**, in `openspec/changes/archive/` — the dated directories there
+**31 archived**, in `openspec/changes/archive/` — the dated directories there
 are the record of what was built and why. The most recent is
+`2026-12-06-agent-card`, which put a panel beside a selected robot and made a
+player's press ask the chain who an agent is. Before it, the same day,
 `2026-12-06-agents`, which put the game's own cast on screen and made a player
 action start a round for the first time. Before it, and the same day,
 `2026-12-06-service-window`, the first player-facing interface; the five before
@@ -556,8 +617,8 @@ would have let the next attempt pay twice.
 
 ## Where to look for the active change
 
-**Nothing is active.** `agents` and `service-window` were archived on
-2026-12-06; `start-pose`, `game-torii`, `game-grid`, `game-scene` and
+**Nothing is active.** `agent-card`, `agents` and `service-window` were
+archived on 2026-12-06; `start-pose`, `game-torii`, `game-grid`, `game-scene` and
 `age-anchor-visibility` on 2026-12-05; `age-proof-browser` and
 `age-proof-body-limit` on 2026-12-04. `handoff/next.md` has what comes next, in
 order.

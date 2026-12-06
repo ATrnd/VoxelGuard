@@ -153,7 +153,7 @@ spends anything; section 8 is a by-hand round that also spends nothing.
 
 ## 8. The by-hand round
 
-- [ ] 8.1 Run the brief's "How to check the rebuild" at 1440 × 900, pixel ratio
+- [x] 8.1 Run the brief's "How to check the rebuild" at 1440 × 900, pixel ratio
       1, from the front start pose: sameness across the three cards, placement
       and the edge case against `07-card-edge.png`, Verify on all three with the
       verdict and the robot changing together, Pay logging "pay requested", ×
@@ -164,6 +164,14 @@ spends anything; section 8 is a by-hand round that also spends nothing.
       actually read for the caught villain, which design decision 1 predicts
       will differ from the brief's mock, and record any finding in
       `docs/handoff/`.
+
+      **Run on 2026-12-06 and passed, after two bugs it found.** Verify was
+      refused `out-of-order` on every agent because the page skipped the
+      round's pick step, and an agent sent away came back to replay its exit
+      whenever another was sent. Both are fixed and covered by tests that
+      failed first. Three checks were not taken and are owed at the video run:
+      the card at the screen edge, the keyboard pass, and the fee balance read
+      before and after verifying.
 
 ## Workflow follow-up
 
