@@ -390,9 +390,10 @@ brighter toward the top, always moving and never pulsing or flashing.
 
 ### Requirement: Gate hover
 
-While the gate is free, pointing at any part of it SHALL show a pointer cursor
-and fade in the hover light; leaving it, or the gate becoming busy for any reason, SHALL fade
-the light out and restore the default cursor.
+While the gate is free, pointing at any part of it that nothing else stands in
+front of SHALL show a pointer cursor and fade in the hover light; leaving it, or
+the gate becoming busy for any reason, SHALL fade the light out and restore the
+default cursor.
 
 #### Scenario: Hover on a free gate
 
@@ -426,10 +427,19 @@ the light out and restore the default cursor.
 - **THEN** it counts as hovering, tested against a box that is never drawn
   rather than against an invisible mesh
 
+#### Scenario: Something stands in front of the gate
+
+- **WHEN** the pointer is over a part of the gate's box that an agent's robot,
+  flame or marker is drawn in front of
+- **THEN** the gate does not count as hovered and its hover light stays out,
+  while the thing in front takes the pointer
+
 ### Requirement: Gate click
 
-A click on the free gate SHALL be reported as "gate clicked"; a drag SHALL
-orbit the camera instead.
+A click on the free gate SHALL be reported as "gate clicked", unless something
+the player can select is drawn in front of the gate where the click landed, in
+which case that thing SHALL be reported instead; a drag SHALL orbit the camera
+instead.
 
 #### Scenario: Click on a free gate
 
@@ -453,6 +463,13 @@ orbit the camera instead.
 - **WHEN** the player clicks on a high-density screen
 - **THEN** the same hand movement counts as a click as it would on any other
   screen
+
+#### Scenario: Click on something in front of the gate
+
+- **WHEN** the player clicks where a selectable thing, such as an agent's
+  robot, is drawn over the gate
+- **THEN** that thing is reported and no "gate clicked" is reported, so the
+  service window does not open
 
 ### Requirement: The gate's numbers are pinned without a browser
 

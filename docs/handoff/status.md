@@ -8,52 +8,95 @@ re-reading the chain, and the report the agent produced for that payment came
 back through the server to the browser. **The server now keeps a hash-chained
 record of everything it witnesses**, readable in the harness and provably
 breakable by hand. **The player-facing page opens front-on to the torii gate
-standing on its lit floor, and clicking it now opens the service window** — the
-first player-facing interface in the repo, listing what is for sale with the
-price and the agent count taken from the game's own data. `game-torii`,
-`start-pose` and `service-window` are all built, checked by hand and archived.
+standing on its lit floor, clicking it opens the service window, and choosing a
+service brings three robots out of the portal** — the game's own cast, on screen
+for the first time, arriving as one stranger, one legit agent and one villain
+and giving nothing away until a check has run. `game-torii`, `start-pose`,
+`service-window` and `agents` are all built, checked by hand and archived.
 **Nothing is active.**
 
 ## Capabilities
 
-**24 capabilities, 338 requirements.** Each one's requirements live in
+**25 capabilities, 352 requirements.** Each one's requirements live in
 `openspec/specs/<name>/spec.md` — read those, not a summary of them.
 
-| capability           | reqs | what it owns                                                 |
-| -------------------- | ---- | ------------------------------------------------------------ |
-| `round-progression`  | 23   | what may happen when; the core rules                         |
-| `trust-log`          | 17   | what the server witnessed, chained so an edit shows          |
-| `server-runtime`     | 49   | where the server listens, configured, and its routes         |
-| `round-runtime`      | 25   | the player's actions, guards, findings, unresolved           |
-| `dev-round-page`     | 29   | the harness: a round played by hand, and only in dev         |
-| `x402-payment`       | 15   | how EUDemo is priced, paid, and confirmed on chain           |
-| `agent-badge-check`  | 13   | what the registry is asked, what each answer means           |
-| `age-proof`          | 18   | a player's age proved, nothing disclosed, who decides        |
-| `age-gate`           | 8    | what a locked feature is; an unlock earned, never claimed    |
-| `agent-verification` | 12   | an outage is never a verdict; a verdict says why             |
-| `game-events`        | 11   | the fifteen events, recordable by construction               |
-| `orders`             | 11   | a payment's promise, outliving its round                     |
-| `merchant-agent`     | 9    | the selling agent as its own party: price, payment, one      |
-| `agent-identity`     | 9    | who an agent is; the one reveal operation                    |
-| `market-data-report` | 8    | what is sold: chain figures, both forms, the AI summary      |
-| `fake-services`      | 6    | deterministic stand-ins, never in production                 |
-| `game-scene`         | 18   | the player's view: the stage, camera, floor, gate and portal |
-| `service-window`     | 8    | the modal the gate opens: what is sold, and the two answers  |
-| `payment`            | 5    | only a verified-legit agent can be paid; three outcomes      |
-| `shared-types`       | 14   | the vocabulary the browser and the server share              |
-| `delivery`           | 4    | opaque reference, view and download                          |
-| `trust-anchor`       | 15   | the record's head on chain, where its holder cannot edit     |
-| `round-steps`        | 4    | the six-step journey                                         |
-| `wallet-connection`  | 7    | asking a real wallet; five ways it says no, none an age      |
+| capability           | reqs | what it owns                                                  |
+| -------------------- | ---- | ------------------------------------------------------------- |
+| `round-progression`  | 23   | what may happen when; the core rules                          |
+| `agents`             | 14   | the robots: their looks, the cast of three, arriving, leaving |
+| `trust-log`          | 17   | what the server witnessed, chained so an edit shows           |
+| `server-runtime`     | 49   | where the server listens, configured, and its routes          |
+| `round-runtime`      | 25   | the player's actions, guards, findings, unresolved            |
+| `dev-round-page`     | 29   | the harness: a round played by hand, and only in dev          |
+| `x402-payment`       | 15   | how EUDemo is priced, paid, and confirmed on chain            |
+| `agent-badge-check`  | 13   | what the registry is asked, what each answer means            |
+| `age-proof`          | 18   | a player's age proved, nothing disclosed, who decides         |
+| `age-gate`           | 8    | what a locked feature is; an unlock earned, never claimed     |
+| `agent-verification` | 12   | an outage is never a verdict; a verdict says why              |
+| `game-events`        | 11   | the fifteen events, recordable by construction                |
+| `orders`             | 11   | a payment's promise, outliving its round                      |
+| `merchant-agent`     | 9    | the selling agent as its own party: price, payment, one       |
+| `agent-identity`     | 9    | who an agent is; the one reveal operation                     |
+| `market-data-report` | 8    | what is sold: chain figures, both forms, the AI summary       |
+| `fake-services`      | 6    | deterministic stand-ins, never in production                  |
+| `game-scene`         | 18   | the player's view: the stage, camera, floor, gate and portal  |
+| `service-window`     | 8    | the modal the gate opens: what is sold, and the two answers   |
+| `payment`            | 5    | only a verified-legit agent can be paid; three outcomes       |
+| `shared-types`       | 14   | the vocabulary the browser and the server share               |
+| `delivery`           | 4    | opaque reference, view and download                           |
+| `trust-anchor`       | 15   | the record's head on chain, where its holder cannot edit      |
+| `round-steps`        | 4    | the six-step journey                                          |
+| `wallet-connection`  | 7    | asking a real wallet; five ways it says no, none an age       |
 
 ## Tests
 
-2196 (977 web, 923 server, 276 agent, 20 registry), plus 11 read-only live
+2390 (1171 web, 923 server, 276 agent, 20 registry), plus 11 read-only live
 checks run by hand per workspace (`npm run test:network --workspace …`,
 excluded from `npm run check`) and **2 that spend real EUDemo**, gated again
 behind `VG_ALLOW_LIVE_PAYMENT=yes`. The agent's live checks sit behind that
 same gate but spend nothing; the one that calls the Anthropic API needs
 `VG_ALLOW_LIVE_SUMMARY=yes` too.
+
+## `agents` — built, checked by hand, archived 2026-12-06
+
+**Choosing a service brings out three robots.** The game's own cast, on screen
+for the first time, built from `docs/visual-spec/05-robots.md`: the 2,212
+visible voxels of `05-robot.json` as instanced meshes, the four looks, the
+57-cube flame, the quest marker, the selection ring, stepping out of the portal,
+the idle bob, hover and selection, and pointer priority over the gate. `web`
+went from 977 tests to **1171**; the repo holds **2390**. A new capability,
+`agents`, with **14 requirements**, and `game-scene` gained two re-worded ones.
+It spent nothing.
+
+**The reveal needs no role, which is what let `game-events` and `round-runtime`
+stay untouched.** The brief needs a failed disguised agent to turn into the
+villain and a failed agent that claimed nothing to stay grey — which looked like
+it needed the role those specs forbid stating. But the brief words the reveal as
+a claim plus a verdict, and whether an agent claimed an identity is public from
+the moment it arrives. So the look is a function of claim, stage and verdict,
+and no role crosses anything. The cast's _kinds_ live in a plan consumed once
+when the arrivals are built, then dropped.
+
+**What the by-hand round settled**, at 1440 × 900 and pixel ratio 1 from the
+front start pose: stepping out (three robots from the portal centre to left,
+centre and right, the later ones taking longer), sameness over several rounds,
+the marker turning flat silver, the ring flat on the floor and not bobbing,
+selection moving between robots with only one ring ever shown, empty floor
+changing nothing, and pointer priority — a robot in front of the gate takes the
+cursor with no gate hover light, and clicking it never opens the service window.
+
+**One bug it found, fixed in `b1b496a`:** the neutral face left two holes beside
+the mouth. The data bakes the _smile_ in — its nine `glyph` voxels stand where
+nine visor voxels would be — so swapping faces removed its cells without
+restoring the visor underneath. The X eyes would have lost four more. The visor
+is now drawn as a complete 11 × 7 plate that a face only recolours, which also
+brings the drawn count back to exactly 2,212. **No cell-counting test would have
+caught it** — the question has to be asked of every plate cell, does something
+draw you.
+
+**Two things it left owed**, both for the change that wires payment: the robots
+leaving, and the verdict looks. Nothing on the page can finish a round yet, so
+`endRound` is wired to the runtime's own finished phase and reached by test.
 
 ## `service-window` — built, checked by hand, archived 2026-12-06
 
@@ -459,8 +502,10 @@ findings and one refusal.
 
 ## Archived changes
 
-**29 archived**, in `openspec/changes/archive/` — the dated directories there
+**30 archived**, in `openspec/changes/archive/` — the dated directories there
 are the record of what was built and why. The most recent is
+`2026-12-06-agents`, which put the game's own cast on screen and made a player
+action start a round for the first time. Before it, and the same day,
 `2026-12-06-service-window`, the first player-facing interface; the five before
 it are all 2026-12-05: `start-pose`, `game-torii`, `game-grid`, `game-scene`
 and `age-anchor-visibility`, the last of those server-only and spending
@@ -511,8 +556,8 @@ would have let the next attempt pay twice.
 
 ## Where to look for the active change
 
-**Nothing is active.** `service-window` was archived on 2026-12-06;
-`start-pose`, `game-torii`, `game-grid`, `game-scene` and
+**Nothing is active.** `agents` and `service-window` were archived on
+2026-12-06; `start-pose`, `game-torii`, `game-grid`, `game-scene` and
 `age-anchor-visibility` on 2026-12-05; `age-proof-browser` and
 `age-proof-body-limit` on 2026-12-04. `handoff/next.md` has what comes next, in
 order.

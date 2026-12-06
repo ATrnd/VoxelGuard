@@ -302,15 +302,54 @@
   disagree about what decides an answer. They need one sitting with the app
   open, and the video run is already that sitting.
 
-- **The round flow must send as many agents as the window promises.** The
-  catalogue says **3** available agents for the market data report — the legit
-  agent, a villain and a stranger — and the player reads that before any agent
-  exists. Whichever change sends them out must take its cast size from
-  `MARKET_DATA_REPORT_AGENT_COUNT` rather than declare its own, with a test that
-  fails when the two disagree. A window promising three and a round sending two
-  is a lie the player sees; a round sending four makes the window wrong instead.
-  Decided 2026-12-06; the reasoning is in `service-window`'s `design.md`,
-  decision 9.
+- **Settled: the round flow now sends as many agents as the window promises.**
+  The catalogue says **3** available agents for the market data report — the
+  legit agent, a villain and a stranger — and the player reads that before any
+  agent exists. `agents` discharged this on 2026-12-06: `game/cast.ts` reads the
+  size off the service it is handed and refuses to form a plan when the count
+  and the kinds disagree, so a window promising three and a round sending two
+  throws rather than reaching the floor. The guard is a **source** test —
+  `cast.source.test.ts` reads the module as text and fails on a bare `3`
+  anywhere in it — because an equality assertion would stay true right up to the
+  day someone typed the number beside the constant. Kept here rather than
+  deleted: the reasoning is in `service-window`'s `design.md`, decision 9, and
+  the obligation's own note at `web/src/game/services.ts:41-52` is what the test
+  answers.
+
+- **Two of the robots' checks are owed at the video run.** `agents`' by-hand
+  round on 2026-12-06 passed on everything reachable without a verification:
+  stepping out (three robots from the portal centre to left, centre and right,
+  the later ones taking longer), sameness across several rounds, the marker
+  turning flat silver, the selection ring flat on the floor and not bobbing,
+  selection moving between robots with only one ring shown, empty floor changing
+  nothing, and pointer priority — a robot in front of the gate takes the cursor
+  with no gate hover light, and clicking it never opens the service window. What
+  was **not** taken needs a verdict or a payment, neither of which that change
+  wires:
+
+  1. **Leaving** — all three gliding back into the portal centre within 0.8 s
+     and vanishing, and the cursor returning to the default. Nothing on the page
+     can finish a round yet, so `endRound` is wired to the runtime's own
+     finished phase and reached only by test.
+  2. **The verdict looks** — the blue verified robot with its smile and glowing
+     green lights and gold marker, the charcoal villain with glowing red X eyes
+     and a red marker against `05-verdict-villain-caught.png`, and the stranger
+     keeping its grey with a red marker against
+     `05-verdict-stranger-failed.png`.
+
+  **Both are held by test**, including that the change lands on the next frame
+  with no look in between. They belong to the by-hand round of the change that
+  wires payment, which is the first sitting that can reach them.
+
+- **What is in flight does not say whose payment is running.** `round-runtime`'s
+  "What is in flight is visible without being part of the game" names only
+  _whether_ a payment is running, not for which agent — `InFlight.paying` is one
+  boolean for the round. The brief's marker is hidden **per agent** while paying,
+  so `agents` proves that rule by test and does not drive it from the runtime.
+  One payment per round is already capped, so the page could infer the payer
+  while that cap holds, but an inference is not a reported fact. Re-wording that
+  requirement to name the paying agent is owed to the change that wires payment,
+  which is also the first time the difference can be seen.
 
 - **Settled: the clamp was a frame late, and the fix has now been watched.**
   Found during `game-scene`'s by-hand check: the logged focus point reached y
@@ -505,12 +544,30 @@ server's own verification entry, with no event changed. See
 ## Open decisions — never guessed in code or specs
 
 The list is in `openspec/config.yaml` under "Open decisions" and that file is
-authoritative. **Two are open**: how the villain's credentials are broken, and
-the agents' starting look — the latter open here but delegated to
-`docs/visual-spec/` rather than decided in this repo, so naming the source is
-the only part settled. The first brief landed on 2026-12-05 and covers the
-scene, the camera and the lighting; the one that answers the agents' look has
-not, so it stays unguessed and Change 2's models stay blocked.
+authoritative. **None is open.** Both of the two that were open closed on
+2026-12-06, with `agents`:
+
+- **The agents' starting look** was delegated to `docs/visual-spec/` rather than
+  decided in this repo, so naming the source was the only part settled.
+  `05-robots.md` landed on 2026-12-06 and its decision 1 answers it: every agent
+  arrives in the same unverified look — the stranger palette, the neutral face,
+  lights grey and not glowing, the pale flame and a silver marker — and nothing
+  about the model, face, lights, flame, marker, slot or timing may depend on its
+  true role before its verification finishes.
+- **How the villain's credentials are broken** was answered by building it. The
+  villain claims token 1484, whose card no longer hashes to the chain, so the
+  badge check fails however convincing the disguise — a real testnet token
+  verified against the live registry, so the chain decides and not a flag in the
+  browser. This was already the choice the moment 1484 was picked for the dev
+  harness; it became the game's answer when the identity moved to
+  `web/src/game/cast-identities.ts`, where a player-facing page can reach it.
+  **Asked before it was done**, because promoting it is what makes the decision
+  rather than merely using it.
+
+One thing is still unsettled but was never on that list: **the favicon**.
+Nothing in the visual spec says what the icon should be, so it is a decision
+rather than a task — it is tracked in `handoff/next.md`, under the page and
+build work, and must not be invented.
 
 **Three were decided on 2026-12-05** and are no longer open — reasoning in
 `handoff/decisions.md`, and they now sit under "Decided" in `config.yaml`:
@@ -520,10 +577,10 @@ built, from agent 1309; and the age-gated service is its own locked tile that
 opens onto "coming soon", with the lock enforced by the server and the market
 data report open to everyone, so a full round plays with no age check.
 
-**One UI spec exists; the rest do not.**
-`docs/visual-spec/01-scene-camera-lighting.md` covers the renderer, the camera,
-its limits and the light rig, and `game-scene` is built from it. The grid, the
-gate, the portal, the robots, the service window, the roadmap bar, the Agent
-Card, delivery and the rest are still unwritten. Never invent layout or
-visuals; they get specified one brief at a time, and a change stops where its
-brief stops.
+**Five UI specs exist; the rest do not.** `docs/visual-spec/` now covers the
+scene, camera and lighting (`01`), the grid floor (`02`), the torii gate
+(`03`), the service window (`03b`) and the agent robots (`05`), and
+`game-scene`, `service-window` and `agents` are built from them. The roadmap
+bar, the Agent Card (spec 07, which must also remove the card's role clues),
+delivery and the rest are still unwritten. Never invent layout or visuals; they
+get specified one brief at a time, and a change stops where its brief stops.

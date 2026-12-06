@@ -1,7 +1,7 @@
 # The next changes, in order
 
-**Nothing is active.** The most recent change is `service-window`, archived on
-2026-12-06 as the 29th; `openspec/changes/` holds only `archive/`. Every section
+**Nothing is active.** The most recent change is `agents`, archived on
+2026-12-06 as the 30th; `openspec/changes/` holds only `archive/`. Every section
 below is labelled with where it stands.
 
 ## 1. Age verification
@@ -111,7 +111,7 @@ The player-facing interface. **`handoff/obligations.md` has one item owed
 before it** — orders surviving a page reload, whose precondition
 `unique-order-refs` has met.
 
-It arrives one brief at a time, and four have landed. **`game-scene`**
+It arrives one brief at a time, and five have landed. **`game-scene`**
 (archived 2026-12-05) built the stage — renderer, background, camera, orbit
 limits, light rig. **`game-grid`** (archived the same day) put the floor on it.
 **`game-torii`** (archived the same day too) built the gate and its portal wall
@@ -119,24 +119,29 @@ from `docs/visual-spec/03-torii-gate.md`, with the gate's shape as a 233-box
 data file; its by-hand round cleared framing, glow colours and light direction.
 **`service-window`** (archived 2026-12-06) built the modal the gate opens from
 `docs/visual-spec/03b-service-window.md` — the first player-facing interface,
-and the first thing a click on the gate does.
+and the first thing a click on the gate does. **`agents`** (archived the same
+day) brought the cast out of the portal from `docs/visual-spec/05-robots.md`:
+three robots, one of each kind, identical until verified, and the first time a
+player action starts a round.
 
-Of the checks those rounds left owed, seven are banked for the video run: the
+Of the checks those rounds left owed, nine are banked for the video run: the
 gate's front and side views, the grid's rim from straight above at distance 400,
-a grid line pixel reading about #296348, and the service window's hover, Tab
-ring, closing routes and narrow layout. `handoff/obligations.md` carries the
-full list. Nothing from `game-scene`'s own backlog is left.
+a grid line pixel reading about #296348, the service window's hover, Tab ring,
+closing routes and narrow layout, and the robots' leaving and verdict looks.
+`handoff/obligations.md` carries the full list. Nothing from `game-scene`'s own
+backlog is left.
 
-**What the service window stops short of, by its decision 10:** choosing a
-service emits "service chosen" and the page logs it. No round starts, no agent
-walks out, and the portal stays green — amber is the round's, not the window's.
-That is the round flow's change, and it inherits one obligation from this one:
-**the cast it sends must be the three agents the window promises**, read from
-the catalogue rather than declared again.
+**What the round flow stops short of:** the three robots arrive, stand, can be
+hovered and selected, and take the pointer in front of the gate. Nothing moves
+them past that, because the steps after choosing a service are **verification
+and payment** — so no verdict lands, no robot leaves, and "agent selected" is
+logged and consumed by nothing. That is the next change, and the two by-hand
+checks above are its first sitting.
 
-Still unbriefed, and so unbuilt: the robots, the roadmap bar, the Agent Card,
-the delivery panel, the order tracker, the guide hand and the walkthrough. Never
-invent their layout — `openspec/config.yaml`.
+Still unbriefed, and so unbuilt: the roadmap bar, the Agent Card (spec 07,
+which must also remove the card's role clues), the delivery panel, the order
+tracker, the guide hand and the walkthrough. Never invent their layout —
+`openspec/config.yaml`.
 
 **`start-pose` is archived (2026-12-05).** The game opens on a **front view**:
 camera **(0, 17.5, 123)** looking at **(0, 32, 8.5)**, field of view unchanged
@@ -145,14 +150,17 @@ at 40° (distance 115.4, polar 97.2°, azimuth 0), replacing `(34, 22, 86)` →
 the 115° look-up limit and one more pan at the limits. Reasoning in
 [`decisions.md`](decisions.md), the record in [`status.md`](status.md).
 
-**Owed from it, and the reason it is written here rather than only in a commit:
-the framing gets one more look when the robots arrive.** A front view is judged
-on where the agents stand and walk, and there are none yet — so the pose is
-right for a gate standing alone and is **not** a verdict on a round being
-played. Whichever brief brings the agents is the moment to look again, and the
-pose may move with it. Three briefs' start-pose screenshots are labelled as
-having been captured at the old pose rather than re-shot, so a future round
-re-reading them needs that label first.
+**The robots have now arrived, and the pose stands.** This was written as owed
+because a front view is judged on where the agents stand and walk, and there
+were none — so the pose was right for a gate standing alone and was not a
+verdict on a round being played. `agents`' by-hand round on 2026-12-06 is that
+sitting: three robots stepped out to left, centre and right in the front pose
+and nothing about the framing was raised, so it is left as it is. Worth knowing
+for the next sitting: the pose looks **up** at the gate — its target is 32 units
+high — so the middle of the screen passes well above a robot's head, and the
+cast sits low in frame. Three briefs' start-pose screenshots are still labelled
+as captured at the old pose rather than re-shot, so a future round re-reading
+them needs that label first.
 
 **The page has no favicon.** Seen in the console during `game-torii`'s by-hand
 round on 2026-12-05: `game.html` asks for `/favicon.ico` and gets a 404. It

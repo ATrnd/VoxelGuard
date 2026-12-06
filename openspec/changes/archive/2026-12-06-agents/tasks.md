@@ -96,13 +96,37 @@ commit and a push, then a stop for the go-ahead.
 - [x] 4.3 Glide all robots back into the portal when the round resets, and the
       one agent the player sends away, and verify tests pin both against the
       leave timing in `agent-maths.ts`
-- [ ] 4.4 Run the brief's "How to check the rebuild" by hand at 1440 × 900,
+- [x] 4.4 Run the brief's "How to check the rebuild" by hand at 1440 × 900,
       pixel ratio 1, from the front start pose — stepping out, sameness over two
       or three rounds, the marker, select and hover, and leaving — and record
       what it cleared and what it left in `docs/handoff/obligations.md`
 - [x] 4.5 Remove "the agents' starting look" from the open decisions in
       `openspec/config.yaml`, settled by the brief's decision 1, and verify
       `npm run check` passes and `openspec validate agents --strict` is clean
+
+## What the by-hand check found
+
+Run on 2026-12-06 at 1440 × 900, pixel ratio 1, from the front start pose.
+
+**Cleared:** stepping out — three robots appear at the portal centre together
+and glide to left, centre and right, the later ones taking longer. Sameness —
+three identical grey robots, neutral faces, unlit lights, pale flames, silver
+markers, bobbing out of step, over several rounds. The marker — a blocky "!"
+above each head, turning slowly, flat silver with no shading. Selection — a
+thin green ring that stays flat on the floor and does not bob, moves to another
+robot with only one ever shown, and empty floor changing nothing. Pointer
+priority — hovering a robot in front of the gate gives a pointer cursor with no
+gate hover light, and clicking it selects the agent without opening the service
+window.
+
+**Found and fixed, in `b1b496a`:** the neutral face left two holes beside the
+mouth. The data bakes the smile in, so swapping faces removed its cells without
+restoring the visor under them — the X eyes would have lost four more. The visor
+is now drawn as a complete plate that a face only recolours. No cell count would
+have caught it.
+
+**Left owed:** leaving, and the verdict looks. Both need a verification or a
+payment, which this change does not wire.
 
 ## Workflow follow-up
 
