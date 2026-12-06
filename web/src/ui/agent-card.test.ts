@@ -60,7 +60,12 @@ const UNAVAILABLE: VerificationResult = {
   reason: 'the registry could not be reached',
 };
 
-function model(phase: CardPhase, result: VerificationResult | null = null, slot = 0) {
+function model(
+  phase: CardPhase,
+  result: VerificationResult | null = null,
+  slot = 0,
+  transaction: string | null = null,
+) {
   const input: CardInput = {
     slot,
     claimed: true,
@@ -68,6 +73,7 @@ function model(phase: CardPhase, result: VerificationResult | null = null, slot 
     decimals: EUDEMO_DECIMALS,
     phase,
     result,
+    transaction,
   };
   return cardViewModel(input);
 }
@@ -312,6 +318,40 @@ describe('what it renders', () => {
     expect(text()).toContain('REFUSED');
   });
 
+  it('opens the payment link in a new tab, without granting it this page', () => {
+    const tx = '53576190aa99fe1a559723b20bcb4866c515ea7e7d5a1aaf57377926b5d058c7';
+    card = createAgentCard({ host });
+    card.showFor(LEGIT, model('paid-delivered', PASSED, 0, tx));
+
+    const link = card.element().querySelector('.vg-ac__link');
+    expect(link?.textContent).toBe('View payment ↗');
+    expect(link?.getAttribute('href')).toBe(`https://ccdexplorer.io/testnet/transaction/${tx}`);
+    expect(link?.getAttribute('target')).toBe('_blank');
+    // Without this the explorer can reach back through `window.opener`.
+    expect(link?.getAttribute('rel')).toBe('noopener noreferrer');
+  });
+
+  it('renders no link at all when there is no transaction to show', () => {
+    card = createAgentCard({ host });
+    card.showFor(LEGIT, model('payment-failed', PASSED, 0, null));
+
+    expect(card.element().querySelector('.vg-ac__link')).toBeNull();
+  });
+
+  it('shows the blinking dot while something is under way, and not after', () => {
+    const tx = '53576190aa99fe1a559723b20bcb4866c515ea7e7d5a1aaf57377926b5d058c7';
+    card = createAgentCard({ host });
+    card.showFor(LEGIT, model('paid-delivering', PASSED, 0, tx));
+
+    const dot = card.element().querySelector('.vg-ac__dot');
+    expect(dot).not.toBeNull();
+    // Decoration: the line beside it already says what is happening.
+    expect(dot?.getAttribute('aria-hidden')).toBe('true');
+
+    card.update(LEGIT, model('paid-delivered', PASSED, 0, tx));
+    expect(card.element().querySelector('.vg-ac__dot')).toBeNull();
+  });
+
   it('names itself by its position before a verdict and by its agent after', () => {
     card = createAgentCard({ host });
     card.showFor(LEGIT, model('arrived', null, 0));
@@ -327,7 +367,10 @@ describe('the payment states it is built ready for', () => {
   it.each([
     ['paying', 'PAYING', ['Paying…']],
     ['payment-pending', 'PAYMENT PENDING', ['Check again']],
-    ['paid', 'PAID', ['Send away']],
+    ['payment-unsure', 'PAYMENT PENDING', ['Check again']],
+    ['paid-delivering', 'PAID', ['Send away']],
+    ['paid-delivered', 'PAID', ['Send away']],
+    ['paid-delivery-failed', 'PAID', ['Try again', 'Send away']],
   ] as const)('renders %s', (phase, pillText, expected) => {
     card = createAgentCard({ host });
     card.showFor(LEGIT, model(phase, PASSED));

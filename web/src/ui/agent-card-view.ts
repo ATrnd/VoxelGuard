@@ -31,9 +31,17 @@ import {
   type CardReveal,
   type CheckRow,
 } from './agent-card-verdict';
+import { VIEW_PAYMENT_LABEL, explorerTransactionUrl } from './explorer-link';
 import { formatAtomicAmount } from './service-window-maths';
 
-/** Where an agent stands, as far as its card is concerned. */
+/**
+ * Where an agent stands, as far as its card is concerned.
+ *
+ * The three `paid-*` phases are the brief's three paid rows rather than one
+ * `paid` with a delivery field beside it: the card says a different line and
+ * offers a different button in each, so they are three states and naming them
+ * so is what lets the table be checked row by row.
+ */
 export type CardPhase =
   | 'arrived'
   | 'checking'
@@ -41,8 +49,11 @@ export type CardPhase =
   | 'refused'
   | 'paying'
   | 'payment-pending'
+  | 'payment-unsure'
   | 'payment-failed'
-  | 'paid';
+  | 'paid-delivering'
+  | 'paid-delivered'
+  | 'paid-delivery-failed';
 
 export type PillTone = 'amber' | 'green' | 'red' | 'muted';
 export type ChipColour = 'silver' | 'gold' | 'red';
@@ -81,14 +92,45 @@ export const PAYMENT_BLOCKED = 'payment blocked';
 export const PAYMENT_BLOCKED_TOOLTIP = 'Payment needs a passed verification';
 export const PAYMENT_PENDING_LINE = 'Payment sent, waiting for the chain to confirm it.';
 export const PAID_LINE = 'Paid · report delivered';
+export const PAID_DELIVERING_LINE = 'Paid · getting your report…';
+export const PAID_DELIVERY_FAILED_LINE = "Paid · the report hasn't arrived yet.";
 export const SERVICE_NAME = 'Market data report';
 
-/** The three step texts the payment change will map its real steps onto. */
-export const PAY_STEPS: readonly string[] = Object.freeze([
-  'requesting the invoice…',
-  'signing…',
-  'confirming on chain…',
-]);
+export const PAYING_LABEL = 'Paying…';
+export const CHECK_AGAIN_LABEL = 'Check again';
+export const TRY_AGAIN_LABEL = 'Try again';
+
+/**
+ * The one line a paying card shows.
+ *
+ * **There is deliberately nothing more honest to say.** The brief's first
+ * version promised three step texts — "requesting the invoice…", "signing…",
+ * "confirming on chain…" — and `07-agent-card.md` said the payment change would
+ * map the real steps onto them. There are no real steps: `POST /pay` is a
+ * single call that answers once the server has run the whole x402 round trip
+ * and read the chain, and nothing reports progress through it. Animating three
+ * texts on a timer would have been a lie about what this software knows, and
+ * teaching the server to report progress buys a player nothing they can act on.
+ *
+ * So the three texts were removed from the brief rather than implemented. See
+ * `docs/visual-spec/07b-payment.md`, decision 1.
+ */
+export function payingLine(price: string): string {
+  return `Paying ${price} · waiting for the chain…`;
+}
+
+/**
+ * The line for an answer that cannot say whether value moved.
+ *
+ * Its own text, and the reason it is not {@link paymentFailureReason}: that one
+ * ends "You can try again", which is the wrong advice here. Paying again when
+ * the first payment may already have gone through is how somebody pays twice,
+ * so this sends them to Check again instead.
+ */
+export function paymentUnsureReason(reason: string): string {
+  const trimmed = reason.trim().replace(/\.+$/, '');
+  return `${trimmed}. Check again before paying again.`;
+}
 
 /**
  * The title: one piece of text, and which of the four it is.
@@ -125,6 +167,12 @@ export interface CardButton {
   readonly tooltip: string | null;
 }
 
+/** One link out of the card. Only ever a payment's transaction. */
+export interface CardLink {
+  readonly href: string;
+  readonly label: string;
+}
+
 export interface CardViewModel {
   readonly pill: { readonly text: string; readonly tone: PillTone };
   readonly title: CardTitle;
@@ -138,8 +186,19 @@ export interface CardViewModel {
   readonly tallyLine: string | null;
   readonly hint: string | null;
   readonly reason: string | null;
-  readonly payStepLine: string | null;
+  /** The one line a paying card shows. See {@link payingLine}. */
+  readonly payingLine: string | null;
   readonly doneLine: string | null;
+  /**
+   * Where the payment can be read on the explorer, when there is one.
+   *
+   * `null` whenever the outcome carries no transaction — or carries something
+   * that is not a hash — because a link the explorer cannot resolve sends the
+   * player looking and never tells them we have nothing to show.
+   */
+  readonly link: CardLink | null;
+  /** Something is under way: the brief's blinking dot. */
+  readonly busyDot: boolean;
   readonly buttons: readonly CardButton[];
   /** A failed check turns the card's own border red. */
   readonly failedBorder: boolean;
@@ -154,10 +213,16 @@ export interface CardInput {
   readonly decimals: number;
   readonly phase: CardPhase;
   readonly result: VerificationResult | null;
-  /** Which of {@link PAY_STEPS} a payment is on, while paying. */
-  readonly payStep?: string | null;
-  /** What went wrong, for the payment-failed state. */
+  /** What went wrong, for the payment-failed and payment-unsure states. */
   readonly paymentError?: string | null;
+  /**
+   * The payment's transaction, when one is known.
+   *
+   * Passed in rather than derived: the card is handed what the runtime
+   * reported, and {@link explorerTransactionUrl} decides whether it is a thing
+   * worth linking to.
+   */
+  readonly transaction?: string | null;
 }
 
 /** `0.25 EUDemo`, in the same figure format the service window uses. */
@@ -185,6 +250,28 @@ function sendAway(): CardButton {
     note: null,
     tooltip: null,
   });
+}
+
+function checkAgain(): CardButton {
+  return Object.freeze({
+    kind: 'check-again' as const,
+    label: CHECK_AGAIN_LABEL,
+    primary: false,
+    enabled: true,
+    note: null,
+    tooltip: null,
+  });
+}
+
+/**
+ * The payment's link, when there is a transaction worth linking to.
+ *
+ * The decision about what counts lives in `explorer-link.ts` and not here, so
+ * the card has no opinion about what a transaction hash looks like.
+ */
+function paymentLink(transaction: string | null | undefined): CardLink | null {
+  const href = explorerTransactionUrl(transaction);
+  return href === null ? null : Object.freeze({ href, label: VIEW_PAYMENT_LABEL });
 }
 
 function blockedPay(price: string): CardButton {
@@ -287,8 +374,10 @@ export function cardViewModel(input: CardInput): CardViewModel {
     tallyLine: null as string | null,
     hint: null as string | null,
     reason: null as string | null,
-    payStepLine: null as string | null,
+    payingLine: null as string | null,
     doneLine: null as string | null,
+    link: null as CardLink | null,
+    busyDot: false,
     failedBorder: false,
   };
 
@@ -385,12 +474,14 @@ export function cardViewModel(input: CardInput): CardViewModel {
     return Object.freeze({
       ...passedBase,
       pill: Object.freeze({ text: 'PAYING', tone: 'amber' as const }),
-      payStepLine: `Paying · ${input.payStep ?? PAY_STEPS[0] ?? ''}`,
-      // Not while paying: no Send away either.
+      payingLine: payingLine(price),
+      busyDot: true,
+      // Not while busy: no Send away, so the player cannot walk away from
+      // money that is in flight right now.
       buttons: Object.freeze([
         Object.freeze({
           kind: 'paying' as const,
-          label: 'Paying…',
+          label: PAYING_LABEL,
           primary: true,
           enabled: false,
           note: null,
@@ -405,16 +496,25 @@ export function cardViewModel(input: CardInput): CardViewModel {
       ...passedBase,
       pill: Object.freeze({ text: 'PAYMENT PENDING', tone: 'amber' as const }),
       reason: PAYMENT_PENDING_LINE,
-      buttons: Object.freeze([
-        Object.freeze({
-          kind: 'check-again' as const,
-          label: 'Check again',
-          primary: false,
-          enabled: true,
-          note: null,
-          tooltip: null,
-        }),
-      ]),
+      // A pending answer carries its transaction, so there is something to go
+      // and look at while waiting.
+      link: paymentLink(input.transaction),
+      // Not while busy either: this payment is unresolved, and money that may
+      // have moved is not a thing to walk away from.
+      buttons: Object.freeze([checkAgain()]),
+    });
+  }
+
+  if (input.phase === 'payment-unsure') {
+    return Object.freeze({
+      ...passedBase,
+      // Amber and PAYMENT PENDING, not a green VERIFIED: as far as the player
+      // is concerned this payment is unfinished, and it is the one state where
+      // paying again is the wrong move.
+      pill: Object.freeze({ text: 'PAYMENT PENDING', tone: 'amber' as const }),
+      reason: paymentUnsureReason(input.paymentError ?? ''),
+      // **No Retry here, ever.** The outcome cannot say the money stayed put.
+      buttons: Object.freeze([checkAgain()]),
     });
   }
 
@@ -424,6 +524,10 @@ export function cardViewModel(input: CardInput): CardViewModel {
       // Still VERIFIED: the check held, and only the payment did not.
       pill: Object.freeze({ text: 'VERIFIED', tone: 'green' as const }),
       reason: paymentFailureReason(input.paymentError ?? ''),
+      // Retry needs no permission from the server: a retry mints a reference of
+      // its own, so the ledger — which is keyed by order — has never seen it,
+      // and the round's rules do not count a payment that did not go through.
+      // See this change's `design.md`, decision 4.
       buttons: Object.freeze([
         Object.freeze({
           kind: 'retry' as const,
@@ -438,10 +542,49 @@ export function cardViewModel(input: CardInput): CardViewModel {
     });
   }
 
-  if (input.phase === 'paid') {
-    return Object.freeze({
+  // The three paid rows. The pill stays PAID through all of them, delivery
+  // included: a report that has not arrived is not a payment that failed, and
+  // the player's money has definitely moved.
+  if (
+    input.phase === 'paid-delivering' ||
+    input.phase === 'paid-delivered' ||
+    input.phase === 'paid-delivery-failed'
+  ) {
+    const paid = {
       ...passedBase,
       pill: Object.freeze({ text: 'PAID', tone: 'green' as const }),
+      link: paymentLink(input.transaction),
+    };
+
+    if (input.phase === 'paid-delivering') {
+      return Object.freeze({
+        ...paid,
+        doneLine: PAID_DELIVERING_LINE,
+        busyDot: true,
+        buttons: Object.freeze([sendAway()]),
+      });
+    }
+
+    if (input.phase === 'paid-delivery-failed') {
+      return Object.freeze({
+        ...paid,
+        doneLine: PAID_DELIVERY_FAILED_LINE,
+        buttons: Object.freeze([
+          Object.freeze({
+            kind: 'try-again' as const,
+            label: TRY_AGAIN_LABEL,
+            primary: false,
+            enabled: true,
+            note: null,
+            tooltip: null,
+          }),
+          sendAway(),
+        ]),
+      });
+    }
+
+    return Object.freeze({
+      ...paid,
       doneLine: PAID_LINE,
       buttons: Object.freeze([sendAway()]),
     });

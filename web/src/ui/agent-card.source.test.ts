@@ -96,4 +96,47 @@ describe('the card’s layer', () => {
     expect(body).not.toContain('VERIFIED');
     expect(body).not.toContain('EUDemo');
   });
+
+  it('decides no payment text either', () => {
+    // The same rule over the texts 07b added. The renderer places them; it
+    // does not know what any of them say.
+    const body = code();
+
+    for (const text of [
+      'PAYING',
+      'PAYMENT PENDING',
+      'PAID',
+      'Paying',
+      'Check again',
+      'Try again',
+      'Retry',
+      'View payment',
+      'waiting for the chain',
+      'report delivered',
+      "hasn't arrived",
+      'getting your report',
+      'Payment failed',
+      'before paying again',
+    ]) {
+      expect(body, `${text} is typed into the renderer`).not.toContain(text);
+    }
+  });
+
+  it('names the explorer host nowhere', () => {
+    // One module builds that URL. `explorer-link.test.ts` holds the other half
+    // of this over every card module.
+    expect(code()).not.toContain('ccdexplorer');
+  });
+
+  it('spells no payment text into the stylesheet either', () => {
+    // CSS can carry text through `content:`, which would put a brief's word
+    // somewhere no view-model test would ever look.
+    const body = rules();
+
+    // Matched as its own property, not as a substring: `justify-content:` is
+    // ordinary CSS and contains the word. The same shape of mistake as
+    // `service-window`'s grep that found "three" in the module's own prose.
+    expect(body).not.toMatch(/(^|[;{]|\s)content\s*:/);
+    expect(body).not.toContain('ccdexplorer');
+  });
 });

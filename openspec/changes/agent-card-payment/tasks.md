@@ -72,7 +72,7 @@ and are excluded from `npm run check`. Only section 7 spends, by hand, once.
 
 ## 4. The card's payment texts and view model
 
-- [ ] 4.1 Put every payment text from the brief's state table into the card's
+- [x] 4.1 Put every payment text from the brief's state table into the card's
       figures module — the paying line, the pending line, the failed and unsure
       lines, "Paid · getting your report…", "Paid · report delivered", "Paid ·
       the report hasn't arrived yet.", "View payment ↗", and the Check again,
@@ -80,17 +80,17 @@ and are excluded from `npm run check`. Only section 7 spends, by hand, once.
       modules and the stylesheet as text and finds none of those texts in them,
       matching import specifiers rather than words in prose (the trap
       `service-window` hit).
-- [ ] 4.2 Build the view model for all seven rows of the brief's state table,
+- [x] 4.2 Build the view model for all seven rows of the brief's state table,
       including that payment unsure and payment failed differ in both line and
       buttons, and that the price shown is the agent's own offer formatted as in
       the service window. Verify: a DOM-free test per row asserting pill text
       and tone, body lines, the link's presence or absence, and each button with
       its enabled state.
-- [ ] 4.3 Hide Send away while a payment is paying or unresolved, extending the
+- [x] 4.3 Hide Send away while a payment is paying or unresolved, extending the
       "Not while busy" rule rather than adding a second one. Verify: tests
       assert Send away is absent in paying, pending and unsure, present in paid
       and in every failed state, and that × still hides in all of them.
-- [ ] 4.4 Keep the payment error's single full stop, which the existing
+- [x] 4.4 Keep the payment error's single full stop, which the existing
       requirement already guards, across the new lines. Verify: the existing
       doubled-full-stop test passes unchanged, plus one for a reason that
       already ends in a full stop reaching the unsure line.

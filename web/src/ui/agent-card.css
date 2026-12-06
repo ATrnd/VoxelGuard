@@ -281,6 +281,47 @@
   color: #3ee07a;
 }
 
+/**
+ * The blinking dot beside a line that says something is under way.
+ *
+ * Stops blinking when the player has asked for less motion. The dot is
+ * decoration — the line beside it already says what is happening — so holding
+ * still costs nothing.
+ */
+.vg-ac__dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: #f5b041;
+  animation: vg-ac-blink 1s steps(2, end) infinite;
+}
+
+@keyframes vg-ac-blink {
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vg-ac__dot {
+    animation: none;
+  }
+}
+
+.vg-ac__link {
+  display: inline-block;
+  font-size: 13px;
+  color: #3ee07a;
+  text-decoration: underline;
+}
+
+.vg-ac__link:focus-visible {
+  outline: 2px solid #3ee07a;
+  outline-offset: 2px;
+}
+
 .vg-ac__actions {
   display: flex;
   gap: 8px;

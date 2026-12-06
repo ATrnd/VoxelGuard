@@ -293,12 +293,32 @@ export function createAgentCard(options: AgentCardOptions = {}): AgentCard {
       announced = null;
     }
 
-    if (model.payStepLine !== null) {
-      body.append(element('div', 'vg-ac__step', model.payStepLine));
+    if (model.payingLine !== null) {
+      body.append(element('div', 'vg-ac__step', model.payingLine));
     }
 
     if (model.doneLine !== null) {
       body.append(element('div', 'vg-ac__done', model.doneLine));
+    }
+
+    if (model.busyDot) {
+      // The brief's blinking dot. Marked as decoration so a screen reader is
+      // not told "bullet" between two lines that already say what is going on.
+      const dot = element('span', 'vg-ac__dot');
+      dot.setAttribute('aria-hidden', 'true');
+      body.append(dot);
+    }
+
+    if (model.link !== null) {
+      const link = element('a', 'vg-ac__link', model.link.label);
+      link.setAttribute('href', model.link.href);
+      link.setAttribute('target', '_blank');
+      // Both halves on purpose: `noopener` stops the explorer reaching back
+      // through `window.opener`, and `noreferrer` keeps it from being told
+      // which page sent the player. Neither is implied by the other in every
+      // browser this might run in.
+      link.setAttribute('rel', 'noopener noreferrer');
+      body.append(link);
     }
 
     if (model.hint !== null) {
