@@ -336,6 +336,29 @@
      from the cast, which is the model `game/cast.ts` already stated, and the
      scene now remembers what has walked home.
 
+- **The payment's by-hand round has not been run, and it is the one step that
+  spends.** `agent-card-payment` was built and checked by `npm run check` on
+  2026-12-06, and **nothing in it has paid anything**: every automated test
+  stands the payment ports in, and the live checks stay behind
+  `VG_ALLOW_LIVE_PAYMENT=yes` and were not run. So the whole of the player's
+  payment path is proven against stand-ins and **not once against the chain**.
+
+  This project has been wrong about exactly that twice before — a stand-in
+  villain that verified as legit, and the dev page sending a decimal amount
+  where atomic units were wanted — so the round is owed rather than optional.
+  The checklist is in `docs/visual-spec/07b-payment.md`, "How to check the
+  rebuild", and the eight settings it needs are present.
+
+  **Three of its states may not be forcible by hand**, and the reason is worth
+  carrying: a testnet will not reject a well-formed payment on request, and
+  **`/pay` never answers `unknown`** — so the payment-unsure row is reachable
+  only by pressing Check again on a pending payment whose record the server can
+  no longer read. Pending, unsure and a failed delivery are therefore expected
+  to move to the video run's list rather than be taken in the first sitting. A
+  second round in the same session is cheap and should be taken: the ledger
+  refuses a re-paid order, so it is the check that proves a fresh round pays
+  again.
+
 - **Three of the agent card's checks are owed at the video run.** Its by-hand
   round on 2026-12-06 passed on sameness, placement beside a robot, verifying
   all three against the live registry, the verdict reaching each robot with its

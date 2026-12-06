@@ -180,15 +180,27 @@ Reduced motion: every animation and transition 1 ms; no follow easing.
 | **Failed, disguised**      | FAILED, red              | **Impostor** / "Claims to be #{id}"             | red    | rows with the failing one red, later ones "not checked"; reason "Its Agent Card doesn't match its record on the chain."                | Pay disabled + "payment blocked", Send away |
 | **Failed, claims nothing** | FAILED, red              | **Unknown agent** / "not in the Agent Registry" | red    | first row red, others "not checked"; reason "This agent isn't in the Agent Registry, so nobody vouches for it."                        | Pay disabled + "payment blocked", Send away |
 | **Refused**                | REFUSED, red             | as failed                                       | red    | as failed                                                                                                                              | as failed                                   |
-| **Paying**                 | PAYING, amber            | as passed                                       | gold   | rows, facts, step line "Paying · {step}"                                                                                               | **Paying…** disabled                        |
-| **Payment pending**        | PAYMENT PENDING, amber   | as passed                                       | gold   | rows, facts, "Payment sent, waiting for the chain to confirm it."                                                                      | **Check again**                             |
+| **Paying**                 | PAYING, amber            | as passed                                       | gold   | rows, facts, "Paying {price} · waiting for the chain…" with a blinking dot — see 07b decision 1                                        | **Paying…** disabled                        |
+| **Payment pending**        | PAYMENT PENDING, amber   | as passed                                       | gold   | rows, facts, "Payment sent, waiting for the chain to confirm it.", View payment ↗                                                      | **Check again**                             |
+| **Payment unsure**         | PAYMENT PENDING, amber   | as passed                                       | gold   | rows, facts, "{reason}. Check again before paying again." — the answer cannot say whether value moved                                  | **Check again**                             |
 | **Payment failed**         | VERIFIED, green          | as passed                                       | gold   | rows, facts, reason "Payment failed: {error}. You can try again."                                                                      | **Retry · 0.25 EUDemo**, Send away          |
-| **Paid**                   | PAID, green              | as passed                                       | gold   | rows, facts, done line "Paid · report delivered"                                                                                       | Send away                                   |
+| **Paid · delivering**      | PAID, green              | as passed                                       | gold   | rows, facts, "Paid · getting your report…" with a blinking dot, View payment ↗                                                         | Send away                                   |
+| **Paid · delivered**       | PAID, green              | as passed                                       | gold   | rows, facts, "Paid · report delivered", View payment ↗                                                                                 | Send away                                   |
+| **Paid · delivery failed** | PAID, green              | as passed                                       | gold   | rows, facts, "Paid · the report hasn't arrived yet.", View payment ↗ — the pill stays PAID                                             | **Try again**, Send away                    |
 | **Sent away**              | —                        | —                                               | —      | no card                                                                                                                                | —                                           |
 
-Every state also has the × (hides). The failed → refused step follows the game's existing timing (1200 ms). Pay step
-texts: "requesting the invoice…", "signing…", "confirming on chain…" (the payment change maps the real steps onto them).
-The "Pay" label uses the same price format as the service window.
+Every state also has the × (hides). The failed → refused step follows the game's existing timing (1200 ms). The "Pay"
+label uses the same price format as the service window.
+
+**The payment rows above are 07b's, and `docs/visual-spec/07b-payment.md` is their authority.** This brief used to
+promise three pay step texts — "requesting the invoice…", "signing…", "confirming on chain…" — and said the payment
+change would map the real steps onto them. **There are no real steps to map, so they were removed rather than built:**
+`POST /pay` is one call that answers once the server has run the whole x402 round trip and read the chain, and nothing
+reports progress through it. Animating three texts on a timer would have been a lie about what the software knows. See
+07b decision 1.
+
+Send away is not offered while a payment is paying, pending or unsure — the "not while busy" rule, extended, so a
+player cannot walk away from money in flight.
 
 ### Keyboard and names
 

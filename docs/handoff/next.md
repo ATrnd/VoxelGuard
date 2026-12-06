@@ -1,34 +1,27 @@
 # The next changes, in order
 
-**Nothing is active.** The most recent change is `agent-card`, archived on
-2026-12-06 as the **31st**; `openspec/changes/` holds only `archive/`. Every
-section below is labelled with where it stands.
+**`agent-card-payment` is active and owes its by-hand round.** It is built and
+`npm run check` passes; nothing in it has paid anything. Every section below is
+labelled with where it stands.
 
-## 0. The payment wiring, and a test the page still needs
+## 0. The payment wiring — **built 2026-12-06, by-hand round owed**
 
-**Next.** The card is built and a player can verify any of the three agents
-against the live registry, and Pay reports "pay requested" and nothing else.
-What the payment change owes: a real EUDemo payment behind that button, the
-four payment states driven by it rather than reachable only from a test, and
-`round-runtime`'s "What is in flight is visible without being part of the game"
-re-worded to name the paying agent — which `handoff/obligations.md` has carried
-since `agents`.
+Done: a real EUDemo payment behind Pay, the payment states driven by the real
+outcomes rather than reachable only from a test, and `round-runtime`'s "What is
+in flight is visible without being part of the game" re-worded to name the
+paying agent — which `handoff/obligations.md` had carried since `agents`.
 
-**It also inherits a follow-up, deliberately scheduled after it rather than
-before.** `web/src/game-page.ts` cannot be instantiated in a test — it builds a
-real renderer — so its behaviour is asserted by reading it as text, and
-**both** of `agent-card`'s by-hand bugs lived in that gap: a missing `pickAgent`
-call, and a sent-away agent kept in the cast and so rebuilt mid-exit.
-`web/src/agent-card-round.test.ts` now drives the real round runtime through
-the card's flow and would have caught the first, but the ports in it are
-written by the test, so the page's own wiring is still only read.
+Two things it did that the plan did not ask for, both because the code made
+them necessary. **`unsure` became a fourth payment outcome**: the browser was
+collapsing the server's `unknown` into `failed` with a phrase appended to the
+reason, which made "may we offer Retry?" a question about a substring and
+contradicted `payment`'s own requirement that a failure means no value moved.
+And **the three paying step texts were deleted from `07-agent-card.md`** rather
+than implemented, because `/pay` is one call and there is nothing real to
+report between its halves.
 
-The fix is to lift that wiring out of the page into something a test can
-construct — leaving the page with a `querySelector`, a renderer and a call —
-and then drive the real flow end to end. **After the payment wiring, not
-before**: that change edits the same wiring, and moving it twice would be the
-expensive order. Recorded in `handoff/obligations.md` as well, under what is
-owed.
+**What is left is the by-hand round, and it is the only step that spends.**
+0.25 EUDemo, once. The checklist is in `docs/visual-spec/07b-payment.md`.
 
 ## 0a. "Finish round" belongs to the delivery panel, not to the card
 
@@ -49,6 +42,28 @@ paid card may not be hidden while it is still the only account of the payment.
 Recorded here rather than fixed, because the brief's decision 9 says to report
 what ends a round and not to change it, and because the right place to put the
 control does not exist yet.
+
+## 0b. The page's wiring, lifted out so a test can construct it
+
+**Next, and no longer blocked.** The payment change has landed, so this is the
+follow-up it was deliberately scheduled behind. `web/src/game-page.ts` cannot be instantiated in a test — it builds a
+real renderer — so its behaviour is asserted by reading it as text, and
+**both** of `agent-card`'s by-hand bugs lived in that gap: a missing `pickAgent`
+call, and a sent-away agent kept in the cast and so rebuilt mid-exit.
+
+`agent-card-payment` narrowed this rather than closing it.
+`web/src/agent-card-round.test.ts` now drives the real round runtime and the
+real card flow from Verify through to a delivered report, and renders a real
+card under `happy-dom`; and the payment-row decision was written straight into
+`web/src/ui/agent-card-payment.ts` as a pure function rather than into the page.
+But the ports in that test are still written by the test, so **nothing proves
+the page passes the same ones** — `game-page.source.test.ts` asserts the shape
+of the wiring and not its behaviour.
+
+The fix is to lift that wiring out of the page into something a test can
+construct — leaving the page with a `querySelector`, a renderer and a call —
+and then drive the real flow end to end. Recorded in `handoff/obligations.md`
+as well, under what is owed.
 
 ## 1. Age verification
 

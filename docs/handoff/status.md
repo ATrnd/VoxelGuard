@@ -17,7 +17,9 @@ and giving nothing away until a check has run. `game-torii`, `start-pose`,
 
 ## Capabilities
 
-**26 capabilities, 370 requirements.** Each one's requirements live in
+**26 capabilities, 370 requirements** — **375 once `agent-card-payment` is
+archived**, which it is not yet: its five added requirements are still deltas in
+`openspec/changes/`, so the number above is what `openspec/specs/` holds today. Each one's requirements live in
 `openspec/specs/<name>/spec.md` — read those, not a summary of them.
 
 | capability           | reqs | what it owns                                                  |
@@ -51,12 +53,63 @@ and giving nothing away until a check has run. `game-torii`, `start-pose`,
 
 ## Tests
 
-2628 (1393 web, 939 server, 276 agent, 20 registry), plus 11 read-only live
+2741 (1506 web, 939 server, 276 agent, 20 registry), plus 11 read-only live
 checks run by hand per workspace (`npm run test:network --workspace …`,
 excluded from `npm run check`) and **2 that spend real EUDemo**, gated again
 behind `VG_ALLOW_LIVE_PAYMENT=yes`. The agent's live checks sit behind that
 same gate but spend nothing; the one that calls the Anthropic API needs
 `VG_ALLOW_LIVE_SUMMARY=yes` too.
+
+## `agent-card-payment` — built, **by-hand round still owed**, not archived
+
+**Pay makes a real payment.** The card's Pay goes through the round runtime's
+`payAgent` to the server's existing `/pay`, the four payment states are driven
+by the real outcomes, Check again asks `/payment-status` through
+`resolvePayment`, and the paid card follows its order's delivery. `web` went
+from 1393 tests to **1506**; the repo holds **2741**. Three capabilities
+modified — `agent-card`, `round-runtime` and `payment` — with three requirements
+re-worded and five added, and **nothing has been paid**: every automated test stands the payment ports in, and the live checks
+stayed behind `VG_ALLOW_LIVE_PAYMENT=yes` and were not run.
+
+**A failure stopped claiming what it cannot know.** The browser collapsed the
+server's `refused` and `unknown` outcomes into one `failed`, with
+"; it may still have moved value" glued onto the reason — so the only thing
+separating "your money is where it was" from "your money may be gone" was a
+substring of a sentence, and that is precisely what decides whether Retry may
+be offered. It also contradicted `payment`'s own requirement that a failure
+means no value moved. **`unsure` is a fourth outcome now**, the reason travels
+as the server wrote it, and the card says what unsure means in its own words.
+
+**The widening was caught by a guard put there for it.** Adding the case
+produced compile errors immediately: the exhaustive `switch` with a `never`
+default was already in place, added by the change that introduced `pending`
+with a comment saying a fourth outcome should one day be a compile error rather
+than another silent branch. It was. Probed by removing the case again.
+
+**`InFlight.paying` names the agent**, discharging the obligation carried since
+`agents`. Naming it licensed nothing: a second payment is still refused
+`payment-already-running` for the same agent and for a different one, asserted
+both ways, because "one at a time" and "which one" are separate claims.
+
+**The three paying step texts were removed from the brief, not built.**
+`07-agent-card.md` promised "requesting the invoice…", "signing…", "confirming
+on chain…" and said this change would map the real steps onto them. There are
+no real steps: `/pay` is one call that answers once the server has run the x402
+round trip and read the chain. Animating three texts on a timer would have been
+a lie about what the software knows. The paying card says one line.
+
+**The reasoning was kept out of the page as it was written.**
+`web/src/ui/agent-card-payment.ts` decides the payment row as a pure function
+over three parts of the runtime's readable state, tested directly, because that
+is exactly the kind of decision that hid both of `agent-card`'s by-hand bugs.
+`web/src/agent-card-round.test.ts` now drives the real runtime and the real
+card flow from Verify through to a delivered report — and renders a real card
+under `happy-dom` to read the text and the explorer link off it. **The page's
+own wiring is still only read as text**; the extraction is the next change.
+
+**What is owed: the by-hand round, which spends 0.25 EUDemo.** It has not been
+run. `handoff/obligations.md` carries it, with the three states that may not be
+forcible by hand and why.
 
 ## `agent-card` — built, checked by hand, archived 2026-12-06
 

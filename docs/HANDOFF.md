@@ -9,18 +9,47 @@ real wallet's proof has passed twice; the `failed` verdict never has. The
 player-facing page opens front-on to the torii gate standing on a lit floor,
 clicking it opens the service window, and **choosing a service brings three
 robots out of the portal** — the game's own cast, one stranger, one legit agent
-and one villain, identical until a check has run. **Selecting one opens its
-card, and Verify asks the live registry who it is** — the first time a player's
-press reaches the chain, and it spends nothing.
-26 capabilities, 370 reqs, 2628 tests.
+and one villain, identical until a check has run. Selecting one opens its card,
+and Verify asks the live registry who it is. **Pay now makes a real payment and
+the report is delivered after it** — built, passing `npm run check`, and **not
+yet put to the chain by hand**, which is the one thing it owes.
+26 capabilities, 370 reqs (375 once archived), 2741 tests.
 
 ## The active change
 
-**None.** `agent-card` was built, checked by hand and archived on 2026-12-06 as
-the **31st** archived change, with `agents` and `service-window` the same day;
-`game-torii` and `start-pose` on 2026-12-05. `openspec/changes/` holds only
-`archive/`. `handoff/next.md` has what comes next, in order — **the payment
-wiring is next**.
+**`agent-card-payment` — built, and its by-hand round is owed.**
+`openspec/changes/agent-card-payment/` holds it; it is **not archived**, because
+the one step that proves it has not been taken.
+
+**Pay makes a real payment.** The card's Pay goes through the round runtime to
+the server's existing `/pay`; the four payment states are driven by the real
+outcomes; Check again asks `/payment-status` and never pays; one explorer link
+points at the real transaction; and the paid card follows its order's delivery.
+`web` went from 1393 tests to **1506**, the repo holds **2741**, and
+`npm run check` passes. **Nothing has been paid** — every automated test stands
+the payment ports in, and the live checks stayed behind
+`VG_ALLOW_LIVE_PAYMENT=yes` and were not run.
+
+Three things in it are worth knowing before reading the code. **A failure
+stopped claiming what it cannot know**: the browser collapsed the server's
+`refused` and `unknown` into one `failed` with "; it may still have moved value"
+appended, so a player-facing safety rule — may we offer Retry? — rested on a
+substring, and it contradicted `payment`'s own requirement that a failure means
+no value moved; `unsure` is a fourth outcome now. **The three paying step texts
+were removed from the brief rather than built**, because `/pay` is one call and
+there are no real steps to map onto them. And **`InFlight.paying` names the
+agent**, which discharges the obligation carried since `agents` and is what lets
+one card of three show PAYING.
+
+**What is owed is the by-hand round, and it spends 0.25 EUDemo.** The checklist
+is in `docs/visual-spec/07b-payment.md`; the eight settings it needs are
+present. Three of its states may not be reachable in one sitting — see
+`handoff/obligations.md`.
+
+Before it, `agent-card` was archived on 2026-12-06 as the **31st** archived
+change, with `agents` and `service-window` the same day; `game-torii` and
+`start-pose` on 2026-12-05. `handoff/next.md` has what comes after — **the
+page's own wiring, lifted out so a test can construct it**.
 
 **`agent-card`** built the panel beside a selected robot from
 `docs/visual-spec/07-agent-card.md`, and wired Verify to the game's **real**

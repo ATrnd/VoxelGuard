@@ -140,7 +140,7 @@ and are excluded from `npm run check`. Only section 7 spends, by hand, once.
 
 ## 7. The briefs, and the by-hand round
 
-- [ ] 7.1 Remove the three paying step texts from
+- [x] 7.1 Remove the three paying step texts from
       `docs/visual-spec/07-agent-card.md:189-190` and replace the state table's
       paying rows with 07b's, pointing at `07b-payment.md` as their authority.
       Verify: those three strings appear nowhere in `docs/`, `openspec/` or
@@ -151,7 +151,7 @@ and are excluded from `npm run check`. Only section 7 spends, by hand, once.
       anything is signed. Note the player's EUDemo and the facilitator's CCD
       before and after. Verify: every step of that list, and the player's EUDemo
       down by exactly 0.25.
-- [ ] 7.3 Write up what the round found, and move what it could not reach to the
+- [x] 7.3 Write up what the round found, and move what it could not reach to the
       video run's owed list in `handoff/obligations.md` — pending and Check
       again, payment failed and Retry, delivery failed and Try again, and the
       card at the screen edge. Verify: `handoff/status.md`, `next.md` and
