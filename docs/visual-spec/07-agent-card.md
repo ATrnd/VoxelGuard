@@ -21,14 +21,27 @@ requested", which the page logs), the delivery panel, the caption bar, the roadm
 
 1. **Nothing on the card may reveal a role before the verdict.** Before it, every card shows the same things for
    every agent: a neutral title **"Agent"** with its slot position in words ("left", "centre", "right"), the chosen
-   service ("Market data report"), the catalogue price ("0.25 EUDemo"), the silver mark chip, the UNVERIFIED pill,
-   "Verify before you pay." and the buttons. **No name, no agent id, no claims line, no offer text** until the verdict.
-   Root classes, data attributes and accessible names must not differ by role either.
-2. **The verdict reveals who it is.** Passed: the registry name and id of the agent, a green VERIFIED pill and a gold
-   chip. Failed, disguised (its Agent Card doesn't hash to its on-chain record): the claimed name struck through,
+   service ("Market data report"), **that agent's own offer price** (see decision 14), the silver mark chip, the
+   UNVERIFIED pill, "Verify before you pay." and the buttons. **No name, no agent id, no claims line** until the
+   verdict. Root classes, data attributes and accessible names must not differ by role either.
+
+   **Amended 2026-12-06 by decision 14.** This decision originally read "the catalogue price ('0.25 EUDemo')" and
+   listed the price among the things that may not differ. The price is now a deliberate tell, so it is excluded from
+   the sameness guarantee and from the "no offer text" ban. Everything else in this decision stands unchanged.
+
+2. **The verdict reveals who it is.** Passed: the agent's registry **id**, a green VERIFIED pill and a gold
+   chip. Failed, disguised (its Agent Card doesn't hash to its on-chain record): the claimed identity struck through,
    then **Impostor**, its id, a red FAILED pill, red chip and border. Failed, claims nothing (not in the registry):
    **Unknown agent**, "not in the Agent Registry", red FAILED pill, red chip and border. **No glitch or shake**: the
    card switches at once, like the robots (decision 2 of 05).
+
+   **Amended 2026-12-06: there is no registry name, so the title is the id.** This decision asked for "the registry
+   name and id". `check_badge` returns `badge_valid`, `checks`, `issues`, `token_id`, `token_address`, `agent_uri`,
+   `card_sha256` and an `on_chain` block — **no name anywhere**, and the Agent Card document's body is never fetched
+   (only its SHA-256 is compared). So a passed card reads **"Agent #1309"** and a caught one strikes through
+   **"Agent #1484"** before **Impostor**. A name has no source; finding one would be a decision, not a task, and it
+   is recorded as owed in `docs/handoff/obligations.md`.
+
 3. **Unavailable is its own state, never a verdict.** If the check couldn't be completed: a muted **CHECK UNAVAILABLE**
    pill, the silver chip stays, the reason "We couldn't reach the chain to check this agent. Nothing was decided.",
    and a **Try again** button that runs the check again. Nothing is revealed.
@@ -40,6 +53,20 @@ requested", which the page logs), the delivery panel, the caption bar, the roadm
    active. If the real result has more checks, each row passes only if all its checks pass, and a line under the rows
    reads "{N} of {M} checks passed". Rows not reached read "not checked". Each passed row with an explorer link keeps
    it (a real explorer URL, never a placeholder).
+
+   **Answered 2026-12-06.** The registry reports seven booleans for a healthy badge, and the four rows take all seven:
+   Registry ← `on_chain_agent_found` · Owner's identity ← `badge_present`, `badge_well_formed` · Agent Card matches
+   the chain ← `has_agent_uri`, `card_fetched`, `hash_matches_on_chain` · Active ← `status_active`.
+   (`badge_embedding` is the string `"extension"`, not a check, and is dropped.) **No explorer link is drawn**: the
+   repo holds one explorer shape, `https://ccdexplorer.io/testnet/transaction/<transaction>`, and a verification
+   submits no transaction — so there is nothing to address, and "never a placeholder" is honoured by drawing none.
+   Owed, in `docs/handoff/obligations.md`.
+
+   **Where this and the screenshots disagree, the answer wins.** `07-card-villain-caught.png` blanks the rows after
+   the failing one, because that is what the prototype's mock did. The real answer for a caught villain carries all
+   seven checks with only the hash failing, so "Agent is active" shows **passed**. This decision's own first sentence
+   is what settles it.
+
 6. **× only hides the card. Sending away is its own button**: **Send away**, offered in arrived, passed, failed,
    refused, unavailable and paid. Not while checking or paying. A sent-away robot walks back into the portal (05).
    An agent never leaves because the player clicked elsewhere or closed the card.
@@ -56,6 +83,17 @@ requested", which the page logs), the delivery panel, the caption bar, the roadm
     button removes itself, focus moves to the card, not the page body; the blink keyframes are defined with the card.
 13. **One card at most**, always for the selected agent. Selecting another robot moves the same card to it with no new
     fade.
+14. **Each agent offers its own price, and the villain undercuts.** Added 2026-12-06, and it **amends decision 1**.
+    The legit agent's offer is the chosen service's own price, read from the game's service data so a card and the
+    service window can never disagree about what the real thing costs. The villain asks **0.10 EUDemo** and the
+    stranger **0.25 EUDemo**, both their own data. So the cheap one is visible before anybody verifies anything: the
+    price is a **tell**, not a leak, and an undercut is the oldest lure there is.
+
+    **Still never a role check.** The offer is attached to an agent when the cast is formed — the one place a kind is
+    known, and where it is already dropped afterwards — and read off the agent from then on, exactly as its claimed
+    token is. Nothing downstream asks what kind an agent is in order to price it, and no on-chain record is asked for
+    a price at all. The stranger's 0.25 is deliberately its own figure rather than the catalogue's, so its quote does
+    not follow a change to the real price.
 
 ## Values
 
@@ -129,10 +167,10 @@ Reduced motion: every animation and transition 1 ms; no follow easing.
 
 | State                      | Pill                     | Title / sub line                                | Chip   | Body                                                                                                                                   | Buttons                                     |
 | -------------------------- | ------------------------ | ----------------------------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| **Arrived**                | UNVERIFIED, amber        | "Agent" / "{left\|centre\|right}"               | silver | label "Offers"; Service: Market data report · Price: 0.25 EUDemo; hint "Verify before you pay."                                        | **Verify**, Send away                       |
+| **Arrived**                | UNVERIFIED, amber        | "Agent" / "{left\|centre\|right}"               | silver | label "Offers"; Service: Market data report · Price: that agent's own offer (decision 14); hint "Verify before you pay."               | **Verify**, Send away                       |
 | **Checking**               | CHECKING, amber          | same                                            | silver | label "Checking on chain"; one amber row with a blinking dot: "Checking the agent's record…" (at least 1200 ms)                        | none                                        |
 | **Unavailable**            | CHECK UNAVAILABLE, muted | same                                            | silver | reason "We couldn't reach the chain to check this agent. Nothing was decided."                                                         | **Try again**, Send away                    |
-| **Passed**                 | VERIFIED, green          | registry name / "#{id}"                         | gold   | label "Checks"; four rows passed (with explorer links where real); "{N} of {M} checks passed" if more than four; facts Service · Price | **Pay 0.25 EUDemo**, Send away              |
+| **Passed**                 | VERIFIED, green          | "Agent #{id}" / "#{id}"                         | gold   | label "Checks"; four rows passed (with explorer links where real); "{N} of {M} checks passed" if more than four; facts Service · Price | **Pay 0.25 EUDemo**, Send away              |
 | **Failed, disguised**      | FAILED, red              | ~~claimed name~~ **Impostor** / "#{id}"         | red    | rows with the failing one red, later ones "not checked"; reason "Its Agent Card doesn't match its record on the chain."                | Pay disabled + "payment blocked", Send away |
 | **Failed, claims nothing** | FAILED, red              | **Unknown agent** / "not in the Agent Registry" | red    | first row red, others "not checked"; reason "This agent isn't in the Agent Registry, so nobody vouches for it."                        | Pay disabled + "payment blocked", Send away |
 | **Refused**                | REFUSED, red             | as failed                                       | red    | as failed                                                                                                                              | as failed                                   |
@@ -208,8 +246,8 @@ attributes and accessible name pattern.
 #### Scenario: Three cards side by side
 
 - WHEN the stranger, the legit agent and the villain have arrived and none is verified
-- THEN their cards read "Agent", their position, "Market data report", "0.25 EUDemo", UNVERIFIED, with silver chips,
-  and differ in nothing else, in what is shown or in the DOM
+- THEN their cards read "Agent", their position, "Market data report", their own offer price, UNVERIFIED, with
+  silver chips, and differ in nothing else — in what is shown or in the DOM — but the price (decision 14)
 
 #### Scenario: Checking takes the same time
 
@@ -224,7 +262,7 @@ the robot (05: the robot's look and marker change at once).
 #### Scenario: Legit agent passes
 
 - WHEN the player presses Verify on the legit agent and its check passes
-- THEN after the checking state the card shows its registry name and id, VERIFIED, a gold chip, the passed rows and
+- THEN after the checking state the card shows "Agent #{id}", VERIFIED, a gold chip, the passed rows and
   "Pay 0.25 EUDemo", and its robot turns to the verified look with a gold marker, as in 07-card-passed.png
 
 #### Scenario: Villain caught
@@ -258,7 +296,7 @@ disabled beside "payment blocked". In this change, pressing Pay reports "pay req
 
 #### Scenario: Pay after a pass
 
-- WHEN the player presses Pay 0.25 EUDemo on a passed agent
+- WHEN the player presses Pay on a passed agent, at that agent's own price
 - THEN "pay requested" is reported once with that agent's id
 
 #### Scenario: No pay after a fail
@@ -324,8 +362,8 @@ in words.
 - View model per state: pill text and tone, title and sub line, chip colour, body blocks, buttons and their enabled
   state, for every row of the state table.
 - **Sameness:** for the three agents in arrived and checking, the view model, classes, data attributes and accessible
-  name are equal apart from the position word; no name, id, claims or offer field exists before the verdict; checking
-  lasts at least 1200 ms whatever the result.
+  name are equal apart from the position word **and the offer price** (decision 14); no name, id or claims field
+  exists before the verdict; checking lasts at least 1200 ms whatever the result.
 - Verdict mapping: real result → passed / failed disguised / failed claims nothing / unavailable; the four rows and
   "N of M" from the real checks; real explorer links only.
 - Texts: reasons, pay steps, the payment error without a doubled full stop.
@@ -337,7 +375,8 @@ in words.
 At 1440 × 900, pixel ratio 1, front start pose. Click the gate, choose the Market data report, wait for the three robots.
 
 1. **Sameness.** Click each robot in turn: three identical cards, "Agent" with left, centre or right, Market data
-   report, 0.25 EUDemo, UNVERIFIED, silver chip. Nothing hints at who is who.
+   report, UNVERIFIED, silver chip. Nothing hints at who is who **except the price**: one card reads 0.10 EUDemo
+   and the other two 0.25, which is decision 14 and is meant to be seen.
 2. **Placement.** The card sits above its robot with the tail pointing at it, follows when you orbit, and stays 16 px
    inside the edge with no tail when the robot leaves the screen (compare `07-card-edge.png`).
 3. **Verify each.** Verify all three: each shows "Checking on chain…" for at least about a second, then its verdict;

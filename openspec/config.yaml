@@ -84,6 +84,24 @@ context: |
     face, lights, flame, marker, slot or timing depends on its true role
     before its verification finishes. Settled by
     `docs/visual-spec/05-robots.md` decision 1, approved 2026-12-06.
+  - Each agent offers its own price, and the villain undercuts. The legit
+    agent's offer is the chosen service's own price, read from the game's
+    service data; the villain asks 0.10 EUDemo and the stranger 0.25, both
+    their own data. So the cheap one is visible before anybody verifies
+    anything — the price is a tell, not a leak. It is still never a role
+    check: the offer is attached to an agent when the cast is formed, the one
+    place a kind is known, and read off the agent from then on, exactly as its
+    claimed token is. Decided 2026-12-06; it amends decision 1 of
+    `docs/visual-spec/07-agent-card.md`, which the brief now records.
+  - A verdict names an agent by its registry token id, because the registry
+    answers with no name at all. A passed card reads "Agent #1309" and a
+    caught one strikes through "Agent #1484". Decided 2026-12-06. Where a name
+    could have come from, and why none of the three was taken, is in
+    `docs/handoff/obligations.md`.
+  - A check row carries no explorer link, because a verification submits no
+    transaction and the only explorer shape this repo holds addresses a
+    transaction. Decided 2026-12-06; the rows are complete and linkless, and a
+    real URL shape for an account or a token stays open rather than guessed.
   - Paid agents do not leave by themselves. An agent stays until the player
     presses "Send away"; the order continues in the background either way and
     the report lands in the delivery panel regardless, so sending an agent away

@@ -341,6 +341,41 @@
   with no look in between. They belong to the by-hand round of the change that
   wires payment, which is the first sitting that can reach them.
 
+- **A verification names an agent by a number, because there is no name.** The
+  agent card shows a verified agent as **"Agent #1309"** and a caught one as a
+  struck-through **"Agent #1484"** before "Impostor". The brief's decision 2
+  asked for "the registry name and id", and **there is no name to show**:
+  `check_badge` answers with `badge_valid`, `checks`, `issues`, `token_id`,
+  `token_address`, `agent_uri`, `card_sha256` and an `on_chain` block, and the
+  Agent Card document's body is never fetched — only its SHA-256 is compared
+  against the chain.
+
+  Three sources were considered and none taken. The **owner account** is real
+  and on chain, but `server/src/payee.ts:10-16` deliberately does not parse it
+  (a payee must come from `get_agent_wallet`, never the owner), and reopening
+  that for a display string is the wrong trade. **Fetching the Agent Card** for
+  a name means a new external HTTP read inside the verification path, plus a
+  parser, plus deciding what a card that 404s means — for one line of text.
+  **Inventing one** is forbidden. So the id stands, and a name is a decision
+  rather than a task if anybody ever wants one. Recorded with the brief, which
+  carries the same note beside its own decision 2.
+
+- **No check row can carry an explorer link, because a verification has no
+  transaction.** Decision 5 of the brief asks each passed row to keep "a real
+  explorer URL, never a placeholder". The repo holds exactly one explorer
+  shape — `https://ccdexplorer.io/testnet/transaction/<transaction>`,
+  `web/src/dev/README.md:310` — and a verification **submits nothing**: it
+  reads the registry over MCP and the server's only chain writer is `/anchor`.
+  So there is no transaction to address, and the rows ship with no link at all,
+  which is the honest reading of "never a placeholder".
+
+  What would close it is a real URL shape for an **account or a token** on
+  ccdexplorer, which nothing in this repo has ever used and which must not be
+  guessed. Linking `agent_uri` instead was considered and rejected: it is real,
+  but it is the agent's own card rather than an explorer, so it answers a
+  different question than the brief asked. Until a shape is decided, the rows
+  are complete and linkless.
+
 - **What is in flight does not say whose payment is running.** `round-runtime`'s
   "What is in flight is visible without being part of the game" names only
   _whether_ a payment is running, not for which agent — `InFlight.paying` is one

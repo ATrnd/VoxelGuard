@@ -141,12 +141,12 @@ spends anything; section 8 is a by-hand round that also spends nothing.
 
 ## 7. The brief and the record
 
-- [ ] 7.1 Amend `docs/visual-spec/07-agent-card.md`: add decision 14, and
+- [x] 7.1 Amend `docs/visual-spec/07-agent-card.md`: add decision 14, and
       correct decision 1 so the offer price is no longer listed among what every
       arrived card shows identically. Record that the brief's "registry name"
       has no source and that the title is the token id. Verify: `npm run check`
       passes, including `format:check`.
-- [ ] 7.2 Record in `docs/handoff/obligations.md` the two gaps this change
+- [x] 7.2 Record in `docs/handoff/obligations.md` the two gaps this change
       leaves — no per-check explorer URL exists, and the brief's "registry name"
       has no source — and in `openspec/config.yaml` the decisions taken here.
       Verify: `npm run check` passes.
