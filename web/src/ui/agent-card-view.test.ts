@@ -20,6 +20,7 @@ import {
   PAID_LINE,
   PAYMENT_BLOCKED,
   PAYMENT_BLOCKED_TOOLTIP,
+  PASSED_SUB_LINE,
   PAYMENT_PENDING_LINE,
   paymentFailureReason,
   PAY_STEPS,
@@ -176,11 +177,11 @@ describe('a check that could not be completed', () => {
 describe('passed', () => {
   const model = cardViewModel(input({ phase: 'answered', result: PASSED }));
 
-  it('names the agent by the id the registry gave', () => {
+  it('names the agent by the id the registry gave, and says it is listed', () => {
     expect(model.pill).toEqual({ text: 'VERIFIED', tone: 'green' });
     expect(model.chip).toBe('gold');
     expect(model.title).toEqual({ kind: 'named', text: 'Agent #1309' });
-    expect(model.subLine).toBe('#1309');
+    expect(model.subLine).toBe('Listed in the Agent Registry');
     expect(model.accessibleName).toBe('Agent #1309');
   });
 
@@ -194,27 +195,46 @@ describe('passed', () => {
     expect(model.buttons[0]).toMatchObject({ enabled: true, note: null });
   });
 
-  it('keeps the neutral title when nobody was named', () => {
+  it('keeps the neutral title when nobody was named, and still says it is listed', () => {
     const older = cardViewModel(input({ phase: 'answered', result: { ...PASSED, tokenId: null } }));
 
     expect(older.title).toEqual({ kind: 'neutral', text: NEUTRAL_TITLE });
-    expect(older.subLine).toBeNull();
+    // The pass is still a fact about the agent even when no id came with it.
+    expect(older.subLine).toBe(PASSED_SUB_LINE);
+    expect(older.accessibleName).toBe(NEUTRAL_TITLE);
   });
 });
 
 describe('a caught impostor', () => {
   const model = cardViewModel(input({ phase: 'answered', result: CAUGHT }));
 
-  it('strikes the claimed identity through and names it an impostor', () => {
+  it('is titled Impostor, and says what it claimed to be', () => {
     expect(model.pill).toEqual({ text: 'FAILED', tone: 'red' });
     expect(model.chip).toBe('red');
     expect(model.failedBorder).toBe(true);
-    expect(model.title).toEqual({
-      kind: 'impostor',
-      struck: 'Agent #1484',
-      text: IMPOSTOR_TITLE,
-    });
-    expect(model.subLine).toBe('#1484');
+    expect(model.title).toEqual({ kind: 'impostor', text: IMPOSTOR_TITLE });
+    expect(model.subLine).toBe('Claims to be #1484');
+    expect(model.accessibleName).toBe(IMPOSTOR_TITLE);
+  });
+
+  it('claims nothing in its sub line when even the claim was never confirmed', () => {
+    // A claimed token the registry has no record of: an impostor by its claim,
+    // with no confirmed id to name in the sub line.
+    const unconfirmed = cardViewModel(
+      input({
+        phase: 'answered',
+        result: {
+          outcome: 'failed',
+          role: 'stranger',
+          tokenId: null,
+          checks: [{ name: 'on_chain_agent_found', passed: false }],
+          issues: [],
+        },
+      }),
+    );
+
+    expect(unconfirmed.title).toEqual({ kind: 'impostor', text: IMPOSTOR_TITLE });
+    expect(unconfirmed.subLine).toBeNull();
   });
 
   it('gives the brief’s reason', () => {
@@ -242,6 +262,7 @@ describe('an agent that claimed nothing', () => {
   it('is an unknown agent, in no registry', () => {
     expect(model.title).toEqual({ kind: 'unknown', text: UNKNOWN_TITLE });
     expect(model.subLine).toBe(UNKNOWN_SUB_LINE);
+    expect(model.accessibleName).toBe(UNKNOWN_TITLE);
     expect(model.pill).toEqual({ text: 'FAILED', tone: 'red' });
     expect(model.reason).toBe("This agent isn't in the Agent Registry, so nobody vouches for it.");
   });

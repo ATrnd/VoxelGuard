@@ -132,18 +132,19 @@ on the same frame.
 
 - **WHEN** the player presses Verify on the legitimate agent and its check
   passes
-- **THEN** after the checking state the card shows its token id, VERIFIED, a
-  gold chip, the passed rows and a Pay button labelled with its price
+- **THEN** after the checking state the card is titled by its token id and says
+  it is listed in the registry, with VERIFIED, a gold chip, the passed rows and
+  a Pay button labelled with its price
 - **AND** its robot takes the verified look with a gold marker on the same frame
 
 #### Scenario: Villain caught
 
 - **WHEN** the player verifies an agent that claimed an identity and its check
   fails
-- **THEN** the card shows its claimed id struck through, then "Impostor",
-  FAILED, a red chip and border, the failing row, the reason "Its Agent Card
-  doesn't match its record on the chain." and a disabled Pay beside "payment
-  blocked", all at once
+- **THEN** the card is titled "Impostor" and says which identity it claimed,
+  with FAILED, a red chip and border, the failing row, the reason "Its Agent
+  Card doesn't match its record on the chain." and a disabled Pay beside
+  "payment blocked", all at once
 - **AND** its robot takes the villain look with a red marker on the same frame
 
 #### Scenario: Stranger fails
@@ -321,7 +322,7 @@ card when it opens.
 
 - **WHEN** the card is read by a screen reader
 - **THEN** it is named "Agent, {left|centre|right}" before the verdict and by
-  the agent's id after it
+  its own title after it
 
 #### Scenario: A failure reason is announced once
 

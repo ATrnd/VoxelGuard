@@ -128,17 +128,12 @@ function rowIcon(state: RowState): Element {
 }
 
 function titleNode(title: CardTitle): HTMLElement {
-  const node = element('div', 'vg-ac__title');
+  const node = element('div', 'vg-ac__title', title.text);
 
-  if (title.kind === 'impostor') {
-    if (title.struck !== null) {
-      node.append(element('span', 'vg-ac__struck', title.struck), document.createTextNode(' '));
-    }
-    node.append(document.createTextNode(title.text));
-    return node;
-  }
+  // Marked rather than styled by its words: a test asks what kind of title
+  // this is, and the stylesheet can reach it without matching on text.
+  node.dataset['kind'] = title.kind;
 
-  node.textContent = title.text;
   return node;
 }
 

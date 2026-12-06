@@ -104,11 +104,6 @@
   overflow-wrap: anywhere;
 }
 
-.vg-ac__struck {
-  color: #8b95a1;
-  text-decoration: line-through;
-}
-
 .vg-ac__sub {
   font-size: 11px;
   font-weight: 400;

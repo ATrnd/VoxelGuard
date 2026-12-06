@@ -95,7 +95,7 @@ it or the two drift apart. So the mapping is `(claimed, outcome)`:
 | ------- | ------------- | ------------------------------------ |
 | any     | `unavailable` | CHECK UNAVAILABLE, nothing revealed  |
 | true    | `passed`      | token id, VERIFIED, gold             |
-| true    | `failed`      | struck id, Impostor, FAILED, red     |
+| true    | `failed`      | Impostor, claims-to-be id, FAILED, red |
 | false   | `failed`      | Unknown agent, FAILED, red           |
 
 Pinned by a **source** test that the mapping module names no role at all, the

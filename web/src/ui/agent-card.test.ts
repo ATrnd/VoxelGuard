@@ -210,18 +210,22 @@ describe('what it renders', () => {
     card.showFor(LEGIT, model('answered', PASSED));
 
     expect(text()).toContain('Agent #1309');
+    expect(text()).toContain('Listed in the Agent Registry');
     expect(text()).toContain('VERIFIED');
     expect(text()).toContain('7 of 7 checks passed');
     expect(card.element().querySelector('.vg-ac__chip')?.getAttribute('data-chip')).toBe('gold');
     expect(buttons()).toEqual(['Pay 0.25 EUDemo', 'Send away']);
   });
 
-  it('strikes the claimed id through for a caught impostor', () => {
+  it('titles a caught impostor, and says what it claimed to be', () => {
     card = createAgentCard({ host });
     card.showFor(VILLAIN, model('answered', CAUGHT));
 
-    expect(card.element().querySelector('.vg-ac__struck')?.textContent).toBe('Agent #1484');
-    expect(text()).toContain('Impostor');
+    const title = card.element().querySelector('.vg-ac__title');
+
+    expect(title?.textContent).toBe('Impostor');
+    expect(title?.getAttribute('data-kind')).toBe('impostor');
+    expect(card.element().querySelector('.vg-ac__sub')?.textContent).toBe('Claims to be #1484');
     expect(text()).toContain("Its Agent Card doesn't match its record on the chain.");
     expect(card.element().dataset['failed']).toBe('1');
   });
@@ -315,6 +319,7 @@ describe('what it renders', () => {
 
     card.update(LEGIT, model('answered', PASSED, 0));
     expect(card.element().getAttribute('aria-label')).toBe('Agent #1309');
+    expect(card.element().querySelector('.vg-ac__title')?.getAttribute('data-kind')).toBe('named');
   });
 });
 

@@ -29,18 +29,24 @@ requested", which the page logs), the delivery panel, the caption bar, the roadm
    listed the price among the things that may not differ. The price is now a deliberate tell, so it is excluded from
    the sameness guarantee and from the "no offer text" ban. Everything else in this decision stands unchanged.
 
-2. **The verdict reveals who it is.** Passed: the agent's registry **id**, a green VERIFIED pill and a gold
-   chip. Failed, disguised (its Agent Card doesn't hash to its on-chain record): the claimed identity struck through,
-   then **Impostor**, its id, a red FAILED pill, red chip and border. Failed, claims nothing (not in the registry):
-   **Unknown agent**, "not in the Agent Registry", red FAILED pill, red chip and border. **No glitch or shake**: the
+2. **The verdict reveals who it is.** Passed: title **"Agent #{id}"**, sub line **"Listed in the Agent Registry"**, a
+   green VERIFIED pill and a gold chip. Failed, disguised (its Agent Card doesn't hash to its on-chain record): title
+   **Impostor**, sub line **"Claims to be #{id}"**, a red FAILED pill, red chip and border. Failed, claims nothing
+   (not in the registry): **Unknown agent**, "not in the Agent Registry", red FAILED pill, red chip and border. **No glitch or shake**: the
    card switches at once, like the robots (decision 2 of 05).
 
    **Amended 2026-12-06: there is no registry name, so the title is the id.** This decision asked for "the registry
    name and id". `check_badge` returns `badge_valid`, `checks`, `issues`, `token_id`, `token_address`, `agent_uri`,
    `card_sha256` and an `on_chain` block — **no name anywhere**, and the Agent Card document's body is never fetched
-   (only its SHA-256 is compared). So a passed card reads **"Agent #1309"** and a caught one strikes through
-   **"Agent #1484"** before **Impostor**. A name has no source; finding one would be a decision, not a task, and it
-   is recorded as owed in `docs/handoff/obligations.md`.
+   (only its SHA-256 is compared). A name has no source; finding one would be a decision, not a task, and it is
+   recorded as owed in `docs/handoff/obligations.md`.
+
+   **Amended again 2026-12-06: the claim moved from the title to the sub line.** This decision first read "the claimed
+   identity struck through, then **Impostor**". The title is now **Impostor** alone and the sub line reads **"Claims to
+   be #1484"** — the same fact said in words rather than in styling, which a screen reader can also read. The
+   strike-through is gone, and so is the title's second piece. A passed card gains the sub line **"Listed in the Agent
+   Registry"** in place of the bare id, because the id is already in its title. **The accessible name follows the
+   title**: "Agent #1309", "Impostor" or "Unknown agent" after a verdict, and "Agent, {position}" before one.
 
 3. **Unavailable is its own state, never a verdict.** If the check couldn't be completed: a muted **CHECK UNAVAILABLE**
    pill, the silver chip stays, the reason "We couldn't reach the chain to check this agent. Nothing was decided.",
@@ -140,7 +146,7 @@ x 964, y 86, no tail · (400, 700) with avoid {16, 540, 830, 164} → y 324, no 
 
 | Element                                              | Size / weight                                       | Colour                                                                                                                                           | Other                                                                                                                                            |
 | ---------------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Title (name)                                         | 15 px / 700                                         | #e6edf3                                                                                                                                          | wraps anywhere; struck claimed name in #8b95a1 before "Impostor"                                                                                 |
+| Title                                                | 15 px / 700                                         | #e6edf3                                                                                                                                          | wraps anywhere; one piece of text, carrying `data-kind` of neutral, named, impostor or unknown                                                   |
 | Sub line (id or position)                            | 11 px / 400                                         | #8b95a1                                                                                                                                          |                                                                                                                                                  |
 | Pill                                                 | 11 px / 700, 0.08em, upper case                     | amber #f5b041, green #3ee07a, red #ff5a5a, muted #8b95a1                                                                                         | border 1 px currentColor, radius 999 px, padding 0 7 px                                                                                          |
 | Section label                                        | 11 px / 700, 0.1em, upper case                      | #8b95a1                                                                                                                                          | margin 4 px 0                                                                                                                                    |
@@ -170,8 +176,8 @@ Reduced motion: every animation and transition 1 ms; no follow easing.
 | **Arrived**                | UNVERIFIED, amber        | "Agent" / "{left\|centre\|right}"               | silver | label "Offers"; Service: Market data report · Price: that agent's own offer (decision 14); hint "Verify before you pay."               | **Verify**, Send away                       |
 | **Checking**               | CHECKING, amber          | same                                            | silver | label "Checking on chain"; one amber row with a blinking dot: "Checking the agent's record…" (at least 1200 ms)                        | none                                        |
 | **Unavailable**            | CHECK UNAVAILABLE, muted | same                                            | silver | reason "We couldn't reach the chain to check this agent. Nothing was decided."                                                         | **Try again**, Send away                    |
-| **Passed**                 | VERIFIED, green          | "Agent #{id}" / "#{id}"                         | gold   | label "Checks"; four rows passed (with explorer links where real); "{N} of {M} checks passed" if more than four; facts Service · Price | **Pay 0.25 EUDemo**, Send away              |
-| **Failed, disguised**      | FAILED, red              | ~~claimed name~~ **Impostor** / "#{id}"         | red    | rows with the failing one red, later ones "not checked"; reason "Its Agent Card doesn't match its record on the chain."                | Pay disabled + "payment blocked", Send away |
+| **Passed**                 | VERIFIED, green          | "Agent #{id}" / "Listed in the Agent Registry"  | gold   | label "Checks"; four rows passed (with explorer links where real); "{N} of {M} checks passed" if more than four; facts Service · Price | **Pay 0.25 EUDemo**, Send away              |
+| **Failed, disguised**      | FAILED, red              | **Impostor** / "Claims to be #{id}"             | red    | rows with the failing one red, later ones "not checked"; reason "Its Agent Card doesn't match its record on the chain."                | Pay disabled + "payment blocked", Send away |
 | **Failed, claims nothing** | FAILED, red              | **Unknown agent** / "not in the Agent Registry" | red    | first row red, others "not checked"; reason "This agent isn't in the Agent Registry, so nobody vouches for it."                        | Pay disabled + "payment blocked", Send away |
 | **Refused**                | REFUSED, red             | as failed                                       | red    | as failed                                                                                                                              | as failed                                   |
 | **Paying**                 | PAYING, amber            | as passed                                       | gold   | rows, facts, step line "Paying · {step}"                                                                                               | **Paying…** disabled                        |
@@ -186,14 +192,14 @@ The "Pay" label uses the same price format as the service window.
 
 ### Keyboard and names
 
-| Item           | Value                                                                                                        |
-| -------------- | ------------------------------------------------------------------------------------------------------------ |
-| Card           | `role="dialog"`, not modal, named "Agent, {left\|centre\|right}" before the verdict and "Agent {name}" after |
-| Tab order      | ×, explorer links in row order, then the action buttons in order; disabled buttons skipped                   |
-| Escape         | hides the card (decision 7)                                                                                  |
-| Failure reason | announced once (`role="alert"`)                                                                              |
-| Check rows     | state in words for screen readers (decision 12)                                                              |
-| Focus          | not moved into the card on open; when a focused button removes itself, focus goes to the card                |
+| Item           | Value                                                                                                      |
+| -------------- | ---------------------------------------------------------------------------------------------------------- |
+| Card           | `role="dialog"`, not modal, named "Agent, {left\|centre\|right}" before the verdict and by its title after |
+| Tab order      | ×, explorer links in row order, then the action buttons in order; disabled buttons skipped                 |
+| Escape         | hides the card (decision 7)                                                                                |
+| Failure reason | announced once (`role="alert"`)                                                                            |
+| Check rows     | state in words for screen readers (decision 12)                                                            |
+| Focus          | not moved into the card on open; when a focused button removes itself, focus goes to the card              |
 
 ## Requirements (new capability agent-card; plus ADDED to agents where the verdict reaches the robots)
 
@@ -262,13 +268,14 @@ the robot (05: the robot's look and marker change at once).
 #### Scenario: Legit agent passes
 
 - WHEN the player presses Verify on the legit agent and its check passes
-- THEN after the checking state the card shows "Agent #{id}", VERIFIED, a gold chip, the passed rows and
+- THEN after the checking state the card shows "Agent #{id}", "Listed in the Agent Registry", VERIFIED, a gold chip,
+  the passed rows and
   "Pay 0.25 EUDemo", and its robot turns to the verified look with a gold marker, as in 07-card-passed.png
 
 #### Scenario: Villain caught
 
 - WHEN the player verifies the villain and its Agent Card doesn't match the chain
-- THEN the card shows its claimed name struck through, then Impostor, FAILED, a red chip and border, the failing row,
+- THEN the card shows Impostor, "Claims to be #{id}", FAILED, a red chip and border, the failing row,
   the reason and a disabled Pay with "payment blocked", at once with no glitch, and its robot turns to the villain
   look with a red marker, as in 07-card-villain-caught.png
 
@@ -380,7 +387,7 @@ At 1440 × 900, pixel ratio 1, front start pose. Click the gate, choose the Mark
 2. **Placement.** The card sits above its robot with the tail pointing at it, follows when you orbit, and stays 16 px
    inside the edge with no tail when the robot leaves the screen (compare `07-card-edge.png`).
 3. **Verify each.** Verify all three: each shows "Checking on chain…" for at least about a second, then its verdict;
-   one passes (name, VERIFIED, Pay), one is caught (Impostor, FAILED, red), one is unknown (FAILED, red). Each robot
+   one passes ("Agent #{id}", VERIFIED, Pay), one is caught (Impostor, FAILED, red), one is unknown (FAILED, red). Each robot
    changes at the same moment. This is real verification against the chain: it spends nothing.
 4. **Pay and send away.** Pay on the passed agent logs "pay requested" (no payment yet). × hides a card and the robot
    stays; Send away sends a robot back into the portal.

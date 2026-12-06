@@ -58,6 +58,22 @@ export const NEUTRAL_TITLE = 'Agent';
 export const IMPOSTOR_TITLE = 'Impostor';
 export const UNKNOWN_TITLE = 'Unknown agent';
 export const UNKNOWN_SUB_LINE = 'not in the Agent Registry';
+
+/**
+ * What a passed card's sub line says.
+ *
+ * Deliberately its own string rather than the first check row's label, which
+ * reads the same today. The row is the result of one check; this is a statement
+ * about who the agent is. Tying them together would make a change to either
+ * silently rewrite the other.
+ */
+export const PASSED_SUB_LINE = 'Listed in the Agent Registry';
+
+/** `Claims to be #1484` — an identity asserted, and not confirmed by anybody. */
+export function claimsToBe(id: string): string {
+  return `Claims to be #${id}`;
+}
+
 export const VERIFY_HINT = 'Verify before you pay.';
 export const CHECKING_LABEL = 'Checking on chain';
 export const CHECKING_ROW = "Checking the agent's record…";
@@ -75,16 +91,21 @@ export const PAY_STEPS: readonly string[] = Object.freeze([
 ]);
 
 /**
- * The title, as its parts rather than as a string.
+ * The title: one piece of text, and which of the four it is.
  *
- * The impostor case is two pieces of text with different styling — a struck
- * claimed identity and then the word — so a single string could not carry it.
+ * The `kind` is kept even though every case is now a plain string, because the
+ * DOM marks it as a data attribute and the tests read it — "the title is
+ * Impostor" is a different claim from "the title happens to say Impostor".
+ *
+ * It carried a second, struck-through piece until 2026-12-06: the claimed
+ * identity used to sit crossed out in front of the word. The claim moved to the
+ * sub line as "Claims to be #1484", which says the same thing in words instead
+ * of in styling, so the title is a single string again.
  */
-export type CardTitle =
-  | { readonly kind: 'neutral'; readonly text: string }
-  | { readonly kind: 'named'; readonly text: string }
-  | { readonly kind: 'impostor'; readonly struck: string | null; readonly text: string }
-  | { readonly kind: 'unknown'; readonly text: string };
+export type CardTitle = {
+  readonly kind: 'neutral' | 'named' | 'impostor' | 'unknown';
+  readonly text: string;
+};
 
 export interface CardFact {
   readonly term: string;
@@ -177,22 +198,26 @@ function blockedPay(price: string): CardButton {
   });
 }
 
+/** The registry's id for this agent, when the answer names one. */
+function namedId(result: VerificationResult | null): string | null {
+  return result !== null && result.outcome !== 'unavailable' && result.tokenId !== null
+    ? result.tokenId
+    : null;
+}
+
 function titleFor(reveal: CardReveal, result: VerificationResult | null): CardTitle {
-  const named =
-    result !== null && result.outcome !== 'unavailable' && result.tokenId !== null
-      ? `${NEUTRAL_TITLE} #${result.tokenId}`
-      : null;
+  const id = namedId(result);
 
   if (reveal === 'passed') {
     // A pass with nobody named — an older server — keeps the neutral title
     // rather than inventing one.
-    return named === null
+    return id === null
       ? Object.freeze({ kind: 'neutral' as const, text: NEUTRAL_TITLE })
-      : Object.freeze({ kind: 'named' as const, text: named });
+      : Object.freeze({ kind: 'named' as const, text: `${NEUTRAL_TITLE} #${id}` });
   }
 
   if (reveal === 'impostor') {
-    return Object.freeze({ kind: 'impostor' as const, struck: named, text: IMPOSTOR_TITLE });
+    return Object.freeze({ kind: 'impostor' as const, text: IMPOSTOR_TITLE });
   }
 
   if (reveal === 'unknown') {
@@ -202,10 +227,29 @@ function titleFor(reveal: CardReveal, result: VerificationResult | null): CardTi
   return Object.freeze({ kind: 'neutral' as const, text: NEUTRAL_TITLE });
 }
 
-function idSubLine(result: VerificationResult | null): string | null {
-  return result !== null && result.outcome !== 'unavailable' && result.tokenId !== null
-    ? `#${result.tokenId}`
-    : null;
+/**
+ * The sub line after a verdict: what was learned about this agent.
+ *
+ * A pass says it is in the registry. A caught impostor says what it *claimed*
+ * to be, which is the only identity it ever had — and `null` when even that was
+ * never confirmed, which happens for a claimed token the registry has no record
+ * of. An unknown agent says it is in no registry at all.
+ */
+function verdictSubLine(reveal: CardReveal, result: VerificationResult | null): string | null {
+  if (reveal === 'passed') {
+    return PASSED_SUB_LINE;
+  }
+
+  if (reveal === 'impostor') {
+    const id = namedId(result);
+    return id === null ? null : claimsToBe(id);
+  }
+
+  if (reveal === 'unknown') {
+    return UNKNOWN_SUB_LINE;
+  }
+
+  return null;
 }
 
 /**
@@ -228,10 +272,15 @@ export function cardViewModel(input: CardInput): CardViewModel {
   const reveal = revealFrom(input.claimed, input.result);
   const beforeVerdict = input.phase === 'arrived' || input.phase === 'checking';
 
+  const title = titleFor(reveal, input.result);
+
   const base = {
-    title: titleFor(reveal, input.result),
-    subLine: beforeVerdict ? position : idSubLine(input.result),
-    accessibleName: `${NEUTRAL_TITLE}, ${position}`,
+    title,
+    subLine: beforeVerdict ? position : verdictSubLine(reveal, input.result),
+    // Before a verdict a card is named by its position; after one it is named
+    // by its title, whatever that turned out to be.
+    accessibleName:
+      beforeVerdict || reveal === 'unrevealed' ? `${NEUTRAL_TITLE}, ${position}` : title.text,
     label: null as string | null,
     facts: null as readonly CardFact[] | null,
     rows: null as readonly CheckRow[] | null,
@@ -304,31 +353,10 @@ export function cardViewModel(input: CardInput): CardViewModel {
   const rows = rowsFor(input.result);
   const tally = tallyLine(tallyFor(input.result));
 
-  /**
-   * The brief's "Agent {name}" after a verdict.
-   *
-   * The name is what the verdict revealed: the id for an agent the registry
-   * named, and the word itself for the two it did not. A pass with nobody named
-   * has no name to give, so it keeps the position form rather than reading
-   * "Agent" twice.
-   */
-  const verdictName =
-    reveal === 'passed'
-      ? idSubLine(input.result)
-      : reveal === 'impostor'
-        ? IMPOSTOR_TITLE
-        : UNKNOWN_TITLE;
-  const accessibleName =
-    reveal === 'unrevealed' || verdictName === null
-      ? base.accessibleName
-      : `${NEUTRAL_TITLE} ${verdictName}`;
-
   // A failed or refused agent: the rows, the reason, and a Pay that says why not.
   if (reveal === 'impostor' || reveal === 'unknown') {
     return Object.freeze({
       ...base,
-      accessibleName,
-      subLine: reveal === 'unknown' ? UNKNOWN_SUB_LINE : idSubLine(input.result),
       pill: Object.freeze({
         text: input.phase === 'refused' ? 'REFUSED' : 'FAILED',
         tone: 'red' as const,
@@ -346,7 +374,6 @@ export function cardViewModel(input: CardInput): CardViewModel {
   // Everything below is a passed agent, in one of the payment states.
   const passedBase = {
     ...base,
-    accessibleName,
     label: 'Checks' as string | null,
     rows,
     tallyLine: tally,

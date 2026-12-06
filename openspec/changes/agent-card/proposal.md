@@ -47,7 +47,7 @@ verification, and stops short of payment.
    `agent_uri`, `card_sha256` and an `on_chain` block — and **no name**, in the
    response or anywhere this repo reads. The Agent Card document's body is never
    fetched; only its SHA-256 is compared. So a passed card reads `Agent #1309`
-   and a caught one reads the struck-through claimed id then **Impostor**. The
+   and a caught one is titled **Impostor** over "Claims to be #1484". The
    brief's "registry name" has no source and is recorded as having none.
 2. **No explorer links in this change.** The brief wants "a real explorer URL,
    never a placeholder" on each passed row. The repo holds exactly one explorer
