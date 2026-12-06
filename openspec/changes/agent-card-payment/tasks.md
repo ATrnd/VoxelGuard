@@ -97,43 +97,43 @@ and are excluded from `npm run check`. Only section 7 spends, by hand, once.
 
 ## 5. The card flow drives the real payment
 
-- [ ] 5.1 Wire the card flow's `payRequested` port to the runtime's `payAgent`
+- [x] 5.1 Wire the card flow's `payRequested` port to the runtime's `payAgent`
       with the agent's own offer, and move the card to paying on the press.
       Verify: a flow test asserts one payment started per press, the paying
       state entered, and the button unpressable while it runs.
-- [ ] 5.2 Map each outcome onto its state — paid, pending, failed, unsure — and
+- [x] 5.2 Map each outcome onto its state — paid, pending, failed, unsure — and
       offer Retry only for failed. Verify: a flow test per outcome, including
       that unsure offers Check again and no Retry.
-- [ ] 5.3 Make Check again call `resolvePayment` and Retry call `payAgent`
+- [x] 5.3 Make Check again call `resolvePayment` and Retry call `payAgent`
       again. Verify: tests assert Check again asks for status exactly once and
       pays nothing — the payment port's `pay` is a stand-in that throws if
       reached — and that Retry starts one payment under a reference of its own.
-- [ ] 5.4 Follow the order's delivery on the paid card, with Try again calling
+- [x] 5.4 Follow the order's delivery on the paid card, with Try again calling
       the runtime's delivery retry. Verify: tests assert the three delivery
       lines, that the pill stays PAID through a delivery failure, and that Try
       again asks for delivery and never pays.
 
 ## 6. The page, and the flow driven without a browser
 
-- [ ] 6.1 Wire the game page's Pay, Check again, Retry and Try again to the card
+- [x] 6.1 Wire the game page's Pay, Check again, Retry and Try again to the card
       flow, and make the page read what is in flight so only the paid agent's
       card shows PAYING. Verify: `web/src/game-page.source.test.ts:188-196`
       currently asserts the page does *not* call `runtime.payAgent` — invert
       that assertion rather than deleting it, and add one that the page reads
       `inFlight`.
-- [ ] 6.2 Give `web/src/agent-card-round.test.ts` a stand-in payment port that
+- [x] 6.2 Give `web/src/agent-card-round.test.ts` a stand-in payment port that
       answers instead of throwing, and a reference generator that mints a unique
       reference per attempt instead of the constant `order-never` at `:98` —
       two orders collide under it today. Verify: the existing five tests still
       pass.
-- [ ] 6.3 Drive the page flow as far as it goes without a browser, which is the
+- [x] 6.3 Drive the page flow as far as it goes without a browser, which is the
       obligation `agent-card` left: Verify → Pay → paid → delivered on the legit
       agent, against the **real** round runtime and the **real** card flow.
       Verify: Pay is refused `not-verified` on the villain and the stranger, and
       the card's rendered text for the paying, paid and delivered states is
       asserted under the `happy-dom` pragma the way
       `web/src/ui/agent-card.test.ts` already does.
-- [ ] 6.4 Record in `handoff/obligations.md` what of the page's wiring is still
+- [x] 6.4 Record in `handoff/obligations.md` what of the page's wiring is still
       only read as text, and that the extraction stays scheduled after this
       change. Verify: the entry names `game-page.ts` and points at
       `handoff/next.md`.

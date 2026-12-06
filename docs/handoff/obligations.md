@@ -366,15 +366,28 @@
   a missing `pickAgent` call and a sent-away agent kept in the cast. Neither is
   a rule a source test would think to assert until after it has gone wrong.
 
-  Narrowed, not closed. `web/src/agent-card-round.test.ts` now drives the
-  **real** round runtime through the card's own flow, with only the four
-  network ports stood in, and it reproduced the first bug before the fix. What
-  it still does not cover is the page's wiring _into_ that flow: the ports in
-  the test are written by the test. The remaining fix is to lift the page's
-  port wiring into something a test can construct, so the page is left with
-  nothing but `document.querySelector` and a renderer. Scheduled in
-  `handoff/next.md` as a follow-up to the payment wiring, because that change
-  touches the same wiring and should not be made twice.
+  Narrowed again by `agent-card-payment` on 2026-12-06, and still not closed.
+  `web/src/agent-card-round.test.ts` drives the **real** round runtime and the
+  **real** card flow through the whole journey — Verify → Pay → confirmed →
+  delivered, plus pending, unsure, a retried failure and a failed delivery —
+  with only the four network ports stood in, and it now renders a real card
+  under `happy-dom` and reads the text and the explorer link off it. The
+  reasoning that would otherwise have sat in the page was moved out as it was
+  written: `web/src/ui/agent-card-payment.ts` decides the payment row as a pure
+  function over three parts of the runtime's readable state, and is tested
+  directly.
+
+  **What is still only read as text** is the wiring itself: the ports in the
+  test are written by the test, so nothing proves the page passes the same ones.
+  `game-page.source.test.ts` asserts the shape of it — that the page calls
+  `runtime.payAgent`, reads `runtime.inFlight()`, names no card phase of its
+  own, and mentions `payment-failed` exactly once and only as an event type.
+  That is a stronger guard than before and is not the same as running it.
+
+  The remaining fix is unchanged: lift the page's port wiring into something a
+  test can construct, so the page is left with nothing but
+  `document.querySelector` and a renderer. Still scheduled in
+  `handoff/next.md`, now as the next change rather than a follow-up.
 
 - **Settled: what is in flight now says whose payment is running.**
   `InFlight.paying` was one boolean for the round, so the brief's per-agent

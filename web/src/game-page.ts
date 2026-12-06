@@ -36,6 +36,7 @@ import {
   castOfferFor,
   findService,
   toAgentId,
+  toAmount,
   type ActionResult,
   type AgentId,
   type AgentVerdict,
@@ -54,6 +55,7 @@ import { createGameScene, type AgentSceneState, type ScenePose } from './scene/i
 import { createAgentCard } from './ui/agent-card';
 import { createCardFlow } from './ui/agent-card-flow';
 import { placeCard } from './ui/agent-card-maths';
+import { cardPaymentOf } from './ui/agent-card-payment';
 import { cardViewModel } from './ui/agent-card-view';
 import { createServiceWindow } from './ui/service-window';
 import { MESSAGES } from './ui/service-window-maths';
@@ -230,11 +232,23 @@ if (root === null) {
    *
    * Read from the runtime rather than decided here, so the robots leave
    * because the round ended and not because this file thought it had. Nothing
-   * on this page can finish a round yet — the steps past choosing a service
-   * are verification and payment, which the next change wires — so this is
-   * reached by test and not yet by hand.
+   * on this page can finish a round yet — nothing here calls `endRound`, and
+   * only the dev harness does — so the finished branch is reached by test and
+   * not by hand. **Left that way deliberately**: a finish calls `flow.reset()`,
+   * which hides the open card on the same tick, and a player would lose "Paid ·
+   * report delivered" before reading it. Finishing a round belongs to the
+   * delivery panel, after the report has been read; see `handoff/next.md`.
    */
   runtime.subscribe((notice) => {
+    // A payment failure is the one answer the runtime announces and then keeps
+    // nowhere — the round does not record a payment that did not go through,
+    // which is right. So the words are forwarded to the flow, which is the
+    // only party that will still have them when the card is drawn.
+    if (notice.kind === 'event-accepted' && notice.event.type === 'payment-failed') {
+      flow.paymentFailed(notice.event.agentId, notice.event.reason);
+      return;
+    }
+
     if (notice.kind !== 'state-changed') return;
 
     // An answer may have landed. The flow decides whether it may be shown yet,
@@ -287,15 +301,15 @@ if (root === null) {
       flow.verify(id);
     },
     onTryAgain: (id) => {
-      flow.verify(id);
+      // Two states offer Try again and they mean different things; the flow
+      // decides which, because this file cannot be tested.
+      flow.tryAgain(id);
     },
     onPay: (id) => {
       flow.pay(id);
     },
-    onCheckAgain: () => {
-      // Reachable only once a payment can be pending, which this change does
-      // not wire. Pointed at the flow so the payment change finds it here.
-      flow.settle();
+    onCheckAgain: (id) => {
+      flow.checkPayment(id);
     },
     onSendAway: (id) => {
       flow.sendAway(id);
@@ -366,7 +380,7 @@ if (root === null) {
       offers.delete(id);
       showCast();
     },
-    show: (id, phase, result) => {
+    show: (id, phase, result, payment) => {
       const view = cast.find((candidate) => candidate.id === id);
       const offer = offers.get(id);
 
@@ -381,6 +395,8 @@ if (root === null) {
         decimals: EUDEMO_DECIMALS,
         phase,
         result,
+        paymentError: payment?.reason ?? null,
+        transaction: payment?.transaction ?? null,
       });
 
       if (card.shownAgent() === id) {
@@ -393,10 +409,42 @@ if (root === null) {
       card.hide();
     },
     setVerdict,
-    payRequested: (id) => {
-      // All this change does with a payment. The payment change replaces this
-      // line and finds every state the card needs already built.
-      console.info(`[voxel-guard/web] pay requested: ${id}`);
+    // Where this agent's payment has got to, decided by a pure function over
+    // the three parts of the runtime's readable state that bear on it. The
+    // reasoning is in `agent-card-payment.ts` and tested there; this is the
+    // handing-over.
+    paymentFor: (id) =>
+      cardPaymentOf(
+        {
+          paying: runtime.inFlight().paying,
+          orders: runtime.orders(),
+          unresolved: runtime.unresolved(),
+        },
+        id,
+      ),
+    pay: (id) => {
+      // The amount is the agent's own offer, which is its own data — decision
+      // 14 of spec 07. The server checks it against its own price and refuses
+      // a mismatch, so an undercutting villain never settles.
+      const offer = offers.get(id);
+
+      if (offer === undefined) {
+        return 'that agent made no offer';
+      }
+
+      const result = runtime.payAgent(id, toAmount(offer.amount));
+
+      if (result.outcome === 'accepted') {
+        return null;
+      }
+
+      return result.outcome === 'refused' ? result.refusal : result.reason;
+    },
+    checkPayment: (order) => {
+      runtime.resolvePayment(order);
+    },
+    retryDelivery: (order) => {
+      runtime.retryDelivery(order);
     },
     setSelected: (id) => {
       scene.select(id);

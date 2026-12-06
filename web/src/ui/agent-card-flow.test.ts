@@ -9,9 +9,17 @@
 
 import { describe, expect, it, vi } from 'vitest';
 
-import { toAgentId, toRegistryTokenId, type AgentId, type VerificationResult } from '../game/index';
+import {
+  toAgentId,
+  toOrderRef,
+  toRegistryTokenId,
+  type AgentId,
+  type OrderRef,
+  type VerificationResult,
+} from '../game/index';
 
 import { createCardFlow, type CardFlowPorts } from './agent-card-flow';
+import type { CardPayment } from './agent-card-payment';
 import { CHECKING_FLOOR_MS, REFUSED_AFTER_MS } from './agent-card-maths';
 
 const LEGIT = toAgentId('agent-legit');
@@ -46,7 +54,12 @@ function world() {
   const findings = new Map<AgentId, VerificationResult>();
   const selectable = new Set<AgentId>([LEGIT, VILLAIN, STRANGER]);
 
-  const shown: { id: AgentId; phase: string; result: VerificationResult | null }[] = [];
+  const shown: {
+    id: AgentId;
+    phase: string;
+    result: VerificationResult | null;
+    payment: CardPayment | null;
+  }[] = [];
   const verdicts: { id: AgentId; verdict: string }[] = [];
   const verified: AgentId[] = [];
   const picked: AgentId[] = [];
@@ -54,8 +67,14 @@ function world() {
   let refuseWith: string | null = null;
   const sentAway: AgentId[] = [];
   const paid: AgentId[] = [];
+  const checked: OrderRef[] = [];
+  const deliveryRetries: OrderRef[] = [];
   const selected: (AgentId | null)[] = [];
   const hides: number[] = [];
+  /** What the runtime would report about each agent's payment. */
+  const payments = new Map<AgentId, CardPayment>();
+  /** Set by a test to make the game refuse the next payment. */
+  let refusePayWith: string | null = null;
 
   const ports: CardFlowPorts = {
     now: () => clock,
@@ -75,10 +94,16 @@ function world() {
       return refuseWith;
     },
     sendAway: (id) => sentAway.push(id),
-    show: (id, phase, result) => shown.push({ id, phase, result }),
+    show: (id, phase, result, payment) => shown.push({ id, phase, result, payment }),
     hide: () => hides.push(clock),
     setVerdict: (id, verdict) => verdicts.push({ id, verdict }),
-    payRequested: (id) => paid.push(id),
+    paymentFor: (id) => payments.get(id) ?? null,
+    pay: (id) => {
+      paid.push(id);
+      return refusePayWith;
+    },
+    checkPayment: (order) => checked.push(order),
+    retryDelivery: (order) => deliveryRetries.push(order),
     setSelected: (id) => selected.push(id),
   };
 
@@ -108,9 +133,22 @@ function world() {
     },
     sentAway,
     paid,
+    checked,
+    deliveryRetries,
     selected,
     hides,
     lastShown: () => shown[shown.length - 1],
+    /** Make the runtime report this payment state for this agent. */
+    reports: (id: AgentId, payment: CardPayment | null) => {
+      if (payment === null) {
+        payments.delete(id);
+      } else {
+        payments.set(id, payment);
+      }
+    },
+    refusePay: (why: string | null) => {
+      refusePayWith = why;
+    },
   };
 }
 
@@ -648,5 +686,275 @@ describe('a check the game refuses to start', () => {
 
     // The REFUSED pill follows a failed verdict, and an outage is not one.
     expect(flow.phaseOf(LEGIT)).toBe('answered');
+  });
+});
+
+describe('paying from the card', () => {
+  const ORDER = toOrderRef('ord-20261206-120000-abcdefghij');
+  const TX = '53576190aa99fe1a559723b20bcb4866c515ea7e7d5a1aaf57377926b5d058c7';
+
+  /** A passed legit agent with its card open, ready to pay. */
+  function passed() {
+    const w = world();
+    const flow = createCardFlow(w.ports);
+    flow.select(LEGIT);
+    w.answer(LEGIT, PASSED);
+    flow.verify(LEGIT);
+    w.advance(CHECKING_FLOOR_MS);
+    return { w, flow };
+  }
+
+  it('starts one real payment per press, and shows paying', () => {
+    const { w, flow } = passed();
+
+    flow.pay(LEGIT);
+
+    expect(w.paid).toEqual([LEGIT]);
+
+    // The runtime now names this agent as the one being paid.
+    w.reports(LEGIT, { phase: 'paying', transaction: null, reason: null, order: null });
+    flow.settle();
+
+    expect(flow.phaseOf(LEGIT)).toBe('answered');
+    expect(w.lastShown()?.phase).toBe('paying');
+  });
+
+  it('cannot be pressed twice while a payment is running', () => {
+    const { w, flow } = passed();
+
+    flow.pay(LEGIT);
+    w.reports(LEGIT, { phase: 'paying', transaction: null, reason: null, order: null });
+
+    flow.pay(LEGIT);
+
+    expect(w.paid).toEqual([LEGIT]);
+  });
+
+  it('pays nothing for an agent that did not pass', () => {
+    const w = world();
+    const flow = createCardFlow(w.ports);
+    flow.select(VILLAIN);
+    w.answer(VILLAIN, CAUGHT);
+    flow.verify(VILLAIN);
+    w.advance(CHECKING_FLOOR_MS);
+
+    flow.pay(VILLAIN);
+
+    expect(w.paid).toEqual([]);
+  });
+
+  it('pays nothing for an agent whose check could not be run', () => {
+    const w = world();
+    const flow = createCardFlow(w.ports);
+    flow.select(LEGIT);
+    w.answer(LEGIT, UNAVAILABLE);
+    flow.verify(LEGIT);
+    w.advance(CHECKING_FLOOR_MS);
+
+    flow.pay(LEGIT);
+
+    expect(w.paid).toEqual([]);
+  });
+
+  it('shows a refused payment as a failure rather than a card left spinning', () => {
+    const { w, flow } = passed();
+    w.refusePay('payment-already-running');
+
+    flow.pay(LEGIT);
+
+    // The refusal is the answer to the press, so the card says so at once.
+    expect(w.lastShown()?.phase).toBe('payment-failed');
+    expect(w.lastShown()?.payment?.reason).toBe('payment-already-running');
+  });
+
+  it('shows a failure the runtime announced, with its reason', () => {
+    const { w, flow } = passed();
+    flow.pay(LEGIT);
+
+    flow.paymentFailed(LEGIT, 'the chain rejected the transaction');
+
+    expect(w.lastShown()?.phase).toBe('payment-failed');
+    expect(w.lastShown()?.payment?.reason).toBe('the chain rejected the transaction');
+  });
+
+  it('lets a failed payment be retried, under a reference of its own', () => {
+    const { w, flow } = passed();
+    flow.pay(LEGIT);
+    flow.paymentFailed(LEGIT, 'the chain rejected the transaction');
+
+    flow.pay(LEGIT);
+
+    // Twice asked, and the runtime mints the second reference — the card never
+    // names one, which is what keeps the ledger from refusing the retry.
+    expect(w.paid).toEqual([LEGIT, LEGIT]);
+  });
+
+  it('never pays again over a payment that has not finished', () => {
+    const { w, flow } = passed();
+    flow.pay(LEGIT);
+    // The one case this rule exists for: the money may already have gone.
+    w.reports(LEGIT, {
+      phase: 'payment-unsure',
+      transaction: null,
+      reason: 'nothing is known',
+      order: ORDER,
+    });
+
+    flow.pay(LEGIT);
+
+    expect(w.paid).toEqual([LEGIT]);
+  });
+
+  it('an order outranks a failure left over from an earlier attempt', () => {
+    const { w, flow } = passed();
+    flow.pay(LEGIT);
+    flow.paymentFailed(LEGIT, 'the chain rejected the transaction');
+    flow.pay(LEGIT);
+
+    // The second attempt went through. The old words must not decide the row.
+    w.reports(LEGIT, {
+      phase: 'paid-delivered',
+      transaction: TX,
+      reason: null,
+      order: ORDER,
+    });
+    flow.settle();
+
+    expect(w.lastShown()?.phase).toBe('paid-delivered');
+  });
+});
+
+describe('Check again, which never pays', () => {
+  const ORDER = toOrderRef('ord-20261206-120000-abcdefghij');
+
+  function pendingCard(kind: 'payment-pending' | 'payment-unsure') {
+    const w = world();
+    const flow = createCardFlow(w.ports);
+    flow.select(LEGIT);
+    w.answer(LEGIT, PASSED);
+    flow.verify(LEGIT);
+    w.advance(CHECKING_FLOOR_MS);
+    flow.pay(LEGIT);
+    w.reports(LEGIT, {
+      phase: kind,
+      transaction: null,
+      reason: 'not confirmed in time',
+      order: ORDER,
+    });
+    flow.settle();
+    return { w, flow };
+  }
+
+  it.each(['payment-pending', 'payment-unsure'] as const)('asks about a %s once', (kind) => {
+    const { w, flow } = pendingCard(kind);
+    const paidBefore = w.paid.length;
+
+    flow.checkPayment(LEGIT);
+
+    expect(w.checked).toEqual([ORDER]);
+    // The whole point: asking is not paying.
+    expect(w.paid).toHaveLength(paidBefore);
+  });
+
+  it('asks about nothing when there is no unresolved payment', () => {
+    const w = world();
+    const flow = createCardFlow(w.ports);
+    flow.select(LEGIT);
+    w.answer(LEGIT, PASSED);
+    flow.verify(LEGIT);
+    w.advance(CHECKING_FLOOR_MS);
+
+    flow.checkPayment(LEGIT);
+
+    expect(w.checked).toEqual([]);
+  });
+
+  it('asks about nothing on a paid card', () => {
+    const { w, flow } = pendingCard('payment-pending');
+    w.reports(LEGIT, {
+      phase: 'paid-delivered',
+      transaction: null,
+      reason: null,
+      order: ORDER,
+    });
+
+    flow.checkPayment(LEGIT);
+
+    expect(w.checked).toEqual([]);
+  });
+});
+
+describe('the delivery on a paid card', () => {
+  const ORDER = toOrderRef('ord-20261206-120000-abcdefghij');
+
+  function paidCard(phase: 'paid-delivering' | 'paid-delivered' | 'paid-delivery-failed') {
+    const w = world();
+    const flow = createCardFlow(w.ports);
+    flow.select(LEGIT);
+    w.answer(LEGIT, PASSED);
+    flow.verify(LEGIT);
+    w.advance(CHECKING_FLOOR_MS);
+    flow.pay(LEGIT);
+    w.reports(LEGIT, { phase, transaction: null, reason: null, order: ORDER });
+    flow.settle();
+    return { w, flow };
+  }
+
+  it.each(['paid-delivering', 'paid-delivered', 'paid-delivery-failed'] as const)(
+    'shows %s',
+    (phase) => {
+      const { w } = paidCard(phase);
+
+      expect(w.lastShown()?.phase).toBe(phase);
+    },
+  );
+
+  it('asks for the delivery again, and pays nothing', () => {
+    const { w, flow } = paidCard('paid-delivery-failed');
+    const paidBefore = w.paid.length;
+
+    flow.retryDelivery(LEGIT);
+
+    expect(w.deliveryRetries).toEqual([ORDER]);
+    expect(w.paid).toHaveLength(paidBefore);
+  });
+
+  it('asks for nothing when the delivery has not failed', () => {
+    const { w, flow } = paidCard('paid-delivered');
+
+    flow.retryDelivery(LEGIT);
+
+    expect(w.deliveryRetries).toEqual([]);
+  });
+});
+
+describe('Send away, and money in flight', () => {
+  const ORDER = toOrderRef('ord-20261206-120000-abcdefghij');
+
+  function withPayment(phase: CardPayment['phase']) {
+    const w = world();
+    const flow = createCardFlow(w.ports);
+    flow.select(LEGIT);
+    w.answer(LEGIT, PASSED);
+    flow.verify(LEGIT);
+    w.advance(CHECKING_FLOOR_MS);
+    w.reports(LEGIT, { phase, transaction: null, reason: null, order: ORDER });
+    return { w, flow };
+  }
+
+  it.each([
+    ['paying', false],
+    ['payment-pending', false],
+    ['payment-unsure', false],
+    ['payment-failed', true],
+    ['paid-delivering', true],
+    ['paid-delivered', true],
+    ['paid-delivery-failed', true],
+  ] as const)('%s allows Send away: %s', (phase, allowed) => {
+    const { w, flow } = withPayment(phase);
+
+    flow.sendAway(LEGIT);
+
+    expect(w.sentAway.length === 1).toBe(allowed);
   });
 });

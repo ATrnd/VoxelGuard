@@ -30,6 +30,26 @@ before**: that change edits the same wiring, and moving it twice would be the
 expensive order. Recorded in `handoff/obligations.md` as well, under what is
 owed.
 
+## 0a. "Finish round" belongs to the delivery panel, not to the card
+
+**Decided 2026-12-06, while wiring the payment, and deliberately not built.**
+Nothing on the game page ends a round today: only the dev harness calls
+`endRound`, and `web/src/game-page.ts` says so in a comment. The finished branch
+exists and is reached by test.
+
+It must stay that way until the delivery panel lands, because of what a finish
+does: it calls `flow.reset()`, which clears every card phase and hides the open
+card **on the same tick**. A player who had just paid would lose "Paid · report
+delivered" before reading it — and that line is the only thing on screen saying
+their money bought something.
+
+So **"Finish round" belongs to brief 10, the delivery panel, and comes after the
+report has been read.** Whichever change adds it has to sequence the two: the
+paid card may not be hidden while it is still the only account of the payment.
+Recorded here rather than fixed, because the brief's decision 9 says to report
+what ends a round and not to change it, and because the right place to put the
+control does not exist yet.
+
 ## 1. Age verification
 
 A real unlock gating other, locked features. **Planned and split in two**; the

@@ -22,9 +22,10 @@
  * See `docs/visual-spec/07-agent-card.md` decisions 2, 3, 4, 6, 7, 8 and 13.
  */
 
-import type { AgentId, AgentVerdict, VerificationResult } from '../game/index';
+import type { AgentId, AgentVerdict, OrderRef, VerificationResult } from '../game/index';
 
 import { CHECKING_FLOOR_MS, REFUSED_AFTER_MS } from './agent-card-maths';
+import type { CardPayment } from './agent-card-payment';
 import type { CardPhase } from './agent-card-view';
 
 /** Everything the flow needs from the world, so none of it is reached for. */
@@ -57,14 +58,41 @@ export interface CardFlowPorts {
   readonly verify: (id: AgentId) => string | null;
   /** Send this agent away, through the game's own action. */
   readonly sendAway: (id: AgentId) => void;
+  /**
+   * Where this agent's payment has got to, or `null` if it has none.
+   *
+   * The decision itself is `cardPaymentOf`, which is pure and tested on its
+   * own; this port is how the flow is handed its answer.
+   */
+  readonly paymentFor: (id: AgentId) => CardPayment | null;
+  /**
+   * Start a real payment for this agent. Answers `null` when the game accepted
+   * it, or why it did not.
+   *
+   * A refusal is reported the same way a refused check is: the player is told,
+   * and nothing pretends a payment is running.
+   */
+  readonly pay: (id: AgentId) => string | null;
+  /**
+   * Ask again what happened to this order's payment. **Never pays.**
+   *
+   * Goes to the runtime's own resolve action, which reads the chain through
+   * `/payment-status` and submits nothing.
+   */
+  readonly checkPayment: (order: OrderRef) => void;
+  /** Ask for this order's delivery again. Never pays. */
+  readonly retryDelivery: (order: OrderRef) => void;
   /** Draw this agent's card in this state. */
-  readonly show: (id: AgentId, phase: CardPhase, result: VerificationResult | null) => void;
+  readonly show: (
+    id: AgentId,
+    phase: CardPhase,
+    result: VerificationResult | null,
+    payment: CardPayment | null,
+  ) => void;
   /** Take the card off the screen. */
   readonly hide: () => void;
   /** Tell the robots what this agent's verdict is. */
   readonly setVerdict: (id: AgentId, verdict: AgentVerdict) => void;
-  /** Report that the player asked to pay. Nothing pays yet. */
-  readonly payRequested: (id: AgentId) => void;
   /** Which agent's ring is lit, or `null` for none. */
   readonly setSelected: (id: AgentId | null) => void;
 }
@@ -76,8 +104,30 @@ export interface CardFlow {
   hide(): void;
   /** The Verify or Try again button. */
   verify(id: AgentId): void;
-  /** The Pay button, after a pass. */
+  /** The Pay button, after a pass — and Retry, which is the same action. */
   pay(id: AgentId): void;
+  /** The Check again button, on a pending or unsure payment. */
+  checkPayment(id: AgentId): void;
+  /** The Try again button on a paid card whose report did not arrive. */
+  retryDelivery(id: AgentId): void;
+  /**
+   * The Try again button, whichever one it is.
+   *
+   * Two states offer a button with that label — a check that could not be
+   * completed, and a paid card whose report has not arrived — and they mean
+   * entirely different things. Routed here rather than in the page, because the
+   * page cannot be tested and getting this wrong would ask for a delivery
+   * instead of a verification, or the other way about.
+   */
+  tryAgain(id: AgentId): void;
+  /**
+   * A payment for this agent failed, with this reason.
+   *
+   * Told rather than read, because the runtime announces a failure and keeps it
+   * nowhere — the round does not record a payment that did not go through, and
+   * that is correct. Whoever heard the announcement has the only copy.
+   */
+  paymentFailed(id: AgentId, reason: string): void;
   /** The Send away button. */
   sendAway(id: AgentId): void;
   /** The runtime said something changed; look for an answer we are waiting on. */
@@ -110,6 +160,15 @@ export function createCardFlow(ports: CardFlowPorts): CardFlow {
    * outage, because that is what happened: nothing was decided.
    */
   const couldNotStart = new Map<AgentId, VerificationResult>();
+  /**
+   * Why each agent's last payment failed.
+   *
+   * Kept here for the same reason `couldNotStart` is: the runtime announces a
+   * payment failure and records nothing, because a payment that did not go
+   * through is not the round's payment. The card still has to say what
+   * happened, so the only copy of the words lives with whoever heard them.
+   */
+  const failures = new Map<AgentId, string>();
 
   function timer(run: () => void, afterMs: number): void {
     let cancel: () => void = () => undefined;
@@ -136,7 +195,8 @@ export function createCardFlow(ports: CardFlowPorts): CardFlow {
       return;
     }
 
-    const phase = phaseOf(id);
+    const payment = paymentOf(id);
+    const phase = payment?.phase ?? phaseOf(id);
     // A card in `arrived` or `checking` is shown no answer at all, even when
     // one has already landed: there is nothing in the model that could leak,
     // because it is never given one to leak.
@@ -149,7 +209,36 @@ export function createCardFlow(ports: CardFlowPorts): CardFlow {
         ? null
         : (couldNotStart.get(id) ?? ports.findingFor(id) ?? null);
 
-    ports.show(id, phase, result);
+    ports.show(id, phase, result, payment);
+  }
+
+  /**
+   * This agent's payment row, if it is on one.
+   *
+   * A payment row outranks the verification phase whenever there is one: the
+   * card is still showing a passed agent's rows and facts underneath, and the
+   * payment is the newer thing that happened to it. The failure reason is the
+   * flow's own, because nothing else keeps it.
+   */
+  function paymentOf(id: AgentId): CardPayment | null {
+    const reported = ports.paymentFor(id);
+
+    if (reported !== null) {
+      return reported;
+    }
+
+    // Only once the runtime has nothing to say: an order, a running payment or
+    // an unresolved one all outrank a reason left over from an earlier attempt.
+    const failure = failures.get(id);
+
+    return failure === undefined
+      ? null
+      : Object.freeze({
+          phase: 'payment-failed' as const,
+          transaction: null,
+          reason: failure,
+          order: null,
+        });
   }
 
   /**
@@ -225,6 +314,15 @@ export function createCardFlow(ports: CardFlowPorts): CardFlow {
         }
       }, remaining);
     }
+
+    // And redraw the open card, because a payment answer is also something the
+    // runtime announces by saying its state changed. Without this the card
+    // would be a notice behind on every payment row: the verification loop
+    // above only looks at agents still checking, and a payment never touches
+    // that phase at all.
+    if (open !== null) {
+      draw(open);
+    }
   }
 
   return {
@@ -292,14 +390,82 @@ export function createCardFlow(ports: CardFlowPorts): CardFlow {
         return;
       }
 
-      ports.payRequested(id);
+      // Not twice, and not over a payment that has not finished. The second
+      // half matters more than it looks: an unsure payment offers Check again
+      // precisely so that paying again is not the next thing a player does.
+      const payment = paymentOf(id);
+
+      if (payment !== null && payment.phase !== 'payment-failed') {
+        return;
+      }
+
+      // A failure is cleared on the press, not on the answer: leaving it would
+      // let the old reason decide the row for the instant before the runtime
+      // reports a payment running.
+      failures.delete(id);
+
+      const refused = ports.pay(id);
+
+      if (refused !== null) {
+        failures.set(id, refused);
+      }
+
+      draw(id);
+    },
+
+    checkPayment(id: AgentId): void {
+      const payment = paymentOf(id);
+
+      // Only a payment that is actually unresolved can be asked about, and
+      // only through the runtime's resolve action — which reads the chain and
+      // submits nothing.
+      if (
+        payment === null ||
+        payment.order === null ||
+        (payment.phase !== 'payment-pending' && payment.phase !== 'payment-unsure')
+      ) {
+        return;
+      }
+
+      ports.checkPayment(payment.order);
+    },
+
+    retryDelivery(id: AgentId): void {
+      const payment = paymentOf(id);
+
+      if (payment === null || payment.order === null || payment.phase !== 'paid-delivery-failed') {
+        return;
+      }
+
+      ports.retryDelivery(payment.order);
+    },
+
+    tryAgain(id: AgentId): void {
+      if (paymentOf(id)?.phase === 'paid-delivery-failed') {
+        this.retryDelivery(id);
+        return;
+      }
+
+      this.verify(id);
+    },
+
+    paymentFailed(id: AgentId, reason: string): void {
+      failures.set(id, reason);
+      draw(id);
     },
 
     sendAway(id: AgentId): void {
-      const phase = phaseOf(id);
+      const phase = paymentOf(id)?.phase ?? phaseOf(id);
 
-      // Not while busy, which is the button's own rule said again here.
-      if (phase === 'checking' || phase === 'paying') {
+      // Not while busy, which is the button's own rule said again here — and
+      // "busy" now includes a payment that has not finished, so a player
+      // cannot walk away from money in flight.
+      if (
+        phase === 'checking' ||
+        phase === 'paying' ||
+        phase === 'payment-pending' ||
+        phase === 'payment-unsure'
+      ) {
         return;
       }
 
@@ -307,6 +473,7 @@ export function createCardFlow(ports: CardFlowPorts): CardFlow {
       phases.delete(id);
       pressedAt.delete(id);
       couldNotStart.delete(id);
+      failures.delete(id);
 
       if (open === id) {
         open = null;
@@ -322,6 +489,7 @@ export function createCardFlow(ports: CardFlowPorts): CardFlow {
       phases.clear();
       pressedAt.clear();
       couldNotStart.clear();
+      failures.clear();
 
       if (open !== null) {
         open = null;
@@ -338,6 +506,7 @@ export function createCardFlow(ports: CardFlowPorts): CardFlow {
       phases.clear();
       pressedAt.clear();
       couldNotStart.clear();
+      failures.clear();
       open = null;
     },
   };

@@ -176,24 +176,58 @@ describe('game-page.ts', () => {
     expect(source).not.toContain('fake');
   });
 
-  it('reports a pay request and pays nothing', async () => {
+  it('pays for real, through the runtime and nothing else', async () => {
     const source = await readFile(`${WEB}src/game-page.ts`, 'utf8');
 
-    expect(source).toContain('pay requested');
-    // The payment change replaces that line. Until it does, nothing on this
-    // page may reach the payment port.
-    expect(source).not.toContain('runtime.payAgent');
-    expect(source).not.toContain('resolvePayment');
+    // This assertion was `not.toContain` until 2026-12-06, when the payment
+    // was wired. Inverted rather than deleted: it is the one line that says
+    // which direction this page is allowed to go, and the next person to
+    // change it should see that it was deliberate both times.
+    expect(source).toContain('runtime.payAgent');
+    expect(source).not.toContain('pay requested');
+    // Asking about a payment goes through the runtime's resolve action, which
+    // reads the chain and submits nothing.
+    expect(source).toContain('runtime.resolvePayment');
+    expect(source).toContain('runtime.retryDelivery');
+    expect(source).not.toContain('fake');
   });
 
-  it('cannot reach a payment state, so the four of them are proven by test only', async () => {
+  it('reads what is in flight, so one card of three can show PAYING', async () => {
     const source = await readFile(`${WEB}src/game-page.ts`, 'utf8');
 
-    // The card can render all four; this page can set none of them. They are
-    // built for the payment change and reachable today only from a test.
-    for (const phase of ['paying', 'payment-pending', 'payment-failed', 'paid']) {
-      expect(source, `${phase} must not be reachable from the page`).not.toContain(`'${phase}'`);
+    // The page read `inFlight` nowhere before this change. It has to now: the
+    // paying row belongs to the agent the runtime names, and nothing else can
+    // say which that is.
+    expect(source).toContain('runtime.inFlight()');
+  });
+
+  it('decides no payment row itself', async () => {
+    const source = await readFile(`${WEB}src/game-page.ts`, 'utf8');
+
+    // Every row name belongs to `agent-card-payment.ts`, which is pure and
+    // tested directly. This page hands it three values and renders the answer.
+    // Both of `agent-card`'s by-hand bugs lived in wiring this file carries, so
+    // the rule is that reasoning does not come back here.
+    expect(source).toContain('cardPaymentOf');
+    for (const phase of [
+      'paying',
+      'payment-pending',
+      'payment-unsure',
+      'paid-delivering',
+      'paid-delivered',
+      'paid-delivery-failed',
+    ]) {
+      expect(source, `${phase} must not be decided by the page`).not.toContain(`'${phase}'`);
     }
+
+    // `payment-failed` is left out of that list because it is two things: a
+    // card phase *and* one of the game's fifteen event types. The page must
+    // name the event — that is how a failure's words reach the flow at all,
+    // since the runtime keeps them nowhere — and must not name the phase. So
+    // the check is that every mention is the event.
+    const mentions = source.match(/'payment-failed'/g) ?? [];
+    expect(mentions).toHaveLength(1);
+    expect(source).toContain("notice.event.type === 'payment-failed'");
   });
 
   it('gives each agent its own offer, formed where the kind is known', async () => {

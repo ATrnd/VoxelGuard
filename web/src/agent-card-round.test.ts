@@ -1,3 +1,4 @@
+/** @vitest-environment happy-dom */
 /**
  * The card driving a **real** round runtime, in the order a player clicks in.
  *
@@ -25,18 +26,30 @@ import {
   findService,
   seededRandom,
   toAgentId,
-  toOrderRef,
+  toAmount,
   toServiceId,
   type Agent,
   type AgentId,
   type AgentVerdict,
   type CastPlan,
+  type DeliveryResult,
+  type OrderRef,
+  type PaymentResult,
   type VerificationResult,
 } from './game/index';
+import { createCountingOrderRefs } from './services/order-ref';
 import { createRoundRuntime } from './services/index';
+import { createAgentCard } from './ui/agent-card';
 import { createCardFlow, type CardFlow } from './ui/agent-card-flow';
+import { cardPaymentOf, type CardPayment } from './ui/agent-card-payment';
 import { cardViewModel, type CardPhase } from './ui/agent-card-view';
 import { CHECKING_FLOOR_MS } from './ui/agent-card-maths';
+
+/**
+ * A real-shaped transaction hash, so the card's explorer link is the real
+ * thing rather than a string that only looks like one here.
+ */
+const PAID_TX = '53576190aa99fe1a559723b20bcb4866c515ea7e7d5a1aaf57377926b5d058c7';
 
 const MARKET_DATA = toServiceId('market-data');
 
@@ -75,7 +88,15 @@ const UNREACHABLE = 'the verification service could not be reached';
  * answers above. It resolves on a microtask, as a real fetch does, so nothing
  * here depends on an answer arriving synchronously.
  */
-function round(options: { readonly answer?: (agent: Agent) => VerificationResult } = {}) {
+function round(
+  options: {
+    readonly answer?: (agent: Agent) => VerificationResult;
+    /** What a payment answers. Defaults to paid, with a real-shaped hash. */
+    readonly payWith?: () => PaymentResult;
+    /** What a delivery answers. Defaults to delivered. */
+    readonly deliverWith?: () => DeliveryResult;
+  } = {},
+) {
   const service = findService(MARKET_DATA);
 
   if (service === undefined) {
@@ -83,6 +104,9 @@ function round(options: { readonly answer?: (agent: Agent) => VerificationResult
   }
 
   const verifyCalls: AgentId[] = [];
+  const payCalls: OrderRef[] = [];
+  const statusCalls: OrderRef[] = [];
+  const collectCalls: OrderRef[] = [];
 
   const runtime = createRoundRuntime({
     verification: {
@@ -93,13 +117,40 @@ function round(options: { readonly answer?: (agent: Agent) => VerificationResult
       },
     },
     payment: {
-      pay: () => Promise.reject(new Error('this test must never pay')),
-      status: () => Promise.reject(new Error('this test must never ask about a payment')),
+      // A stand-in that answers, where this used to throw. **Nothing real is
+      // paid**: there is no server, no facilitator and no key anywhere near
+      // this test — the whole point is to drive the page's own flow against the
+      // real round runtime without one.
+      pay: (order) => {
+        payCalls.push(order);
+        return Promise.resolve(options.payWith?.() ?? { outcome: 'paid', transactionRef: PAID_TX });
+      },
+      status: (order) => {
+        statusCalls.push(order);
+        return Promise.resolve({ outcome: 'paid', transactionRef: PAID_TX });
+      },
     },
     delivery: {
-      collect: () => Promise.reject(new Error('this test must never collect')),
+      collect: (order) => {
+        collectCalls.push(order);
+        return Promise.resolve(
+          options.deliverWith?.() ?? {
+            outcome: 'delivered',
+            delivery: {
+              deliveryRef: `delivery-for-${order}`,
+              viewHandle: 'view',
+              downloadHandle: 'download',
+            },
+          },
+        );
+      },
     },
-    newOrderRef: () => toOrderRef('order-never'),
+    // A fresh reference per attempt, as production gets. It was the constant
+    // `order-never` until 2026-12-06, which was fine while nothing paid and
+    // would have made two orders collide the moment anything did — and a
+    // collision is exactly what the ledger refuses, so a retry would have
+    // looked broken for a reason that was the test's own.
+    newOrderRef: createCountingOrderRefs(),
   });
 
   // The page's own sequence: request, choose, then feed the arrivals in.
@@ -119,9 +170,15 @@ function round(options: { readonly answer?: (agent: Agent) => VerificationResult
     plan.map((entry, index) => [views[index]?.id ?? '', castOfferFor(entry.kind, service)]),
   );
 
-  const drawn: { id: AgentId; phase: CardPhase; result: VerificationResult | null }[] = [];
+  const drawn: {
+    id: AgentId;
+    phase: CardPhase;
+    result: VerificationResult | null;
+    payment: CardPayment | null;
+  }[] = [];
   const verdicts: { id: AgentId; verdict: AgentVerdict }[] = [];
   const refusals: string[] = [];
+  const payRefusals: string[] = [];
   const picksRefused: string[] = [];
   let clock = 0;
   const queue: { at: number; run: () => void }[] = [];
@@ -161,8 +218,42 @@ function round(options: { readonly answer?: (agent: Agent) => VerificationResult
       }
     },
     sendAway: () => undefined,
-    show: (id, phase, result) => {
-      drawn.push({ id, phase, result });
+    // The page's own wiring, line for line: a pure function over the three
+    // parts of the runtime's readable state that bear on a payment row.
+    paymentFor: (id) =>
+      cardPaymentOf(
+        {
+          paying: runtime.inFlight().paying,
+          orders: runtime.orders(),
+          unresolved: runtime.unresolved(),
+        },
+        id,
+      ),
+    pay: (id) => {
+      const offer = offers.get(id);
+
+      if (offer === undefined) {
+        return 'that agent made no offer';
+      }
+
+      const result = runtime.payAgent(id, toAmount(offer.amount));
+
+      if (result.outcome === 'accepted') {
+        return null;
+      }
+
+      const why = result.outcome === 'refused' ? result.refusal : result.reason;
+      payRefusals.push(`${id}: ${why}`);
+      return why;
+    },
+    checkPayment: (order) => {
+      runtime.resolvePayment(order);
+    },
+    retryDelivery: (order) => {
+      runtime.retryDelivery(order);
+    },
+    show: (id, phase, result, payment) => {
+      drawn.push({ id, phase, result, payment });
       // Proves the model can really be built for whatever the flow hands over.
       const offer = offers.get(id);
       if (offer !== undefined) {
@@ -174,13 +265,22 @@ function round(options: { readonly answer?: (agent: Agent) => VerificationResult
           decimals: EUDEMO_DECIMALS,
           phase,
           result,
+          paymentError: payment?.reason ?? null,
+          transaction: payment?.transaction ?? null,
         });
       }
     },
     hide: () => undefined,
     setVerdict: (id, verdict) => verdicts.push({ id, verdict }),
-    payRequested: () => undefined,
     setSelected: () => undefined,
+  });
+
+  // The page forwards a payment failure to the flow, because the runtime
+  // announces one and keeps it nowhere.
+  runtime.subscribe((notice) => {
+    if (notice.kind === 'event-accepted' && notice.event.type === 'payment-failed') {
+      flow.paymentFailed(notice.event.agentId, notice.event.reason);
+    }
   });
 
   function advance(ms: number): void {
@@ -200,6 +300,19 @@ function round(options: { readonly answer?: (agent: Agent) => VerificationResult
     advance(CHECKING_FLOOR_MS);
   }
 
+  /**
+   * Let a payment and the delivery it starts by itself settle.
+   *
+   * More turns than the verification needs, because a confirmed payment asks
+   * for its delivery in the background and that is a second chain of promises.
+   */
+  async function settlePayment(): Promise<void> {
+    for (let i = 0; i < 25; i += 1) {
+      await Promise.resolve();
+    }
+    flow.settle();
+  }
+
   return {
     flow,
     runtime,
@@ -211,6 +324,11 @@ function round(options: { readonly answer?: (agent: Agent) => VerificationResult
     verifyCalls,
     advance,
     settleAndPass,
+    settlePayment,
+    payCalls,
+    statusCalls,
+    collectCalls,
+    payRefusals,
     idInSlot: (slot: number) => views.find((view) => view?.slot === slot)?.id,
     phaseOf: (id: AgentId) => flow.phaseOf(id),
     lastDrawnFor: (id: AgentId) => [...drawn].reverse().find((entry) => entry.id === id),
@@ -337,5 +455,224 @@ describe('an answer that never arrives', () => {
 
     expect(r.phaseOf(id)).toBe('answered');
     expect(r.lastDrawnFor(id)?.result).toEqual({ outcome: 'unavailable', reason: UNREACHABLE });
+  });
+});
+
+describe('the whole round, from Verify to a delivered report', () => {
+  it('verifies, pays, confirms and delivers on the legit agent', async () => {
+    const r = round();
+    const legit = toAgentId('agent-legit');
+
+    r.flow.select(legit);
+    r.flow.verify(legit);
+    await r.settleAndPass();
+    expect(r.phaseOf(legit)).toBe('answered');
+    expect(r.lastDrawnFor(legit)?.result?.outcome).toBe('passed');
+
+    r.flow.pay(legit);
+
+    // One payment, under a reference the runtime minted.
+    expect(r.payCalls).toHaveLength(1);
+
+    await r.settlePayment();
+
+    // Paid, and the delivery the runtime starts by itself has already landed.
+    expect(r.lastDrawnFor(legit)?.phase).toBe('paid-delivered');
+    expect(r.lastDrawnFor(legit)?.payment?.transaction).toBe(PAID_TX);
+    expect(r.collectCalls).toHaveLength(1);
+    // The player pressed Pay and nothing else: delivery was never asked for.
+    expect(r.statusCalls).toEqual([]);
+  });
+
+  it('refuses Pay on the villain and the stranger', async () => {
+    const r = round();
+
+    for (const id of [toAgentId('agent-villain'), toAgentId('agent-stranger')]) {
+      r.flow.select(id);
+      r.flow.verify(id);
+      await r.settleAndPass();
+
+      // Both fail their check, so neither may be paid — and the card's own
+      // guard and the round's rules both say so.
+      r.flow.pay(id);
+    }
+
+    expect(r.payCalls).toEqual([]);
+  });
+
+  it('shows PAYING on the paid agent only', async () => {
+    const r = round({ payWith: () => ({ outcome: 'paid', transactionRef: PAID_TX }) });
+    const legit = toAgentId('agent-legit');
+    const villain = toAgentId('agent-villain');
+
+    r.flow.select(legit);
+    r.flow.verify(legit);
+    await r.settleAndPass();
+    r.flow.pay(legit);
+
+    // Read while the payment is still in flight: the runtime names one agent.
+    expect(r.runtime.inFlight().paying).toBe(legit);
+    expect(r.lastDrawnFor(legit)?.phase).toBe('paying');
+
+    r.flow.select(villain);
+    expect(r.lastDrawnFor(villain)?.phase).not.toBe('paying');
+
+    await r.settlePayment();
+    expect(r.runtime.inFlight().paying).toBeNull();
+  });
+
+  it('keeps the card PAID when the report does not arrive, and retries it', async () => {
+    const r = round({ deliverWith: () => ({ outcome: 'failed', reason: 'report not ready' }) });
+    const legit = toAgentId('agent-legit');
+
+    r.flow.select(legit);
+    r.flow.verify(legit);
+    await r.settleAndPass();
+    r.flow.pay(legit);
+    await r.settlePayment();
+
+    expect(r.lastDrawnFor(legit)?.phase).toBe('paid-delivery-failed');
+
+    const collectsBefore = r.collectCalls.length;
+    r.flow.tryAgain(legit);
+    await r.settlePayment();
+
+    // Try again asked for the delivery, not for a verification and not for a
+    // payment — the two things that button must never do here.
+    expect(r.collectCalls.length).toBeGreaterThan(collectsBefore);
+    expect(r.payCalls).toHaveLength(1);
+    expect(r.verifyCalls).toEqual([legit]);
+  });
+
+  it('shows a pending payment, and Check again settles it without paying', async () => {
+    const r = round({
+      payWith: () => ({
+        outcome: 'pending',
+        transactionRef: PAID_TX,
+        reason: 'not confirmed in time',
+      }),
+    });
+    const legit = toAgentId('agent-legit');
+
+    r.flow.select(legit);
+    r.flow.verify(legit);
+    await r.settleAndPass();
+    r.flow.pay(legit);
+    await r.settlePayment();
+
+    expect(r.lastDrawnFor(legit)?.phase).toBe('payment-pending');
+    expect(r.lastDrawnFor(legit)?.payment?.transaction).toBe(PAID_TX);
+
+    r.flow.checkPayment(legit);
+    await r.settlePayment();
+
+    // Asked once, paid once — the second ask is a question, not a payment.
+    expect(r.statusCalls).toHaveLength(1);
+    expect(r.payCalls).toHaveLength(1);
+    expect(r.lastDrawnFor(legit)?.phase).toBe('paid-delivered');
+  });
+
+  it('shows an unsure payment with no Retry, and never pays again by itself', async () => {
+    const r = round({ payWith: () => ({ outcome: 'unsure', reason: 'nothing is known' }) });
+    const legit = toAgentId('agent-legit');
+
+    r.flow.select(legit);
+    r.flow.verify(legit);
+    await r.settleAndPass();
+    r.flow.pay(legit);
+    await r.settlePayment();
+
+    expect(r.lastDrawnFor(legit)?.phase).toBe('payment-unsure');
+
+    // The rule the fourth outcome exists for: a second press pays nothing,
+    // because the money may already have gone.
+    r.flow.pay(legit);
+
+    expect(r.payCalls).toHaveLength(1);
+  });
+
+  it('lets a failed payment be retried, and the retry go through', async () => {
+    let attempts = 0;
+    const r = round({
+      payWith: () => {
+        attempts += 1;
+        return attempts === 1
+          ? { outcome: 'failed', reason: 'the chain rejected the transaction' }
+          : { outcome: 'paid', transactionRef: PAID_TX };
+      },
+    });
+    const legit = toAgentId('agent-legit');
+
+    r.flow.select(legit);
+    r.flow.verify(legit);
+    await r.settleAndPass();
+    r.flow.pay(legit);
+    await r.settlePayment();
+
+    expect(r.lastDrawnFor(legit)?.phase).toBe('payment-failed');
+    expect(r.lastDrawnFor(legit)?.payment?.reason).toBe('the chain rejected the transaction');
+
+    r.flow.pay(legit);
+    await r.settlePayment();
+
+    // The second attempt carried a reference of its own, which is what keeps
+    // the server's ledger from refusing it as already attempted.
+    expect(r.payCalls).toHaveLength(2);
+    expect(r.payCalls[0]).not.toBe(r.payCalls[1]);
+    expect(r.lastDrawnFor(legit)?.phase).toBe('paid-delivered');
+  });
+});
+
+describe('the card a player actually sees, through the real flow', () => {
+  it('renders paying, then paid and delivered, with a working payment link', async () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const card = createAgentCard({ host });
+    const r = round();
+    const legit = toAgentId('agent-legit');
+
+    // Render whatever the flow draws, which is what the page does.
+    const render = () => {
+      const drawn = r.lastDrawnFor(legit);
+      if (drawn === undefined) return;
+      const view = r.views.find((candidate) => candidate?.id === legit);
+      const model = cardViewModel({
+        slot: view?.slot ?? 0,
+        claimed: view?.claimed ?? false,
+        offer: castOfferFor('legit', findService(MARKET_DATA) as never),
+        decimals: EUDEMO_DECIMALS,
+        phase: drawn.phase,
+        result: drawn.result,
+        paymentError: drawn.payment?.reason ?? null,
+        transaction: drawn.payment?.transaction ?? null,
+      });
+      if (card.shownAgent() === legit) card.update(legit, model);
+      else card.showFor(legit, model);
+    };
+
+    r.flow.select(legit);
+    r.flow.verify(legit);
+    await r.settleAndPass();
+    render();
+    expect(card.element().textContent).toContain('Pay 0.25 EUDemo');
+
+    r.flow.pay(legit);
+    render();
+    expect(card.element().textContent).toContain('PAYING');
+    expect(card.element().textContent).toContain('Paying 0.25 EUDemo · waiting for the chain…');
+
+    await r.settlePayment();
+    render();
+    expect(card.element().textContent).toContain('PAID');
+    expect(card.element().textContent).toContain('Paid · report delivered');
+
+    const link = card.element().querySelector('.vg-ac__link');
+    expect(link?.getAttribute('href')).toBe(
+      `https://ccdexplorer.io/testnet/transaction/${PAID_TX}`,
+    );
+    expect(link?.getAttribute('rel')).toBe('noopener noreferrer');
+
+    card.dispose();
+    host.remove();
   });
 });
