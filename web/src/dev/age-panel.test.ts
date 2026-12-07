@@ -250,7 +250,14 @@ describe('the four waits', () => {
       { step: 'done', outcome: PASSED },
       { step: 'done', outcome: FAILED },
       { step: 'done', outcome: UNAVAILABLE },
-      { step: 'stopped', why: 'you cancelled the age check', spend: 'yes', cancelled: true },
+      {
+        step: 'stopped',
+        cause: 'cancelled',
+        detail: null,
+        why: 'you cancelled the age check',
+        spend: 'yes',
+        cancelled: true,
+      },
     ];
 
     for (const step of every) {
@@ -300,9 +307,16 @@ describe('cancel is offered before the proof is sent, and not after', () => {
   it('is not offered before anything has begun, or after it is over', () => {
     expect(canCancel({ step: 'ready', libraryReady: true })).toBe(false);
     expect(canCancel({ step: 'done', outcome: PASSED })).toBe(false);
-    expect(canCancel({ step: 'stopped', why: 'no', spend: 'nothing', cancelled: true })).toBe(
-      false,
-    );
+    expect(
+      canCancel({
+        step: 'stopped',
+        cause: 'cancelled',
+        detail: null,
+        why: 'no',
+        spend: 'nothing',
+        cancelled: true,
+      }),
+    ).toBe(false);
   });
 
   it('stops the flow when pressed while waiting for the wallet', async () => {
@@ -375,6 +389,8 @@ describe('what a cancelled check claims, and what it must not', () => {
   it('never says a recorded request was undone', () => {
     const stopped: Extract<AgeStep, { readonly step: 'stopped' }> = {
       step: 'stopped',
+      cause: 'cancelled',
+      detail: null,
       why: 'you cancelled the age check',
       spend: 'yes',
       cancelled: true,
@@ -400,6 +416,8 @@ describe('what a cancelled check claims, and what it must not', () => {
   it('says the session is abandoned and expires on its own', () => {
     const said = describeStop({
       step: 'stopped',
+      cause: 'cancelled',
+      detail: null,
       why: 'you cancelled the age check',
       spend: 'yes',
       cancelled: true,
@@ -412,6 +430,8 @@ describe('what a cancelled check claims, and what it must not', () => {
   it('says nothing was spent only when nothing was', () => {
     const said = describeStop({
       step: 'stopped',
+      cause: 'cancelled',
+      detail: null,
       why: 'you cancelled the age check',
       spend: 'nothing',
       cancelled: true,
@@ -426,6 +446,8 @@ describe('what a cancelled check claims, and what it must not', () => {
     // `nothing` would be a false reassurance and `yes` a false alarm.
     const said = describeStop({
       step: 'stopped',
+      cause: 'cancelled',
+      detail: null,
       why: 'you cancelled the age check',
       spend: 'possibly',
       cancelled: true,

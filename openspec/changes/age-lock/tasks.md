@@ -37,12 +37,12 @@ state. Nothing visual is invented, and where the brief stops the work stops —
 ## 2. The texts, and the answer mapping
 
 - [ ] 2.1 Add `web/src/ui/age-lock-maths.ts` with every text and figure from the
-      brief — the explanation, the six states' lines, decision 5's six messages,
-      the badge and pill labels, the official install URL, and the `--vg-al-*`
-      names the figures reach the stylesheet under. Verify: a DOM-free test
-      asserts each string against the brief. **This task stops for one thing:
-      the server's `failed` outcome has no message in decision 5 (design.md
-      decision 3). Report it and wait — do not write a sentence for it.**
+      brief — the explanation, the six states' lines, decision 5's seven
+      messages, the badge and pill labels, the official install URL
+      `https://www.concordium.com/wallet`, and the `--vg-al-*` names the figures
+      reach the stylesheet under. Verify: a DOM-free test asserts each string
+      against the brief, including decision 5's **seventh** row for the server's
+      `failed` outcome, added 2026-12-07.
 - [ ] 2.2 Add the answer mapping to `web/src/ui/age-lock-view.ts`: a pure
       function from `WalletAbility`, `WalletConnection`, `ProofAnswer`,
       `AgeBegun`, `AgeJudged` and `AgeOutcome` onto exactly one state and one
@@ -72,9 +72,10 @@ state. Nothing visual is invented, and where the brief stops the work stops —
       pass with an unreadable transaction hiding its link rather than linking
       nothing, and one asserting `recordHash` is not shown; probe by building
       the address from the shortened hash and confirming the helper answers
-      `null` and the expected tests fail. **Carries design.md decision 2: this
-      is the request anchor, not the audit anchor, and the line may not call it
-      one.**
+      `null` and the expected tests fail. **Carries design.md decision 2: the
+      line reads "Age proven · request recorded on chain", the link is View
+      record ↗, this is the request anchor, and a test asserts the words audit
+      anchor appear nowhere on the card.**
 
 ## 4. The card
 

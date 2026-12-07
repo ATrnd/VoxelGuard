@@ -89,15 +89,23 @@ has not reported.
 
 ### Requirement: Unlocked only on the server's yes
 
-The card SHALL show unlocked only after the server's check passes, with the audit anchor's link. The
+The card SHALL show unlocked only after the server's check passes, with a link to the transaction the
+passed outcome carries — the request anchor, which SHALL NOT be described as the audit anchor. The
 page SHALL NOT decide an unlock itself, SHALL NOT remember one across a reload, and SHALL show
-locked for any answer it cannot read as a pass.
+locked for any answer it cannot read as a pass. The audit anchor's transaction SHALL NOT be sent to
+the browser.
 
 #### Scenario: Proof accepted
 
 - **WHEN** the player approves the proof in the wallet and the server's check passes
-- **THEN** the card shows UNLOCKED · 18+ VERIFIED, "Age proven on chain", View proof ↗ to the real
-  transaction, and Coming soon
+- **THEN** the card shows UNLOCKED · 18+ VERIFIED, "Age proven · request recorded on chain", View
+  record ↗ to the real transaction, and Coming soon
+
+#### Scenario: The anchor is named for what it is
+
+- **WHEN** the unlocked card is read
+- **THEN** nothing on it calls the transaction an audit anchor or a proof of the audit record, and
+  the words audit anchor appear nowhere
 
 #### Scenario: The link is built by the explorer helper
 
@@ -161,6 +169,13 @@ Try again SHALL be offered only where trying again can help.
 - **WHEN** the player declines the proof in the wallet, or the wallet does not answer the request
 - **THEN** the card reads "Your wallet didn't share a proof, so the shop stays locked. Nothing was
   shared."
+
+#### Scenario: The proof did not hold
+
+- **WHEN** the server judges a shared proof and it does not pass the 18+ check
+- **THEN** the card reads "The proof your wallet shared didn't pass the 18+ check, so the shop stays
+  locked. It held no birthdate or other detail."
+- **AND** Try again is not offered, because the same proof will not read differently
 
 #### Scenario: An outage never reads as a refusal
 

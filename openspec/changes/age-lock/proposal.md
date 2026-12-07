@@ -94,20 +94,24 @@ roadmap bar, no caption bar.
   there is no automated age check at all and this change adds none. **Only the
   last section spends, by hand: two anchors, about 4.43 CCD each.**
 
-## Two things the brief assumes that the code cannot give
+## Two things the brief assumed that the code cannot give — both answered
 
-Both are named here rather than guessed, and both are in `design.md`.
+Both were found while proposing rather than while building, and both were
+answered on 2026-12-07. The brief carries the answers; `design.md` carries why.
 
-1. **The audit anchor's transaction cannot reach a browser.** Decision 6 asks
-   for it behind **View proof ↗**. The only transaction the browser is ever
-   given is the **request** anchor's, in `AgeOutcome.anchorTransaction`;
-   `age-anchor-visibility` explicitly rejected adding the audit anchor's to
-   `AgeOutcome` or to a log entry, because the same compile-time proofs fix
-   those field lists and keep personal data out. Design decision 2 proposes
-   linking the transaction the browser actually holds and naming it for what it
-   is.
-2. **The server's `failed` outcome has no message in decision 5.** Its six rows
-   cover no extension, too old, a prompt already open, connect declined or
-   silent, a proof not shared, and an outage — but not a proof that _was_
-   shared and did not hold. Inventing that sentence is forbidden, so design
-   decision 3 records the question and the change stops at it.
+1. **The audit anchor's transaction cannot reach a browser**, and now never
+   will. Decision 6 asked for it behind **View proof ↗**. The only transaction
+   the browser is ever given is the **request** anchor's, in
+   `AgeOutcome.anchorTransaction`; `age-anchor-visibility` explicitly rejected
+   adding the audit anchor's to `AgeOutcome` or to a log entry, because the same
+   compile-time proofs fix those field lists and keep personal data out. So the
+   unlocked card reads **"Age proven · request recorded on chain"** with **View
+   record ↗**, the audit anchor stays off the browser entirely, and a scenario
+   asserts the words audit anchor appear nowhere on the card.
+2. **The server's `failed` outcome had no message in decision 5.** Its six rows
+   covered no extension, too old, a prompt already open, connect declined or
+   silent, a proof not shared, and an outage — but not a proof that _was_ shared
+   and did not hold. It is a seventh row now: "The proof your wallet shared
+   didn't pass the 18+ check, so the shop stays locked. It held no birthdate or
+   other detail." **No Try again**, because the same proof will not read
+   differently and a session is judged once.

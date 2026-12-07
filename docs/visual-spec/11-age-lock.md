@@ -34,18 +34,33 @@ the roadmap bar (04), the caption bar (06).
    recording the request on chain, waiting for your wallet, checking). Report the real step names in the proposal;
    if a step isn't reported, it isn't shown. "Recording on chain" says it takes several seconds.
 5. **Every answer gets its own plain message, and an outage is never a "no".**
-   - no extension: "Install Concordium Wallet for Web, then try again." with a link to its official store page
+   - no extension: "Install Concordium Wallet for Web, then try again." with a link to its official store page,
+     https://www.concordium.com/wallet
    - extension too old: "Update Concordium Wallet for Web, then try again."
    - another wallet window open: "Close the open wallet window, then try again."
    - connect declined or no answer: "The wallet didn't connect. Nothing was shared."
    - proof declined (including a wallet that can't prove 18+): "Your wallet didn't share a proof, so the shop stays
      locked. Nothing was shared."
+   - the proof did not pass the server's check: "The proof your wallet shared didn't pass the 18+ check, so the shop
+     stays locked. It held no birthdate or other detail." **No Try again** — a proof that did not hold will not hold
+     on a second reading, and the player shared one, so neither of the two sentences above is true of it. Added
+     2026-12-07: the six rows above did not cover the server's own `failed` outcome, and that gap was found while
+     proposing this change rather than after building it.
    - unavailable (server, chain or anchor problem): "We couldn't complete the check. Nothing was decided." with
      **Try again**
      Each offers Try again where trying again makes sense. None is shown as "failed".
-6. **Unlocked look.** The card turns green: an UNLOCKED · 18+ VERIFIED pill, "Age proven on chain", the audit
-   anchor's transaction shortened with **View proof ↗** (the 07b explorer helper), and the shop's own "Coming soon".
+6. **Unlocked look.** The card turns green: an UNLOCKED · 18+ VERIFIED pill, "Age proven · request recorded on chain",
+   the transaction shortened with **View record ↗** (the 07b explorer helper), and the shop's own "Coming soon".
    Unlocked lasts for the page session; reload locks again.
+
+   **The transaction is the request anchor's, and it is never called the audit anchor.** Decided 2026-12-07, after
+   the code was read: the only transaction the browser is ever given is `AgeOutcome.anchorTransaction`, the `CCDVRA`
+   written **before** the wallet saw the request. The audit anchor's `CCDVAA` is named in one local variable inside
+   the server and reaches only its own log line and `server/.age-anchors.jsonl`; no route serves it, and
+   `age-anchor-visibility` rejected adding it to `AgeOutcome` or to a trust-log entry, because the same compile-time
+   proofs fix those field lists and keep personal data out. **The audit anchor stays off the browser entirely.** An
+   operator reads it with `npm run preflight:anchor`.
+
 7. **The server stays the authority.** The page shows unlocked only when the server's check says so. Report what the
    server keeps after a passed check and whether anything there should gate the shop later.
 8. **Look: reuse what exists.** Same colours, fonts and button styles as the service window and the agent card; the
@@ -107,8 +122,8 @@ The card SHALL show unlocked only after the server's check passes, with the audi
 #### Scenario: Proof accepted
 
 - WHEN the player approves the proof in the wallet and the server's check passes
-- THEN the card shows UNLOCKED · 18+ VERIFIED, "Age proven on chain", View proof ↗ to the real transaction, and Coming
-  soon
+- THEN the card shows UNLOCKED · 18+ VERIFIED, "Age proven · request recorded on chain", View record ↗ to the real
+  transaction, and Coming soon
 
 ### Requirement: Plain messages, outage is not a no
 

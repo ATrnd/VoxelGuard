@@ -115,11 +115,12 @@ with `shortenTransaction` from `delivery-panel-maths.ts`, and the link is always
 built from the whole hash. That is the brief's own "07b explorer helper",
 unchanged and still the only place the host is named.
 
-**The line must say what it links, and that is the open part.** "Age proven on
-chain" is true of the request anchor. The brief's label **View proof ↗** is also
-fine. What this change must not do is call the request anchor the audit anchor.
-The proposal flags it; the task that builds the view model stops for the word if
-the plain reading is not accepted.
+**The line says what it links. Decided 2026-12-07**: the unlocked card reads
+**"Age proven · request recorded on chain"** and the link is **View record ↗**.
+Both avoid the word proof for the transaction — what is on chain is the record of
+the request, not the proof, and the proof itself was never transmitted anywhere
+but to the server. The audit anchor is **not** exposed to the browser at all, and
+a scenario asserts the words audit anchor appear nowhere on the card.
 
 **Two alternatives, both rejected.** Adding the audit anchor's transaction to
 `AgeOutcome` reopens a decision taken three changes ago and widens a field list
@@ -133,7 +134,7 @@ true — but the brief does not ask for it, and a 64-character hash a player
 cannot check against anything is noise. It stays available for the operator
 through `npm run preflight:anchor`.
 
-### 3. The server's `failed` outcome has no message, and this change does not write one
+### 3. The server's `failed` outcome gets its own message, decided 2026-12-07
 
 Decision 5's six rows map every wallet answer and every outage. They do not
 cover `{outcome: 'failed'}` — a proof that was built, shared and judged, and did
@@ -141,11 +142,14 @@ not hold. "Your wallet didn't share a proof" would be false, because one was
 shared; "We couldn't complete the check. Nothing was decided." would be false,
 because something was decided; and decision 5 forbids showing it as "failed".
 
-**So the sentence is an open decision and must not be invented**
-(`CLAUDE.md`, and `openspec/config.yaml`'s own rule). The view model carries the
-case from the first task, every test asserts it maps to its own state rather
-than being folded into a neighbour, and the string is the one thing the build
-stops for.
+**So it is a seventh row, and the brief now carries it**: "The proof your wallet
+shared didn't pass the 18+ check, so the shop stays locked. It held no birthdate
+or other detail." **No Try again** — the same proof will not read differently on
+a second submission, and the gate judges a session once in any case
+(`server/src/age-gate.ts:182-186`), so a retry would need a whole new check and
+another anchor. The second sentence is there because it is the one thing a player
+in that position would want to know and it is true by construction: a `failed`
+outcome carries a reason and no evidence, and the proof itself disclosed nothing.
 
 Worth knowing while deciding it: **no real proof has ever reached this
 outcome.** `docs/handoff/obligations.md` records that the wallet refuses an
@@ -247,12 +251,12 @@ throughout.
 
 ## Open Questions
 
-1. **The word for the server's `failed` outcome** — decision 3. The one thing
-   this change stops for.
-2. **Whether the request anchor's link may be labelled "View proof ↗"** as the
-   brief's decision 6 words it, now that it is known not to be the audit
-   anchor's transaction — decision 2.
-3. **Whether anything the server keeps should gate the shop later**, which the
+**Both of the two this change stopped for were answered on 2026-12-07** and are
+recorded in decisions 2 and 3 and in the brief: the line reads "Age proven ·
+request recorded on chain" with **View record ↗**, the audit anchor stays off the
+browser, and `failed` has its own message and no Try again.
+
+1. **Whether anything the server keeps should gate the shop later**, which the
    brief's decision 7 asks to be reported rather than built. What it keeps is an
    in-memory `{phase: 'judged', outcome, expiresAt}` against a session
    reference, swept on every read and gone on restart — so it can gate a shop
