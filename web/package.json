@@ -8,7 +8,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --dir src"
+    "test": "vitest run --dir src",
+    "favicon": "tsx src/assets/favicon.script.ts"
   },
   "dependencies": {
     "@concordium/browser-wallet-api-helpers": "3.3.0",
@@ -21,6 +22,7 @@
   "devDependencies": {
     "@types/three": "0.187.0",
     "happy-dom": "21.0.4",
+    "tsx": "4.23.15",
     "vite": "8.3.8",
     "vitest": "5.1.1"
   }

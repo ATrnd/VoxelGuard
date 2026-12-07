@@ -44,8 +44,17 @@ shape or proportion that is not already the gate's.
 #### Scenario: The shape
 
 - **WHEN** the icon is compared with the gate the scene draws
-- **THEN** it is the same gate — two pillars and the two crossbeams above them,
-  in the same proportion — and nothing has been added to it
+- **THEN** it is the same gate — two pillars standing on the floor and the top
+  beam above them, in the same proportion, with the beam's upturned tips — and
+  nothing has been added to it
+
+#### Scenario: What the gate's own detail allows
+
+- **GIVEN** the gate carries a head, a visor and a glyph that a 16 px frame
+  cannot resolve
+- **WHEN** the icon is derived
+- **THEN** only what forms the pillars and the beam is kept, so the opening
+  reads as an opening, and nothing kept is altered to make it fit
 
 #### Scenario: The colours
 
@@ -65,8 +74,8 @@ than drawn again.
 #### Scenario: Drawn small
 
 - **WHEN** the icon is drawn at 16 px
-- **THEN** both pillars and both crossbeams are still separate from one another,
-  and the gap between the crossbeams is still visible
+- **THEN** both pillars and the top beam are still separate from one another,
+  and the opening between the pillars is still visible
 
 #### Scenario: What the icon is made of
 
