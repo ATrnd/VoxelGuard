@@ -212,4 +212,30 @@ describe('the committed file', () => {
     // that is not followed by that command fails here rather than in a tab.
     expect(await readFile(COMMITTED, 'utf8')).toBe(SVG);
   });
+
+  it('sits where the pages ask for it', () => {
+    // `web/public` is Vite's default static directory, so the committed file is
+    // served at the address below with no configuration to keep in step.
+    expect(COMMITTED).toContain('/public/favicon.svg');
+  });
+});
+
+describe('every page names the icon', () => {
+  const ADDRESS = '/favicon.svg';
+
+  for (const name of ['index.html', 'dev.html']) {
+    it(`${name} links it, at the one address`, async () => {
+      const html = await readFile(fileURLToPath(new URL(`../../${name}`, import.meta.url)), 'utf8');
+
+      expect(html).toContain(`<link rel="icon" href="${ADDRESS}" type="image/svg+xml" />`);
+      // One address for both pages, so neither can drift onto an icon of its
+      // own — and no `.ico`, which is the address a browser guesses at when a
+      // page names nothing, and the 404 this closes.
+      expect(html).not.toContain('.ico');
+      // The icon arrives as a link, never as a stylesheet: `index.html`'s
+      // chrome is the only thing that may be right before the first paint.
+      expect(html).not.toContain('rel="stylesheet"');
+      expect(html).not.toContain('.css');
+    });
+  }
 });
