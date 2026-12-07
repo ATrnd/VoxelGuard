@@ -48,27 +48,22 @@ Recorded here rather than fixed, because the brief's decision 9 says to report
 what ends a round and not to change it, and because the right place to put the
 control does not exist yet.
 
-## 0b. The page's wiring, lifted out so a test can construct it
+## 0b. The delivery panel — **proposed 2026-12-07, not yet applied**
 
-**Next.** The payment change has landed and is archived, so this is the
-follow-up it was deliberately scheduled behind. `web/src/game-page.ts` cannot be instantiated in a test — it builds a
-real renderer — so its behaviour is asserted by reading it as text, and
-**both** of `agent-card`'s by-hand bugs lived in that gap: a missing `pickAgent`
-call, and a sent-away agent kept in the cast and so rebuilt mid-exit.
+**Next.** `delivery-panel`, from `docs/visual-spec/10-delivery-panel.md`: the
+panel the paid card's **Open report** opens, the bought report rendered from
+untrusted markdown into DOM nodes with no raw HTML, the proof block over the
+real order, Download through the existing path, and **Finish round** — the first
+control on the player-facing page that may end a round.
 
-`agent-card-payment` narrowed this rather than closing it.
-`web/src/agent-card-round.test.ts` now drives the real round runtime and the
-real card flow from Verify through to a delivered report, and renders a real
-card under `happy-dom`; and the payment-row decision was written straight into
-`web/src/ui/agent-card-payment.ts` as a pure function rather than into the page.
-But the ports in that test are still written by the test, so **nothing proves
-the page passes the same ones** — `game-page.source.test.ts` asserts the shape
-of the wiring and not its behaviour.
+It is the payoff moment of the video, and it is the first change to need an
+answer to §0a: the finish is reachable only from inside the panel, after the
+report has been read, and the panel owns its own snapshot, so `flow.reset()`
+cannot blank what the player is looking at. `round-runtime` is not modified —
+every value the panel needs is already readable.
 
-The fix is to lift that wiring out of the page into something a test can
-construct — leaving the page with a `querySelector`, a renderer and a call —
-and then drive the real flow end to end. Recorded in `handoff/obligations.md`
-as well, under what is owed.
+**The page's wiring, lifted out so a test can construct it, has moved to §5.**
+It is deferred until after the submission for time, and is not dropped.
 
 ## 1. Age verification
 
@@ -248,3 +243,35 @@ which `openspec/specs/dev-round-page/spec.md` forbids. Swapping them means
 moving the harness's host out of `index.html` so the harness keeps a plain,
 undecorated page to mount into while the root becomes the game. It is a page
 and build change, not a scene change, and nothing in the brief settles it.
+
+## 5. The page's wiring, lifted out so a test can construct it
+
+**Deferred until after the submission, for time — not dropped.** It was §0b and
+was next in line; the delivery panel took that slot because it is the payoff the
+video is for. Moved on 2026-12-07, with the reason recorded rather than the
+entry quietly deleted.
+
+`web/src/game-page.ts` cannot be instantiated in a test — it builds a real
+renderer — so its behaviour is asserted by reading it as text, and **both** of
+`agent-card`'s by-hand bugs lived in that gap: a missing `pickAgent` call, and a
+sent-away agent kept in the cast and so rebuilt mid-exit.
+
+`agent-card-payment` narrowed this rather than closing it.
+`web/src/agent-card-round.test.ts` now drives the real round runtime and the
+real card flow from Verify through to a delivered report, and renders a real
+card under `happy-dom`; and the payment-row decision was written straight into
+`web/src/ui/agent-card-payment.ts` as a pure function rather than into the page.
+But the ports in that test are still written by the test, so **nothing proves
+the page passes the same ones** — `game-page.source.test.ts` asserts the shape
+of the wiring and not its behaviour.
+
+The fix is to lift that wiring out of the page into something a test can
+construct — leaving the page with a `querySelector`, a renderer and a call —
+and then drive the real flow end to end. Recorded in `handoff/obligations.md`
+as well, under what is owed.
+
+**`delivery-panel` narrows it again rather than closing it**, and in the same
+way: the panel takes a snapshot and its ports and imports no runtime, so its
+whole states table, its proof block and its renderer are probed without a
+browser. What stays unproven is the same thing — that the page hands it the
+ports it is tested with.

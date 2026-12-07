@@ -451,8 +451,10 @@
 
   The remaining fix is unchanged: lift the page's port wiring into something a
   test can construct, so the page is left with nothing but
-  `document.querySelector` and a renderer. Still scheduled in
-  `handoff/next.md`, now as the next change rather than a follow-up.
+  `document.querySelector` and a renderer. **Deferred until after the
+  submission on 2026-12-07, for time, and not dropped** — it moved from
+  `handoff/next.md` §0b to §5, and the delivery panel took that slot because it
+  is the payoff the video is for.
 
 - **Settled: what is in flight now says whose payment is running.**
   `InFlight.paying` was one boolean for the round, so the brief's per-agent
