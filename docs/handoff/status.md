@@ -24,6 +24,30 @@ page**, with the harness on a plain page of its own and a torii gate in the tab.
 `agent-card-payment`, `agent-card`, `agents`, `service-window`, `start-pose` and
 `game-torii` are all built, checked by hand and archived. **Nothing is active.**
 
+## Phase 2, batch 1 — done 2026-12-07
+
+Four analyser files in `docs/facts/` — `A-concordium-features.md`,
+`B-proof-on-chain.md`, `C-architecture.md`, `D-setup.md` — written read-only, no
+code touched and nothing spent. They are **working material for the submission
+documents and are removed when the final docs land**; `handoff/next.md` has the
+table and says batch 2 (E–H) is next.
+
+**They found what this file and `handoff/concordium.md` under-count.** The chain
+holds **45** real testnet transactions — 15 EUDemo payments (3.75 EUDemo), 11
+`CCDVRA`, 5 `CCDVAA`, 13 trust-log record anchors and one other `register-data` —
+against the four payments and four record anchors `concordium.md` names. A
+**third age pass on 2026-12-07 at 19:32:22 UTC** is in no document, and nine
+record anchors from 12-06 and 12-07 are undocumented. Recorded rather than
+corrected: amending a record of by-hand evidence is its own change.
+
+**Three corrections to what the docs say about the code**, all from reading it:
+`/age-check/state` is the route, not `/age-check/status`; **only
+`agent/src/figures.ts` pins node reads to a block**, while `server/src/chain.ts`
+does not; and `card_sha256` appears nowhere in the repo — token 1484's failing
+check is `hash_matches_on_chain` on field `metadata_hash`
+(`server/src/badge-check.network.test.ts:68-71`). Full lists are in each file's
+own gaps section.
+
 ## `root-and-favicon` — built, checked by hand, archived 2026-12-07
 
 **The game page is what `/` opens.** `index.html` carries the chrome that was in

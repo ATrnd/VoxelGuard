@@ -1,5 +1,31 @@
 # The next changes, in order
 
+## Phase 2 — the submission documents
+
+**Batch 1 (A–D) is done, 2026-12-07.** Four analyser files are in `docs/facts/`,
+written read-only against the code and the handoff files, each fact carrying its
+source:
+
+| file                       | what it holds                                                           |
+| -------------------------- | ----------------------------------------------------------------------- |
+| `A-concordium-features.md` | every Concordium feature used, the staged cast, SDK versions, stand-ins |
+| `B-proof-on-chain.md`      | all 45 real testnet transactions, one best example per type             |
+| `C-architecture.md`        | processes, ports, every route, keys by setting name, two data flows     |
+| `D-setup.md`               | prerequisites, funding, all 27 settings, scripts, capability matrix     |
+
+**Batch 2 (E–H) is next.**
+
+**These files are working material, not deliverables.** They exist so the final
+submission documents can be written from sourced facts rather than from memory,
+and they are **removed when the final docs land**. Nothing else in the repo
+should come to depend on them.
+
+**Four contradictions they found are real and not yet fixed** — the handoff files
+under-count what is on chain, and `docs/handoff/concordium.md` is the file that
+needs correcting. See `docs/facts/B-proof-on-chain.md`, "Contradictions and stale
+claims between sources", and `A`'s section 11. They are recorded rather than
+corrected, because correcting a record of by-hand evidence is its own change.
+
 **Nothing is active.** The most recent change is `root-and-favicon`, archived on
 2026-12-07 as the **35th** after its by-hand round passed: the game page took
 the root URL, the harness moved to a plain `dev.html` of its own behind the same
