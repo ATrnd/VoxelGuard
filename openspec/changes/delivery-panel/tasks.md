@@ -69,22 +69,27 @@ and state. Nothing visual is invented, and where the brief stops the work stops.
 
 ## 3. The panel's figures, proof and states
 
-- [ ] 3.1 Add `web/src/ui/delivery-panel-maths.ts` with every figure from the
+- [x] 3.1 Add `web/src/ui/delivery-panel-maths.ts` with every figure from the
       brief's Values table and the `--vg-dp-*` names they reach the stylesheet
       under, including the 900 px breakpoint pinned as a literal because a media
       query cannot read a custom property. Verify: a DOM-free test asserts each
       figure against the brief and that the exported property list and the
-      stylesheet's uses match in both directions.
-- [ ] 3.2 Build the proof view model in `web/src/ui/delivery-panel-view.ts` from
+      stylesheet's uses match in both directions. **The stylesheet's half lands
+      with 4.1**, because the stylesheet does; the figures' own half is here.
+- [x] 3.2 Build the proof view model in `web/src/ui/delivery-panel-view.ts` from
       the sources `design.md` decision 3 pins: the amount from the order with
       the asset from the service it names, the transaction shortened 6 + 4 with
       `explorerTransactionUrl`, the agent id from the **verification result's**
       token id, and the order reference. Verify: DOM-free tests cover the
       complete block, a missing transaction, a missing verdict and an unknown
       service — each hiding its own line and drawing the rest — and one asserts
-      the claimed token id is not read, probed by making it read the claim and
-      confirming that test fails.
-- [ ] 3.3 Build the state view model for all four rows of the brief's state
+      the claimed token id is not read. **Probed, and it found something
+      better:** the claim is *structurally* unreachable — `ProofSources` carries
+      the order, the service and the verdict and no `Agent` at all, so there is
+      no claim in scope to read. Probed instead by pointing the line at the
+      order's own `agentId`, the nearest wrong source: exactly the six agent-id
+      and empty-proof tests failed.
+- [x] 3.3 Build the state view model for all four rows of the brief's state
       table — loading, showing, couldn't load, downloaded — with each row's body
       and buttons. Verify: a DOM-free test per row asserting the body text, the
       buttons and their enabled state, that only couldn't-load offers Try again,

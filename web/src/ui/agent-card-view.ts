@@ -285,8 +285,16 @@ function blockedPay(price: string): CardButton {
   });
 }
 
-/** The registry's id for this agent, when the answer names one. */
-function namedId(result: VerificationResult | null): string | null {
+/**
+ * The registry's id for this agent, when the answer names one.
+ *
+ * Exported so the delivery panel reads it from here rather than reaching for
+ * the same field a second time: "Delivered by Agent #1309" and the card's own
+ * "Agent #1309" are the same claim, and one function is what makes it
+ * impossible for them to disagree. It is the **verdict's** id and never the
+ * identity the agent claimed — on a villain those differ, which is the game.
+ */
+export function namedId(result: VerificationResult | null): string | null {
   return result !== null && result.outcome !== 'unavailable' && result.tokenId !== null
     ? result.tokenId
     : null;
