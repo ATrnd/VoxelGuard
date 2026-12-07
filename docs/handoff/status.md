@@ -18,9 +18,54 @@ and giving nothing away until a check has run. `game-torii`, `start-pose`,
 now plays end to end on the player-facing page**: the gate, a service, three
 robots, a verdict, a real payment, the bought report read and downloaded, and a
 finish. **And the gatekeeper is reachable: a real wallet has unlocked the
-age-restricted card from the game page, by hand.** `age-lock`, `delivery-panel`,
+age-restricted card from the game page, by hand.** **And the root URL opens that
+page**, with the harness on a plain page of its own and a torii gate in the tab.
+`root-and-favicon`, `age-lock`, `delivery-panel`,
 `agent-card-payment`, `agent-card`, `agents`, `service-window`, `start-pose` and
 `game-torii` are all built, checked by hand and archived. **Nothing is active.**
+
+## `root-and-favicon` — built, checked by hand, archived 2026-12-07
+
+**The game page is what `/` opens.** `index.html` carries the chrome that was in
+`game.html` — the four values that must be right before the first paint — and
+loads `game-page.ts`; `game.html`, `main.ts` and the placeholder it rendered are
+gone, and the Vite input map names `index.html` and `dev.html` only. The harness
+has **`dev.html` of its own, an empty document**, so `dev-round-page`'s "the
+page stays empty without the marker" is true by the document rather than by code
+that could stop doing it. It still opens only at `/dev.html?dev-round`, and
+**`?dev-round` on the root does nothing** — nothing on the game page reads it.
+`eslint.config.mjs` moved the `dev-entry` category from `main.ts` to
+`dev-page.ts`, so the game page's root still cannot import `dev`; probed both
+ways. `vite preview` is pinned to 5173 with `strictPort` like the dev server, so
+the built pages share the one `WEB_ORIGIN` — and the two cannot run at once.
+`web` went from 1926 tests to **1953**; the repo holds **3188**. A new
+capability, `page-chrome`, with **3 requirements**, plus the root URL added to
+`game-scene` and `dev-round-page`'s marker requirement restated — the **35th**
+archived change. **Nothing in it anchors, signs, pays or reaches the chain**, and
+the by-hand round spent nothing.
+
+**The favicon was a decision, and it was asked rather than invented.** It had
+sat in `next.md` through five changes because nothing in the visual spec said
+what the icon should be. It is a voxel torii gate in #3ee07a on #14171f,
+**generated** from `torii-boxes.json` — the same 233 boxes the scene builds the
+gate from — projected onto a 16-cell square. A test holds
+`web/public/favicon.svg` byte-identical to what the generator produces, so a
+gate change fails there rather than in a tab; `npm run favicon -w web`
+regenerates it. Only what forms the pillars and the beam is kept: the head,
+visor and 49-box glyph fill the opening at 16 px, and the beam's upturned tips
+survive. The selection is one exported line, `isGateStructure`.
+
+**Its by-hand round passed.** `/` opened the game with the favicon in the tab,
+`/dev.html?dev-round` opened the harness and `/dev.html` alone was blank,
+`?dev-round` on `/` did nothing, `favicon.svg` answered 200 with no
+`/favicon.ico` request, and the production preview served both pages on 5173.
+
+**It got its own spec wrong first.** The `page-chrome` delta asked the icon to
+show "both crossbeams" with the gap between them visible; the gate has one top
+beam with upturned tips and an antenna above it
+(`docs/visual-spec/03-torii-gate.md:56`). The requirement described a torii in
+general, not this one, and was unsatisfiable until corrected against the brief.
+**A spec can invent a visual as easily as code can.**
 
 ## `age-lock` — built, checked by hand, archived 2026-12-07
 
@@ -256,42 +301,43 @@ session after Finish round, the couldn't-load state, the narrow layout under
 
 ## Capabilities
 
-**28 capabilities, 391 requirements.** Each one's requirements live in
+**29 capabilities, 394 requirements.** Each one's requirements live in
 `openspec/specs/<name>/spec.md` — read those, not a summary of them.
 
-| capability           | reqs | what it owns                                                  |
-| -------------------- | ---- | ------------------------------------------------------------- |
-| `round-progression`  | 23   | what may happen when; the core rules                          |
-| `agents`             | 16   | the robots: their looks, the cast of three, arriving, leaving |
-| `agent-card`         | 13   | the panel beside a selected agent: its states and its actions |
-| `trust-log`          | 17   | what the server witnessed, chained so an edit shows           |
-| `server-runtime`     | 49   | where the server listens, configured, and its routes          |
-| `round-runtime`      | 25   | the player's actions, guards, findings, unresolved            |
-| `dev-round-page`     | 29   | the harness: a round played by hand, and only in dev          |
-| `x402-payment`       | 15   | how EUDemo is priced, paid, and confirmed on chain            |
-| `agent-badge-check`  | 14   | what the registry is asked, what each answer means            |
-| `age-proof`          | 18   | a player's age proved, nothing disclosed, who decides         |
-| `age-gate`           | 8    | what a locked feature is; an unlock earned, never claimed     |
-| `agent-verification` | 14   | an outage is never a verdict; a verdict says why              |
-| `game-events`        | 11   | the fifteen events, recordable by construction                |
-| `orders`             | 11   | a payment's promise, outliving its round                      |
-| `merchant-agent`     | 9    | the selling agent as its own party: price, payment, one       |
-| `agent-identity`     | 9    | who an agent is; the one reveal operation                     |
-| `market-data-report` | 8    | what is sold: chain figures, both forms, the AI summary       |
-| `fake-services`      | 6    | deterministic stand-ins, never in production                  |
-| `game-scene`         | 18   | the player's view: the stage, camera, floor, gate and portal  |
-| `service-window`     | 8    | the modal the gate opens: what is sold, and the two answers   |
-| `payment`            | 5    | only a verified-legit agent can be paid; four outcomes        |
-| `shared-types`       | 14   | the vocabulary the browser and the server share               |
-| `delivery`           | 4    | opaque reference, view and download                           |
-| `trust-anchor`       | 15   | the record's head on chain, where its holder cannot edit      |
-| `round-steps`        | 4    | the six-step journey                                          |
-| `wallet-connection`  | 8    | asking a real wallet; five ways it says no, none an age       |
-| `age-lock`           | 7    | the 18+ lock on the shop card, and the check behind it        |
+| capability           | reqs | what it owns                                                   |
+| -------------------- | ---- | -------------------------------------------------------------- |
+| `round-progression`  | 23   | what may happen when; the core rules                           |
+| `agents`             | 16   | the robots: their looks, the cast of three, arriving, leaving  |
+| `agent-card`         | 13   | the panel beside a selected agent: its states and its actions  |
+| `trust-log`          | 17   | what the server witnessed, chained so an edit shows            |
+| `server-runtime`     | 49   | where the server listens, configured, and its routes           |
+| `round-runtime`      | 25   | the player's actions, guards, findings, unresolved             |
+| `dev-round-page`     | 29   | the harness: a round played by hand, and only in dev           |
+| `x402-payment`       | 15   | how EUDemo is priced, paid, and confirmed on chain             |
+| `agent-badge-check`  | 14   | what the registry is asked, what each answer means             |
+| `age-proof`          | 18   | a player's age proved, nothing disclosed, who decides          |
+| `age-gate`           | 8    | what a locked feature is; an unlock earned, never claimed      |
+| `agent-verification` | 14   | an outage is never a verdict; a verdict says why               |
+| `game-events`        | 11   | the fifteen events, recordable by construction                 |
+| `orders`             | 11   | a payment's promise, outliving its round                       |
+| `merchant-agent`     | 9    | the selling agent as its own party: price, payment, one        |
+| `agent-identity`     | 9    | who an agent is; the one reveal operation                      |
+| `market-data-report` | 8    | what is sold: chain figures, both forms, the AI summary        |
+| `fake-services`      | 6    | deterministic stand-ins, never in production                   |
+| `game-scene`         | 18   | the player's view: the stage, camera, floor, gate and portal   |
+| `service-window`     | 8    | the modal the gate opens: what is sold, and the two answers    |
+| `payment`            | 5    | only a verified-legit agent can be paid; four outcomes         |
+| `shared-types`       | 14   | the vocabulary the browser and the server share                |
+| `delivery`           | 4    | opaque reference, view and download                            |
+| `trust-anchor`       | 15   | the record's head on chain, where its holder cannot edit       |
+| `round-steps`        | 4    | the six-step journey                                           |
+| `wallet-connection`  | 8    | asking a real wallet; five ways it says no, none an age        |
+| `age-lock`           | 7    | the 18+ lock on the shop card, and the check behind it         |
+| `page-chrome`        | 3    | what the tab is told: the icon, where it is served, its limits |
 
 ## Tests
 
-**3161** (1926 web, 939 server, 276 agent, 20 registry), plus 11 read-only live
+**3188** (1953 web, 939 server, 276 agent, 20 registry), plus 11 read-only live
 checks run by hand per workspace (`npm run test:network --workspace …`,
 excluded from `npm run check`) and **2 that spend real EUDemo**, gated again
 behind `VG_ALLOW_LIVE_PAYMENT=yes`. The agent's live checks sit behind that
@@ -872,10 +918,13 @@ findings and one refusal.
 
 ## Archived changes
 
-**34 archived**, in `openspec/changes/archive/` — the dated directories there
+**35 archived**, in `openspec/changes/archive/` — the dated directories there
 are the record of what was built and why. The most recent is
-`2026-12-07-age-lock`, which put the gatekeeper on the game page: a real
-wallet's proof unlocked the age-restricted card by hand, and the server's
+`2026-12-07-root-and-favicon`, which gave the game the root URL, the harness a
+plain `dev.html` of its own behind the same `?dev-round` marker, and the tab an
+icon generated from the gate's own box list rather than drawn. Before it, the
+same day, `2026-12-07-age-lock`, which put the gatekeeper on the game page: a
+real wallet's proof unlocked the age-restricted card by hand, and the server's
 audit-anchor line was finally seen beside two real anchors. Before it, the same
 day, `2026-12-07-delivery-panel`, which put the bought report on screen and gave
 the page its first control that may end a round. Before them,
@@ -935,7 +984,8 @@ would have let the next attempt pay twice.
 
 ## Where to look for the active change
 
-**Nothing is active.** `age-lock` and `delivery-panel` were archived on
+**Nothing is active.** `root-and-favicon`, `age-lock` and `delivery-panel` were
+archived on
 2026-12-07; `agent-card-payment`, `agent-card`, `agents` and `service-window` on
 2026-12-06; `start-pose`, `game-torii`, `game-grid`, `game-scene` and
 `age-anchor-visibility` on 2026-12-05; `age-proof-browser` and

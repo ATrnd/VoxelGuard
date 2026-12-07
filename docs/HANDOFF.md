@@ -17,13 +17,54 @@ has now been played end to end on the player-facing page, by hand. **And the
 gatekeeper is now reachable from the page too**: the Age-restricted shop card
 carries an 18+ lock, the wallet connects inside it, and the server's yes turns
 the card green — **and a real wallet has now unlocked it from the game page, by
-hand.** 28 capabilities, 391 reqs, 3161 tests.
+hand.** And **the root URL now opens that page**, with the harness on a plain
+page of its own and a torii gate in the tab. 29 capabilities, 394 reqs, 3188
+tests.
 
 ## The active change
 
-**None.** `age-lock` was built, checked by hand and archived on 2026-12-07 as
-the **34th** archived change — the second of the day, after `delivery-panel`.
-**Its by-hand round passed**: the locked card, Connect wallet with the shortened
+**None.** `root-and-favicon` was built, checked by hand and archived on
+2026-12-07 as the **35th** archived change — the third of the day, after
+`age-lock` and `delivery-panel`.
+
+**What it is.** `/` opens the game page: `index.html` carries the chrome that
+was in `game.html`, and `game.html`, `main.ts` and the placeholder it rendered
+are gone. The harness has `dev.html` of its own — an empty document, so "the
+page stays empty without the marker" is true by the document rather than by
+code — and still opens only at `/dev.html?dev-round`. `?dev-round` on the root
+does nothing, because nothing on the game page reads it. `vite preview` is
+pinned to 5173 with `strictPort` like the dev server, so the built pages share
+the one `WEB_ORIGIN`; the two therefore cannot run at once. A new capability,
+`page-chrome`, with **3 requirements**, plus the root URL added to
+`game-scene`'s "A page of its own" and `dev-round-page`'s marker requirement
+restated for the harness's own page. `web` went from 1926 tests to **1953**.
+
+**The favicon was a decision, and it was asked.** It had sat in `next.md`
+through five changes because nothing in the visual spec said what the icon
+should be. It is a voxel torii gate in #3ee07a on #14171f, **generated** from
+`torii-boxes.json` — the same 233 boxes the scene builds the gate from —
+projected onto a 16-cell square by `web/src/assets/favicon-icon.ts`. A test
+holds the committed `web/public/favicon.svg` byte-identical to the generator's
+output, so the icon cannot drift from the gate on screen; `npm run favicon -w
+web` regenerates it. Only what forms the pillars and the beam is kept: the gate
+is the game variant, and its head, visor and 49-box glyph fill the opening at
+16 px until it stops reading as a gate at all.
+
+**Its by-hand round passed**: `/` opened the game with the favicon in the tab,
+`/dev.html?dev-round` opened the harness and `/dev.html` alone was blank,
+`?dev-round` on `/` did nothing, `favicon.svg` answered 200 with no
+`/favicon.ico` request, and the production preview served both pages on 5173.
+
+**One thing it got wrong and recorded.** The change's own `page-chrome` delta
+first asked the icon to show "both crossbeams" with the gap between them
+visible. The gate has one top beam with upturned tips and an antenna above it
+(`docs/visual-spec/03-torii-gate.md:56`), so the requirement described a torii
+in general and not this one, and was unsatisfiable until corrected against the
+brief. **A spec can invent a visual as easily as code can** — the rule was
+being obeyed in the code and broken in the requirement at the same time.
+
+**Before it, `age-lock`** put the gatekeeper on the game page, and its by-hand
+round passed: the locked card, Connect wallet with the shortened
 account in the header, the real waiting steps, UNLOCKED · 18+ VERIFIED with
 **View record ↗** on the request anchor, the card locked again after a reload
 with no connection requested on load, and a declined proof showing its own
@@ -35,7 +76,8 @@ message with no Try again and leaving no audit anchor.
 that line was proven by test only. `handoff/concordium.md` has the figures and
 says plainly what was not captured.
 
-**What it is.** The 18+ lock on the shop card, replacing its coming-soon look;
+**What `age-lock` was.** The 18+ lock on the shop card, replacing its
+coming-soon look;
 an age-check area that expands **inside the service window** with the
 explanation, Connect wallet, the real waiting steps and the outcome; the
 connected account shortened 4 + 4 in the window's header; and the card turning
@@ -147,9 +189,10 @@ no extension, an extension too old, another wallet window open, an outage, and
 its keyboard pass. **Sampling a colour on this machine needs a
 Display-P3-to-sRGB conversion first** — raw, the pillar light reads #48de7e.
 
-**No decision in `openspec/config.yaml` is open.** The favicon is still
-unsettled and was never on that list — it is in `handoff/next.md`, and must not
-be invented. **"Finish round" is now decided too**: it belongs to the delivery
+**No decision in `openspec/config.yaml` is open.** The favicon, which was never
+on that list, **was settled on 2026-12-07** by `root-and-favicon` — asked rather
+than invented, and now under "Decided" with its reasoning in
+`handoff/decisions.md`. **"Finish round" is now decided too**: it belongs to the delivery
 panel, after the report has been read, because a finish hides the open card on
 the same tick and would take "Paid · report delivered" off the screen before a
 player could read it.

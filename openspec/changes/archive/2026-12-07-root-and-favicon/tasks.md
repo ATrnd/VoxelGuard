@@ -60,7 +60,7 @@ freehand.
       confirm the same import is permitted. Revert the probe edit. Verify: lint
       fails on the first and passes on the second, which is `game-scene`'s "the
       game page cannot reach the harness" scenario still holding.
-- [ ] 2.5 Check the harness still works at its new address by hand: open
+- [x] 2.5 Check the harness still works at its new address by hand: open
       `/dev.html` and see an empty page, then `/dev.html?dev-round` and play a
       round through the harness as before. Verify: the harness mounts, the page
       behind it is bare, and `web/src/dev/round-page.test.ts` passes untouched.
@@ -95,11 +95,11 @@ freehand.
       both documents assert the link is present and that neither document gained
       a stylesheet or a `.css` reference, so `game.html`'s old no-stylesheet
       guard still means what it meant.
-- [ ] 4.2 Confirm by hand that nothing asks for an address the pages never named:
+- [x] 4.2 Confirm by hand that nothing asks for an address the pages never named:
       open each page with the browser's network panel and check there is no
       request for `/favicon.ico` and no 404. Verify: the request list holds
       `favicon.svg` answered 200, and no icon 404 on either page.
-- [ ] 4.3 Judge the icon at its real size in a browser tab, at 16 px: both
+- [x] 4.3 Judge the icon at its real size in a browser tab, at 16 px: both
       pillars and the top beam separate, and the opening between the pillars
       still visible. Verify: `page-chrome`'s "Drawn small" scenario holds on
       screen. If it does not, thicken to whole voxel columns and re-run section
@@ -130,7 +130,7 @@ freehand.
       `dev-round-page`. Verify: `openspec validate --strict` passes on the
       change, and the modified requirements read in the main specs as they do in
       the deltas.
-- [ ] 5.4 Play one full by-hand round in a fresh `npm run dev`, from a cold
+- [x] 5.4 Play one full by-hand round in a fresh `npm run dev`, from a cold
       browser rather than a bookmark: `/` opens the game page with no filename
       typed and no redirect, `/?dev-round` still opens the game page and not the
       harness, `/dev.html?dev-round` opens the harness, and the icon is on both
@@ -141,6 +141,15 @@ freehand.
       what players receive" scenario requires. Verify: no part of the harness
       appears in `web/dist`; if a named `dev.html` input drags it in, drop that
       input from the production build and re-check.
+
+**Sections 2, 4 and 5 — by hand, 2026-12-07. Passed.** `/` opens the game page
+with the favicon in the tab; `/dev.html?dev-round` opens the harness and
+`/dev.html` alone is blank; `?dev-round` on `/` does nothing, which is the new
+`dev-round-page` scenario seen rather than argued; `favicon.svg` answered 200
+with no request for `/favicon.ico` on either page. The production preview served
+both pages on 5173, so the built pages share the one `WEB_ORIGIN`.
+
+Nothing spent: no payment, no anchor, no chain call, and no Anthropic request.
 
 ## Workflow follow-up
 
@@ -156,3 +165,32 @@ freehand.
 - The game page's wiring, lifted out so a test can construct it, stays deferred
   (`docs/handoff/next.md:325`). This change makes it slightly more valuable, not
   less: the swap is now guarded only by source-text tests.
+
+- **A spec can invent a visual as easily as code can, and this one did.** The
+  `page-chrome` delta asked the icon to show "both crossbeams" with "the gap
+  between the crossbeams" visible. The gate has neither: one top beam with
+  upturned tips, and an antenna above it
+  (`docs/visual-spec/03-torii-gate.md:56`). The requirement was written from an
+  idea of a torii rather than from this one, and it was unsatisfiable until it
+  was corrected against the brief. The rule about not inventing visuals was
+  being obeyed in the code and broken in the requirement at the same time.
+
+- **The gate is not a bare torii, and a 16 px frame cannot hold it.** It carries
+  a head, a visor and a 49-box glyph between the pillars; projected whole, the
+  opening fills in and the icon reads as a solid band over two legs. Keeping
+  only the pillars and the beam run is what makes it a gate at that size, and
+  the beam's upturned tips survive. The selection is one exported line,
+  `isGateStructure`, so it can be probed rather than trusted.
+
+- **Four guards have now failed on their own prose.** This change added two:
+  `index.html`'s chrome comment says the chrome must not be on `dev.html`, and
+  `vite.config.ts`'s comment says why Vite's 4173 is refused — a bare grep found
+  both words in the explanations. `pageMarkup` strips HTML comments for the same
+  reason `pageCode` strips TypeScript ones. Any new absence assertion over a
+  file this repo writes prose into should strip comments first, by default.
+
+- **`git checkout` over uncommitted work destroyed work a second time.** Probing
+  the preview-port guard before committing it reverted `vite.config.ts` to HEAD,
+  which did not yet have the `preview` block. It was rewritten from context and
+  the probes re-run from a commit, but the standing rule in `CLAUDE.md` exists
+  because of exactly this, and reading it is not the same as following it.

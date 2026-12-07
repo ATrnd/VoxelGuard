@@ -1,9 +1,17 @@
 # The next changes, in order
 
-**Nothing is active.** The most recent change is `age-lock`, archived on
-2026-12-07 as the **34th** after its by-hand round passed; `delivery-panel` was
-the **33rd**, the same day. `openspec/changes/` holds only `archive/`. Every
-section below is labelled with where it stands.
+**Nothing is active.** The most recent change is `root-and-favicon`, archived on
+2026-12-07 as the **35th** after its by-hand round passed: the game page took
+the root URL, the harness moved to a plain `dev.html` of its own behind the same
+`?dev-round` marker, and the tab got a torii gate generated from the gate's own
+box list. `age-lock` was the **34th** and `delivery-panel` the **33rd**, the
+same day. `openspec/changes/` holds only `archive/`. Every section below is
+labelled with where it stands.
+
+**Section 4 below is now closed** — both of its owed items were this change.
+What is left on this file is §3 `browser-reported-log`, which was only ever
+"before the real game page if time allows", and §5 and the order-persistence
+item, both deferred until after the submission.
 
 ## 0c. The age lock — **archived 2026-12-07**
 
@@ -228,11 +236,15 @@ out loud rather than discovering from a readout.
 an entry's source says — so the second writer adds a writer and changes no
 shape the anchors have already committed to.
 
-## 4. The real game page
+## 4. The real game page — **its page and build work archived 2026-12-07**
 
 The player-facing interface. **`handoff/obligations.md` has one item owed
 before it** — orders surviving a page reload, whose precondition
 `unique-order-refs` has met.
+
+**The page is now at the root URL and has its icon** — `root-and-favicon`,
+archived 2026-12-07. What a later round still needs from it is below, under the
+favicon's note: the icon is generated, not maintained.
 
 It arrives one brief at a time, and five have landed. **`game-scene`**
 (archived 2026-12-05) built the stage — renderer, background, camera, orbit
