@@ -17,10 +17,12 @@ and giving nothing away until a check has run. `game-torii`, `start-pose`,
 `delivery-panel` are all built, checked by hand and archived. **A whole round
 now plays end to end on the player-facing page**: the gate, a service, three
 robots, a verdict, a real payment, the bought report read and downloaded, and a
-finish. **`age-lock` is active: built and checked, and owed one by-hand
-round.**
+finish. **And the gatekeeper is reachable: a real wallet has unlocked the
+age-restricted card from the game page, by hand.** `age-lock`, `delivery-panel`,
+`agent-card-payment`, `agent-card`, `agents`, `service-window`, `start-pose` and
+`game-torii` are all built, checked by hand and archived. **Nothing is active.**
 
-## `age-lock` — built and checked, not archived (2026-12-07)
+## `age-lock` — built, checked by hand, archived 2026-12-07
 
 **The gatekeeper is reachable from the game page.** From
 `docs/visual-spec/11-age-lock.md`: the Age-restricted shop card carries an
@@ -31,9 +33,27 @@ steps appear with the blinking dot, and the server's pass turns the card green �
 **UNLOCKED · 18+ VERIFIED**, "Age proven · request recorded on chain", **View
 record ↗**, and the shop's own "Coming soon". `web` went from 1726 tests to
 **1926**; the repo holds **3161**. A new capability with **7 requirements**,
-four of `service-window`'s re-worded and one added to `wallet-connection`.
-**Nothing in it anchors, signs, pays or reaches the chain**; the by-hand round
-is owed and spends about **13.3 CCD over three anchors**.
+four of `service-window`'s re-worded and one added to `wallet-connection` — the
+**34th** archived change. **No automated test anchors, signs, pays or reaches
+the chain**; the by-hand round is the only thing in it that spent.
+
+**Its by-hand round passed, and it found no bugs.** The locked card with the
+amber 18+ pill and the other two tiles still coming soon; the area expanding
+inside the window; Connect wallet and the account shortened 4 + 4 in the header;
+the real steps in order, including the chain's several seconds named as the
+chain's; **UNLOCKED · 18+ VERIFIED** with **View record ↗** opening the request
+anchor; the card locked again after a reload with **no connection requested on
+load**; and a declined proof showing its own message, offering no Try again, and
+leaving **no audit anchor** after its request anchor.
+
+**It settled the check owed since `age-anchor-visibility` on 2026-12-05.** The
+server's `age audit anchor registered` line was seen beside **two real audit
+anchors** — `105055b4…3b5` and `b1179716…678`, from two passed checks in one
+session. That line had been proven by test only, because an age check that
+anchors costs CCD and `age-anchor-visibility` spent nothing.
+`handoff/concordium.md` has the transactions and says plainly what was not
+captured: the three request anchors of the round were not recorded, so the fee
+total is estimated at about 22 CCD rather than measured.
 
 **The flow it was told to reuse could not be reached, and that was section 1.**
 The five waits, the cancellable set, the spend ladder and the whole sequence
@@ -103,12 +123,14 @@ comments now. And the page's no-state-named-here assertion failed on
 that word, legitimately, and the test says why and asserts the boolean it passes
 on instead.
 
-**What is owed.** The by-hand round, and within it four of decision 5's
-messages that a working machine will not produce — no extension, an extension
-too old, another wallet window open, and an outage. **The server's `failed`
-outcome is not reachable by hand at all**, because the wallet pre-filters a
-request its holder cannot meet; `handoff/obligations.md` has carried that gap
-since `age-proof-browser` and this change does not close it.
+**Five checks stay owed at the video run**, each because a working machine will
+not produce the state: no extension, an extension too old, another wallet window
+already open, an outage — and the keyboard pass, which is held by test but whose
+focus ring nobody has seen against the card. **The server's `failed` outcome is
+owed differently: it is not reachable by hand at all**, because the wallet
+pre-filters a request its holder cannot meet. `handoff/obligations.md` has
+carried that gap since `age-proof-browser`, this change does not close it, and
+what it adds is the sentence a player would read if it ever happened.
 
 ## `delivery-panel` — built, checked by hand, archived 2026-12-07
 
@@ -234,9 +256,7 @@ session after Finish round, the couldn't-load state, the narrow layout under
 
 ## Capabilities
 
-**27 capabilities, 383 requirements in `openspec/specs/`, and `age-lock` makes
-28 and 391 once it is archived** — 7 of its own and one added to
-`wallet-connection`. Each one's requirements live in
+**28 capabilities, 391 requirements.** Each one's requirements live in
 `openspec/specs/<name>/spec.md` — read those, not a summary of them.
 
 | capability           | reqs | what it owns                                                  |
@@ -266,7 +286,8 @@ session after Finish round, the couldn't-load state, the narrow layout under
 | `delivery`           | 4    | opaque reference, view and download                           |
 | `trust-anchor`       | 15   | the record's head on chain, where its holder cannot edit      |
 | `round-steps`        | 4    | the six-step journey                                          |
-| `wallet-connection`  | 7    | asking a real wallet; five ways it says no, none an age       |
+| `wallet-connection`  | 8    | asking a real wallet; five ways it says no, none an age       |
+| `age-lock`           | 7    | the 18+ lock on the shop card, and the check behind it        |
 
 ## Tests
 
@@ -850,8 +871,13 @@ findings and one refusal.
 
 ## Archived changes
 
-**32 archived**, in `openspec/changes/archive/` — the dated directories there
+**34 archived**, in `openspec/changes/archive/` — the dated directories there
 are the record of what was built and why. The most recent is
+`2026-12-07-age-lock`, which put the gatekeeper on the game page: a real
+wallet's proof unlocked the age-restricted card by hand, and the server's
+audit-anchor line was finally seen beside two real anchors. Before it, the same
+day, `2026-12-07-delivery-panel`, which put the bought report on screen and gave
+the page its first control that may end a round. Before them,
 `2026-12-06-agent-card-payment`, which made Pay move real money from the
 player-facing page and had the report delivered after it. Before it, the same
 day, `2026-12-06-agent-card`, which put a panel beside a selected robot and made
@@ -908,12 +934,14 @@ would have let the next attempt pay twice.
 
 ## Where to look for the active change
 
-**Nothing is active.** `agent-card-payment`, `agent-card`, `agents` and
-`service-window` were archived on 2026-12-06; `start-pose`, `game-torii`,
-`game-grid`, `game-scene` and `age-anchor-visibility` on 2026-12-05;
-`age-proof-browser` and `age-proof-body-limit` on 2026-12-04.
-`handoff/next.md` has what comes next, in order — **the page's own wiring,
-lifted out so a test can construct it**.
+**Nothing is active.** `age-lock` and `delivery-panel` were archived on
+2026-12-07; `agent-card-payment`, `agent-card`, `agents` and `service-window` on
+2026-12-06; `start-pose`, `game-torii`, `game-grid`, `game-scene` and
+`age-anchor-visibility` on 2026-12-05; `age-proof-browser` and
+`age-proof-body-limit` on 2026-12-04. `handoff/next.md` has what comes next —
+and both of the things still on it, **the page's own wiring lifted out so a test
+can construct it** and **orders surviving a reload**, are deferred until after
+the submission.
 
 **An audit anchor is now findable, and finding one cost nothing.**
 `age-anchor-visibility` labelled the success line so a watching operator sees

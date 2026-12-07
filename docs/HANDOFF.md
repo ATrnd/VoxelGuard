@@ -16,17 +16,24 @@ round ends the round, the first control on this page that may.** A whole round
 has now been played end to end on the player-facing page, by hand. **And the
 gatekeeper is now reachable from the page too**: the Age-restricted shop card
 carries an 18+ lock, the wallet connects inside it, and the server's yes turns
-the card green — built and checked by test, and **owed one by-hand round**.
-28 capabilities, 391 reqs, 3161 tests.
+the card green — **and a real wallet has now unlocked it from the game page, by
+hand.** 28 capabilities, 391 reqs, 3161 tests.
 
 ## The active change
 
-**`age-lock`, built and checked, not archived.** Every one of its 18 tasks is
-done except the by-hand round, which **spends about 13.3 CCD over three anchors**
-and was not taken because the run that built it was instructed to spend nothing.
-`docs/visual-spec/11-age-lock.md`'s "How to check the rebuild" was rewritten to
-match what was built and is the checklist; `openspec/changes/age-lock/tasks.md`
-has five findings worth carrying.
+**None.** `age-lock` was built, checked by hand and archived on 2026-12-07 as
+the **34th** archived change — the second of the day, after `delivery-panel`.
+**Its by-hand round passed**: the locked card, Connect wallet with the shortened
+account in the header, the real waiting steps, UNLOCKED · 18+ VERIFIED with
+**View record ↗** on the request anchor, the card locked again after a reload
+with no connection requested on load, and a declined proof showing its own
+message with no Try again and leaving no audit anchor.
+
+**It settled the check owed since `age-anchor-visibility`.** The server's
+`age audit anchor registered` line was seen beside **two real audit anchors** —
+`105055b4…3b5` and `b1179716…678`, two passed checks in one session. Until today
+that line was proven by test only. `handoff/concordium.md` has the figures and
+says plainly what was not captured.
 
 **What it is.** The 18+ lock on the shop card, replacing its coming-soon look;
 an age-check area that expands **inside the service window** with the
@@ -128,13 +135,17 @@ a second paid round. All five are held by test. **`/pay` never answers
 `unknown`**, so the unsure row is reachable only from Check again on a payment
 the server can no longer read — worth knowing before anybody tries to force it.
 
-**Fifteen by-hand checks are owed at the video run in total**, listed in
-`handoff/obligations.md`: the gate's front and side views, the grid's rim from
-straight above at distance 400, a line pixel reading about #296348, the service
-window's hover, Tab ring, closing routes and narrow layout, the card's edge
-placement, keyboard pass and fee-balance reading, and the five payment states
-above. **Sampling a colour on this machine needs a Display-P3-to-sRGB
-conversion first** — raw, the pillar light reads #48de7e.
+**The by-hand checks owed at the video run are listed in
+`handoff/obligations.md`**, which is the authority — the counts this file used
+to carry disagreed with it and are not repeated. They are, by change: the gate's
+front and side views, the grid's rim from straight above at distance 400 and a
+line pixel reading about #296348; the service window's hover, Tab ring, closing
+routes and narrow layout; the card's edge placement, keyboard pass and
+fee-balance reading; the five payment states above; the delivery panel's
+couldn't-load state, narrow layout and Tab order; and **the age lock's five** —
+no extension, an extension too old, another wallet window open, an outage, and
+its keyboard pass. **Sampling a colour on this machine needs a
+Display-P3-to-sRGB conversion first** — raw, the pillar light reads #48de7e.
 
 **No decision in `openspec/config.yaml` is open.** The favicon is still
 unsettled and was never on that list — it is in `handoff/next.md`, and must not

@@ -2,26 +2,46 @@
 
 ## Owed work, not yet scheduled
 
-- **`age-lock`'s by-hand round has not been taken, and it is the only part of
-  the change that is not done.** Built and checked on 2026-12-07; the run that
-  built it was instructed to spend nothing, and this round **spends about 13.3
-  CCD over three anchors** — step 3 of `docs/visual-spec/11-age-lock.md`'s "How
-  to check the rebuild" writes a request anchor and an audit anchor, and step 5
-  writes one more request anchor. Steps 1, 2, 4 and 6 are free.
+- **Settled: `age-lock`'s by-hand round passed on 2026-12-07, and five of its
+  checks are owed at the video run.** What passed: the locked card with its
+  amber 18+ pill and the other two tiles still coming soon; Connect wallet, with
+  the account shortened 4 + 4 in the window's header; the real waiting steps;
+  **UNLOCKED · 18+ VERIFIED** with **View record ↗** opening the request anchor;
+  the card locked again after a reload with **no connection requested on load**;
+  and a declined proof showing its own message, offering no Try again, and
+  leaving **no audit anchor** after its request anchor. **It found no bugs.**
 
-  **Five things in it are owed at the video run rather than at that round**,
-  each because a working machine will not produce the state: no extension, an
-  extension too old, another wallet window already open, an outage — and the
-  server's **`failed` outcome**, which is **not reachable by hand at all**. The
-  gap below, "The server's `failed` verdict on an age proof has never met a real
-  proof", is why: the wallet pre-filters a request its holder cannot meet, so no
-  proof is ever produced to be refused. `age-lock` does not close that and does
-  not pretend to; what it adds is the message a player would read if it ever
-  happened, held by test.
+  **It settled the check this file had carried since `age-anchor-visibility`.**
+  The server's `[voxel-guard/server] age audit anchor registered: …` line was
+  seen beside **two real audit anchors** — `105055b4…3b5` and `b1179716…678`,
+  from two passed checks in one session. That line was proven by test only
+  before today, because an age check that anchors costs CCD and
+  `age-anchor-visibility` spent nothing. `handoff/concordium.md` has the
+  transactions, and says plainly that the round's three **request** anchors were
+  not recorded, so its ~22 CCD is an estimate rather than a reading.
 
-  **One thing in it is owed from further back**: the server's labelled line,
-  `[voxel-guard/server] age audit anchor registered: …`, has never been seen
-  beside a real audit anchor. Step 6 is where it finally is.
+  **Five checks stay owed at the video run**, each because a working machine
+  will not produce the state on request:
+
+  1. **No extension** — needs the extension disabled or removed, which also
+     ends the session's connection.
+  2. **An extension too old to answer** — needs a build without
+     `requestVerifiablePresentationV1`.
+  3. **Another wallet window already open** — needs a second prompt racing the
+     first; reachable by leaving a window open and pressing Prove, but it is a
+     timing exercise rather than a step.
+  4. **An outage** — needs the server, the node or an anchor to fail mid-check.
+  5. **The keyboard pass** — Tab through the open window with the area showing
+     controls: the four cards in reading order, the area's controls immediately
+     after the shop card, then close. Every step is held by test; what no test
+     gives is whether the ring is visible against the card.
+
+  **And the server's `failed` outcome stays owed as a gap rather than as a
+  check.** It is **not reachable by hand at all**: the wallet pre-filters a
+  request its holder cannot meet, so no proof is ever produced to be refused.
+  See "The server's `failed` verdict on an age proof has never met a real proof"
+  below, which `age-lock` does not close and does not pretend to — what it adds
+  is the sentence a player would read if it ever happened, held by test.
 
 - **The audit anchor's transaction is now deliberately never sent to a
   browser.** Decided 2026-12-07 with `age-lock`, and it closes a question rather
@@ -207,12 +227,15 @@
   `createAgeAnchoring`'s parts for no findability the label does not already
   give. Worth revisiting only if a real operator still misses the labelled line.
 
-  **What is still owed: nobody has seen that line beside a real audit anchor.**
-  Its exact text is held by test and the real-chain path runs the identical
-  code, but an age check that actually anchors costs ~8.85 CCD, and this change
-  spent nothing. **It will be observed during the video recording**, which
-  includes a real pass anyway. Until then this one line is proven by test and
-  not by hand.
+  **Settled on 2026-12-07: the line has now been seen beside two real audit
+  anchors.** `age-lock`'s by-hand round put two passed age checks through the
+  game page and the operator watched it arrive for each —
+  `105055b4…3b5` and `b1179716…678`. It was proven by test only until then,
+  because an age check that actually anchors costs ~8.85 CCD and
+  `age-anchor-visibility` spent nothing. What it was for held up: the line is
+  findable in scrollback, it names the record its anchor covers, and it arrives
+  after the page has already said passed. `handoff/concordium.md` has the
+  figures.
 
 - **Four of the scene's five deferred by-hand checks are now cleared; one is
   not.** `game-scene` was checked by hand on 2026-12-05 and passed: flat

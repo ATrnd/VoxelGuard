@@ -1,11 +1,11 @@
 # The next changes, in order
 
-**`age-lock` is active**: built and checked on 2026-12-07, **not archived**, and
-owed one by-hand round that spends about 13.3 CCD over three anchors. Before it,
-`delivery-panel` was archived the same day as the **33rd**. Every section below
-is labelled with where it stands.
+**Nothing is active.** The most recent change is `age-lock`, archived on
+2026-12-07 as the **34th** after its by-hand round passed; `delivery-panel` was
+the **33rd**, the same day. `openspec/changes/` holds only `archive/`. Every
+section below is labelled with where it stands.
 
-## 0c. The age lock — **built and checked 2026-12-07, not archived**
+## 0c. The age lock — **archived 2026-12-07**
 
 `age-lock`, from `docs/visual-spec/11-age-lock.md`: the 18+ lock on the
 Age-restricted shop card, the age-check area that expands inside the service
@@ -27,11 +27,18 @@ link is the **request** anchor's and the card says so; and decision 5 gained a
 seventh message for the server's `failed` outcome, with no Try again.
 `handoff/status.md` has both in full.
 
-**What is left is the by-hand round**, and `11-age-lock.md`'s "How to check the
-rebuild" was rewritten to match what was built: steps 1, 2, 4 and 6 are free,
-step 3 writes both anchors and step 5 writes one more. It is also where the
-server's **labelled audit-anchor line** finally gets seen beside a real audit
-anchor, owed since `age-anchor-visibility`.
+**Its by-hand round passed and found no bugs.** The locked card, Connect wallet
+with the account shortened in the header, the real steps, UNLOCKED · 18+
+VERIFIED with **View record ↗** on the request anchor, the relock on reload with
+no connection requested on load, and a declined proof with its own message, no
+Try again and no audit anchor after it. **It settled the check owed since
+`age-anchor-visibility`**: the server's `age audit anchor registered` line was
+seen beside two real audit anchors, `105055b4…3b5` and `b1179716…678`.
+
+**Five checks stay owed at the video run** — no extension, an extension too old,
+another wallet window open, an outage, and the keyboard pass — and the server's
+`failed` outcome stays owed as a gap rather than a check, because the wallet
+pre-filters a request its holder cannot meet.
 
 ## 0. The payment wiring — **archived 2026-12-06**
 
@@ -157,11 +164,12 @@ verification".
    after this was written: `handoff/status.md` and `handoff/concordium.md` are
    the figures to trust.
 
-3. **`age-lock`** — **built and checked 2026-12-07, not archived.** The third
-   part, and the one the MVP's "age verification as a real unlock" was waiting
-   for: the check is reachable from the game page at last. See §0c above. What
-   it does **not** do is gate a real shop — there is none, and the card says
-   "Coming soon" behind the lock, which is the decision of 2026-12-05.
+3. **`age-lock`** — **archived 2026-12-07, its by-hand round complete.** The
+   third part, and the one the MVP's "age verification as a real unlock" was
+   waiting for: the check is reachable from the game page, and a real wallet has
+   unlocked it. See §0c above. What it does **not** do is gate a real shop —
+   there is none, and the card says "Coming soon" behind the lock, which is the
+   decision of 2026-12-05.
 
 The split falls where the work stops being provable without a wallet.
 Everything in the first change is probed in the failing direction with no chain

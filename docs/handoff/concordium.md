@@ -178,6 +178,53 @@ browser forgets an order. `handoff/obligations.md` carries the fix; it is
 deferred until after the submission, and anybody taking another by-hand round
 before then should expect to pay once per reload.
 
+## The age lock's by-hand round (2026-12-07)
+
+**The age check is reachable from the game page, and it passed.** `age-lock`'s
+by-hand round settled the whole of `docs/visual-spec/11-age-lock.md`'s check
+list: the locked card, Connect wallet with the account shortened 4 + 4 in the
+window's header, the real waiting steps, **UNLOCKED · 18+ VERIFIED** with **View
+record ↗** opening the **request** anchor, the card locked again after a reload
+with no connection requested on load, and a declined proof showing its own
+message with no Try again and leaving **no audit anchor** after its request
+anchor.
+
+**Two passed checks this session, and their audit anchors were seen as they were
+written.** The operator watched the server's own line —
+`[voxel-guard/server] age audit anchor registered: transaction <tx> carries
+audit record <hash>` — beside each of them:
+
+| what                        | transaction    |
+| --------------------------- | -------------- |
+| `CCDVAA`, the first pass's  | `105055b4…3b5` |
+| `CCDVAA`, the second pass's | `b1179716…678` |
+
+**That settles the check owed since `age-anchor-visibility` on 2026-12-05.**
+Until today that line was proven by test only; `docs/handoff/obligations.md`
+carried "nobody has seen that labelled line beside a real audit anchor" and it
+no longer does. The line is findable in scrollback, says which record the anchor
+covers, and arrives after the page has already said passed — which is the whole
+reason it was labelled.
+
+**What was not captured, and so is not claimed.** The two transactions above are
+as the operator reported them, shortened. The **request** anchors that preceded
+each pass, and the one the declined check wrote, were not recorded — so this
+round's anchor count is five by construction (three `CCDVRA`, two `CCDVAA`) but
+only two of the five are named here, and **the fee total was not measured**. At
+~4.43 CCD per anchor it is about 22 CCD; that is the estimate from
+2026-12-04's nine measured anchors and not a reading taken today. The whole
+hashes are in the server's own index, `server/.age-anchors.jsonl`, and any of
+them can be read back for nothing:
+
+```
+npm run preflight:anchor --workspace @voxel-guard/server -- <transaction>
+```
+
+**Still owed from this round**, and recorded in `handoff/obligations.md`: no
+extension, an extension too old, another wallet window already open, an outage,
+and the keyboard pass — plus the server's **`failed`** outcome, which is not
+reachable by hand at all, for the reason the §4.3 section below gives.
+
 ## Age verification (researched 2026-12-03)
 
 Every fact below was read from the current docs or from the installed package,

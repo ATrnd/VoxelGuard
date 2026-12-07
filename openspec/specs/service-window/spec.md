@@ -71,7 +71,8 @@ at once.
 
 The window SHALL show the title, subline and four cards in a two-by-two grid with the content,
 order, sizes and colours in `docs/visual-spec/03b-service-window.md`, the Market data report
-available and the other three coming soon.
+available, the Age-restricted shop carrying the 18+ lock `age-lock` describes, and the other two
+coming soon.
 
 #### Scenario: Card content
 
@@ -97,11 +98,13 @@ available and the other three coming soon.
 - **THEN** the window shrinks to fit, the grid stays two by two, and a long last item in a facts row
   is cut with an ellipsis, as in `03b-window-narrow.png`
 - **AND** at 760 pixels wide or less the cards stack in one column
+- **AND** the age-check area, when it is open, stacks with the card it belongs to
 
 #### Scenario: Taller than the space
 
 - **WHEN** the window's content is taller than the screen minus the kept-free bottom area
 - **THEN** the window scrolls inside itself
+- **AND** this still holds with the age-check area open, which is what makes it taller
 
 ### Requirement: Figures from the service data
 
@@ -133,23 +136,32 @@ number with it.
 ### Requirement: Choosing a service
 
 Activating the available card SHALL close the window at once and report "service chosen" with that
-service's id.
+service's id. This SHALL hold in every state of the age check, which SHALL never block, disable or
+delay the available card.
 
 #### Scenario: Pick the available service
 
 - **WHEN** the player clicks the Market data report card, or presses Enter or Space on it
 - **THEN** the window and dim disappear and "service chosen" is reported once with its id
 
+#### Scenario: Pick it while an age check is running
+
+- **WHEN** the age-check area is open in any state, including while the flow is waiting on the chain
+  or the wallet
+- **THEN** the Market data report can still be chosen, and choosing it closes the window and reports
+  its id exactly as before
+
 ### Requirement: Coming-soon cards
 
 Services that aren't available SHALL look muted with an amber border and an amber "Coming soon"
 pill, stay focusable, be marked as disabled for assistive technology, and on activation keep the
-window open and report that the service is not available yet.
+window open and report that the service is not available yet. The Age-restricted shop SHALL NOT be
+drawn this way: it carries the 18+ lock instead, and everything about it belongs to `age-lock`.
 
 #### Scenario: Muted look
 
 - **WHEN** the window is open
-- **THEN** the three coming-soon cards show grey icon tiles, faded name and description, an amber
+- **THEN** the two coming-soon cards show grey icon tiles, faded name and description, an amber
   outline and an amber "COMING SOON" pill at the bottom left, with their note at the bottom right
 
 #### Scenario: Hover on a coming-soon card
@@ -167,11 +179,14 @@ window open and report that the service is not available yet.
 - **WHEN** the window is open
 - **THEN** the age-restricted shop card shows an ID card with a small padlock as its icon and says
   it unlocks with the gatekeeper
+- **AND** it is not muted and is not reported as not available, because it is locked rather than
+  coming soon, and activating it opens the age check
 
 ### Requirement: Keyboard use
 
-The window SHALL be fully usable from the keyboard: Tab and Shift+Tab cycle through the close button
-and the four cards without leaving the window, Enter or Space activates, and Esc closes.
+The window SHALL be fully usable from the keyboard: Tab and Shift+Tab cycle through the close button,
+the four cards and whatever controls the age-check area is showing, without leaving the window, Enter
+or Space activates, and Esc closes.
 
 #### Scenario: Tab cycling
 
@@ -189,3 +204,9 @@ and the four cards without leaving the window, Enter or Space activates, and Esc
 
 - **WHEN** the window closes
 - **THEN** focus returns to where it was before the window opened
+
+#### Scenario: The age-check area joins the ring
+
+- **WHEN** the age-check area is open and showing controls
+- **THEN** those controls are in the ring, in document order after the card they belong to, and a
+  state showing no controls adds nothing to it
