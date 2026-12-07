@@ -148,18 +148,54 @@ or a failure.
 - Connect is never requested outside the age check; page load requests nothing.
 - Market data report stays choosable in every age-lock state.
 
-## How to check the rebuild (by hand) — spends testnet CCD for the two anchors
+## How to check the rebuild (by hand) — rewritten 2026-12-07 to match what was built
 
-Before: Chrome with Concordium Wallet for Web, a testnet account with an identity that is over 18; the server
-running; the server's anchor account funded with CCD (the two anchors cost about 4.43 CCD each).
+**Before.** Chrome with Concordium Wallet for Web, connected to **testnet** in the extension's Network Settings,
+holding an identity whose date of birth is over 18. The server, the agent and the web dev server running on their
+usual ports. `WEB_ORIGIN` must be **the origin the browser actually uses** — `http://localhost:5173` and
+`http://127.0.0.1:5173` are not interchangeable, and a mismatch reads as a check that could not be completed rather
+than as a configuration error. `AGE_MINIMUM_YEARS` at 18 and `AGE_IDENTITY_PROVIDERS` set; the facilitator account
+funded with CCD. **Read the facilitator's CCD before and after.**
 
-1. Open the service window: the shop card shows the 18+ badge; Market data report still works.
-2. Prove I'm 18+ → the explanation → Connect wallet → approve in the extension: the header shows the shortened
-   account.
-3. ⚠️ This step spends CCD: Prove I'm 18+ → the real steps appear in order → approve the proof in the wallet →
-   UNLOCKED · 18+ VERIFIED, View proof ↗ opens the audit anchor on ccdexplorer.io testnet.
-4. Reload: the card is locked again and no connection is requested on load.
-5. Decline the proof in the wallet once: the declined message, card still locked, nothing spent beyond the request
-   anchor.
+Steps 1, 2, 4 and 6 **spend nothing**. Step 3 and step 5 each write one request anchor, and only step 3 writes an
+audit anchor as well.
 
-Owed for the video run unless easy now: no extension, too old, another wallet window open, unavailable.
+1. **The locked card — free.** Open the gate, then the service window. The shop card shows the amber **18+** pill,
+   "Age-restricted shop" and **Prove I'm 18+**, and is **not** muted: no COMING SOON pill on it. The other two
+   coming-soon cards are unchanged, and pressing one still says it is not available. Market data report still reads
+   "from 0.25 EUDemo · Instant · 3 agents available".
+2. **Explaining, and connecting — free.** Press the shop card: the area expands **inside the window**, with decision
+   3's explanation and **Connect wallet** / **Not now**. No new panel opens. Press Connect wallet and approve in the
+   extension: the header shows the account shortened to **4 + 4** (`4JPY…rCsG` for the usual player), and the card
+   now offers **Prove I'm 18+**. Press **Not now** and the card collapses to locked; nothing has been spent.
+3. **⚠️ THIS STEP SPENDS CCD — about 8.9 over two anchors.** Press Prove I'm 18+. The real steps appear in order with
+   the blinking dot: "Getting ready…", then "Recording the request on chain… this takes several seconds." (that wait
+   is the chain's, about 7 s), then "Approve the request in your wallet…". Approve the proof in the extension — it
+   shows a **date-of-birth range only**, no birthdate and no other attribute — then "Checking your proof…" and the
+   card turns green: **UNLOCKED · 18+ VERIFIED**, "Age proven · request recorded on chain", the transaction shortened
+   6 + 4 with **View record ↗**, and the shop's own "Coming soon". Open the link: it is the **`CCDVRA` request
+   anchor** on ccdexplorer.io testnet — not the audit anchor, which no browser is given. Market data report is still
+   choosable throughout.
+4. **The reload — free.** Reload the page. The card is **locked** again, the badge is gone, and no connection is
+   requested on load (the extension shows no prompt and the console no wallet call).
+5. **⚠️ THIS STEP SPENDS ONE ANCHOR — about 4.43.** Prove I'm 18+ again and **decline** the proof in the wallet. The
+   card reads "Your wallet didn't share a proof, so the shop stays locked. Nothing was shared.", offers **Not now**
+   and **no Try again**, and stays locked. The request anchor was already written and cannot be undone; no audit
+   anchor follows it, which is what a check that did not pass looks like from the chain alone.
+6. **The operator's line, and the keyboard — free.** In the server's output, find
+   `[voxel-guard/server] age audit anchor registered: transaction <tx> carries audit record <hash>` beside step 3's
+   pass — **the first time anybody will have seen that line beside a real audit anchor**, owed since
+   `age-anchor-visibility`. Then Tab through the open window: the four cards in reading order, the area's controls
+   immediately after the shop card, then the close button. Esc closes the window.
+
+**Owed at the video run, because a working machine will not produce them.** Each is held by test and each needs a
+state that cannot be forced on request:
+
+- **no extension** — needs the extension disabled or removed, which also ends the session's connection.
+- **extension too old** — needs a build without `requestVerifiablePresentationV1`.
+- **another wallet window open** — needs a second prompt racing the first; reachable by leaving a wallet window open
+  and pressing Prove, but it is a timing exercise rather than a step.
+- **unavailable** — needs the server, the node or an anchor to fail mid-check.
+- **the proof judged and refused** — the server's `failed` outcome. **Not reachable at all by hand**: the wallet
+  pre-filters a request its holder cannot meet, so no proof is ever produced to be refused.
+  `docs/handoff/obligations.md` carries this as a named gap and the cheapest way left to close it.

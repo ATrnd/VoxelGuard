@@ -17,7 +17,98 @@ and giving nothing away until a check has run. `game-torii`, `start-pose`,
 `delivery-panel` are all built, checked by hand and archived. **A whole round
 now plays end to end on the player-facing page**: the gate, a service, three
 robots, a verdict, a real payment, the bought report read and downloaded, and a
-finish. **Nothing is active.**
+finish. **`age-lock` is active: built and checked, and owed one by-hand
+round.**
+
+## `age-lock` — built and checked, not archived (2026-12-07)
+
+**The gatekeeper is reachable from the game page.** From
+`docs/visual-spec/11-age-lock.md`: the Age-restricted shop card carries an
+amber **18+** pill instead of a coming-soon one, pressing it expands an
+age-check area **inside the service window**, Connect wallet asks the extension
+and the header then shows the account shortened **4 + 4**, the real waiting
+steps appear with the blinking dot, and the server's pass turns the card green —
+**UNLOCKED · 18+ VERIFIED**, "Age proven · request recorded on chain", **View
+record ↗**, and the shop's own "Coming soon". `web` went from 1726 tests to
+**1926**; the repo holds **3161**. A new capability with **7 requirements**,
+four of `service-window`'s re-worded and one added to `wallet-connection`.
+**Nothing in it anchors, signs, pays or reaches the chain**; the by-hand round
+is owed and spends about **13.3 CCD over three anchors**.
+
+**The flow it was told to reuse could not be reached, and that was section 1.**
+The five waits, the cancellable set, the spend ladder and the whole sequence
+lived in `web/src/dev/age-panel.ts`. `eslint.config.mjs` gives a non-dev entry
+file `game`, `services`, `assets`, `shared`, `scene` and `ui` and never `dev` —
+so `game-page.ts` could not have called it, and copying it would have given the
+player steps no by-hand round has ever run. It is
+`web/src/services/age-flow.ts` now, unchanged in behaviour, and the harness is
+its view: every one of the harness's own sentences is byte-identical and its
+tests still hold them.
+
+**A stop carries a cause, because two views word the same stop differently.**
+`wallet-connection` requires that a wallet's own message is never passed on and
+that the words shown are the caller's — and there are two callers now. So
+`AgeStopCause` is a value with thirteen members, the harness maps it to the
+operator's words and the card to the brief's, and neither branches on prose.
+
+**`ui` may not import `services`, so the vocabulary lives in `shared`.** The
+brief needs the card to show the flow's **real** steps and to map its **real**
+answers; neither is possible if the two layers cannot name the same things.
+`web/src/shared/age-answer.ts` holds the five waits, the thirteen causes, the
+spend ladder and a flattened `AgeAnswer`. `answerOf` stays beside the flow,
+because `shared` may not import `@voxel-guard/shared-types` either and reading
+an `AgeOutcome` is exactly what it does. The projection is mechanical and
+decides nothing; every decision is `ageLockView`, a pure function over one
+snapshot, tested without a browser.
+
+**The audit anchor's transaction can never reach a browser, and now never
+will.** Decision 6 asked for it behind the link. The only transaction the
+browser is given is `AgeOutcome.anchorTransaction` — the **request** anchor, the
+`CCDVRA` written before the wallet saw the request. The audit anchor's `CCDVAA`
+is named in one local variable in `server/src/age-anchoring.ts:126-131` and
+reaches only its own log line and `server/.age-anchors.jsonl`; no route serves
+it, and `age-anchor-visibility` rejected adding it to `AgeOutcome` or to a
+trust-log entry because the same compile-time proofs fix those field lists.
+**Decided 2026-12-07**: the card reads "Age proven · request recorded on chain"
+with **View record ↗**, and a scenario asserts the words audit anchor appear
+nowhere on it.
+
+**Decision 5 had six messages and needed seven.** None of them covered the
+server's `failed` outcome — a proof that **was** shared and did not hold.
+"Your wallet didn't share a proof" is false of it, "nothing was decided" is
+false of it, and decision 5 forbids showing anything as "failed". The brief
+carries the seventh row now: "The proof your wallet shared didn't pass the 18+
+check, so the shop stays locked. It held no birthdate or other detail." **No Try
+again** — the same proof will not read differently and a session is judged once.
+
+**The badge needed a value the wallet port was throwing away.** `connected()`
+called `getMostRecentlySelectedAccount` and reduced the answer to a boolean, so
+nothing could name the account the badge shows. `account()` keeps it and
+`connected()` is that answer compared against null, so the two cannot disagree
+about one wallet. It prompts nobody, an address is public and the player's own,
+and `wallet-connection` gained the requirement rather than the port gaining it
+quietly.
+
+**Three claims the lock is built around, each its own test.** An outage never
+reaches a refusal's message, and no refusal reaches the outage's. The word
+failed appears on no card, in any state. And the page shows unlocked **only**
+for the server's pass — a gate that answers `locked` after one does not unlock,
+because `age-gate` says an unlock is earned and never claimed.
+
+**Two guards failed on their own prose, which is now four times.** The colour
+sweep read `age-lock.css`'s doc comment, which names two colour syntaxes as an
+example, and reported one of them as an invented colour — it strips block
+comments now. And the page's no-state-named-here assertion failed on
+`'unlocked'`, which is also the server's own `GateState`: the page does compare
+that word, legitimately, and the test says why and asserts the boolean it passes
+on instead.
+
+**What is owed.** The by-hand round, and within it four of decision 5's
+messages that a working machine will not produce — no extension, an extension
+too old, another wallet window open, and an outage. **The server's `failed`
+outcome is not reachable by hand at all**, because the wallet pre-filters a
+request its holder cannot meet; `handoff/obligations.md` has carried that gap
+since `age-proof-browser` and this change does not close it.
 
 ## `delivery-panel` — built, checked by hand, archived 2026-12-07
 
@@ -143,7 +234,9 @@ session after Finish round, the couldn't-load state, the narrow layout under
 
 ## Capabilities
 
-**27 capabilities, 383 requirements.** Each one's requirements live in
+**27 capabilities, 383 requirements in `openspec/specs/`, and `age-lock` makes
+28 and 391 once it is archived** — 7 of its own and one added to
+`wallet-connection`. Each one's requirements live in
 `openspec/specs/<name>/spec.md` — read those, not a summary of them.
 
 | capability           | reqs | what it owns                                                  |
@@ -177,7 +270,7 @@ session after Finish round, the couldn't-load state, the narrow layout under
 
 ## Tests
 
-**2961** (1726 web, 939 server, 276 agent, 20 registry), plus 11 read-only live
+**3161** (1926 web, 939 server, 276 agent, 20 registry), plus 11 read-only live
 checks run by hand per workspace (`npm run test:network --workspace …`,
 excluded from `npm run check`) and **2 that spend real EUDemo**, gated again
 behind `VG_ALLOW_LIVE_PAYMENT=yes`. The agent's live checks sit behind that

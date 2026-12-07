@@ -63,6 +63,10 @@ function providerThat(options: {
   readonly offersV1?: boolean;
   readonly answers?: 'proof' | 'declined' | 'throws' | 'hangs' | 'nonsense' | 'prompt-open';
   readonly connects?: 'yes' | 'declined' | 'prompt-open';
+  /** The already-selected account. Absent means the site has never connected. */
+  readonly selected?: string;
+  /** The wallet throws when asked which account it has. */
+  readonly selectedThrows?: boolean;
 }): WalletApi & { readonly asked: () => number } {
   let asked = 0;
   const api: Partial<WalletApi> & { asked: () => number } = { asked: () => asked };
@@ -77,6 +81,19 @@ function providerThat(options: {
    */
   const promptOpen = (): Promise<never> =>
     Promise.reject(new Error('Another prompt is already open'));
+
+  /**
+   * What the extension already has selected, if anything.
+   *
+   * **Deliberately not counted in `asked`**: this call shows no prompt, which
+   * is the whole reason the port may make it before anybody has pressed
+   * anything — so counting it would make the "nothing was asked of the player"
+   * assertions mean the opposite of what they say.
+   */
+  api.getMostRecentlySelectedAccount = (): Promise<string | undefined> =>
+    options.selectedThrows === true
+      ? Promise.reject(new Error('the extension broke'))
+      : Promise.resolve(options.selected);
 
   api.requestAccounts = (): Promise<string[]> => {
     asked += 1;
@@ -181,6 +198,75 @@ describe('what a wallet can do', () => {
     // A player should be able to find out there is nothing to ask without
     // being asked anything.
     expect(wallet.asked()).toBe(0);
+  });
+});
+
+/**
+ * The account, added on 2026-12-07 for the age lock's connected badge.
+ *
+ * It is the value `connected` was already fetching and throwing away. What
+ * matters here is that asking for it prompts nobody, that "none" and "could not
+ * say" are both nothing rather than a guess, and that it says nothing about an
+ * age.
+ */
+describe('which account the site is connected to', () => {
+  const ACCOUNT = '4JPYw1tFceEy9WbkstsKgKFLJhThnhUvfAK8azupgCBkXTrCsG';
+
+  it('answers the account when there is one', async () => {
+    const port = createWalletPort(finding(providerThat({ selected: ACCOUNT })));
+
+    expect(await port.account()).toBe(ACCOUNT);
+  });
+
+  it('answers nothing when the site has never been connected', async () => {
+    const port = createWalletPort(finding(providerThat({})));
+
+    expect(await port.account()).toBeNull();
+  });
+
+  it('answers nothing when there is no extension at all', async () => {
+    expect(await createWalletPort(finding(null)).account()).toBeNull();
+  });
+
+  it('answers nothing when the wallet throws, rather than throwing on', async () => {
+    const port = createWalletPort(finding(providerThat({ selectedThrows: true })));
+
+    expect(await port.account()).toBeNull();
+  });
+
+  it('prompts nobody', async () => {
+    const wallet = providerThat({ selected: ACCOUNT });
+    await createWalletPort(finding(wallet)).account();
+
+    // `getMostRecentlySelectedAccount` shows no window, which is what makes
+    // this safe to ask before a player has pressed anything.
+    expect(wallet.asked()).toBe(0);
+  });
+
+  it('agrees with whether it is connected, because it is the same question', async () => {
+    const wallets = [
+      { name: 'an account', options: { selected: ACCOUNT } },
+      { name: 'none', options: {} },
+      { name: 'a throw', options: { selectedThrows: true } },
+    ];
+
+    for (const { name, options } of wallets) {
+      const port = createWalletPort(finding(providerThat(options)));
+      const account = await port.account();
+
+      expect(await port.connected(), name).toBe(account !== null);
+    }
+  });
+
+  it('says nothing about an age', async () => {
+    const port = createWalletPort(finding(providerThat({ selected: ACCOUNT })));
+    const account = (await port.account()) ?? '';
+
+    // An address, and nothing shaped like a verdict or a date of birth.
+    expect(account).toBe(ACCOUNT);
+    for (const word of ['passed', 'failed', 'age', '18']) {
+      expect(account.toLowerCase(), word).not.toContain(word);
+    }
   });
 });
 

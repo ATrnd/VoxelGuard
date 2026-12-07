@@ -71,6 +71,10 @@ roadmap bar, no caption bar.
   what the four cards are, what a coming-soon card looks like, that the
   available card can still be chosen, and the keyboard ring, which the
   age-check area's controls now join.
+- `wallet-connection`: the connection can name the account it is connected to.
+  The badge needs one and the port was making exactly that call and reducing
+  the answer to a boolean — so this keeps a value rather than asking for a new
+  one. It prompts nobody, it is a public address, and it is still never an age.
 
 ## Impact
 

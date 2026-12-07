@@ -2,6 +2,39 @@
 
 ## Owed work, not yet scheduled
 
+- **`age-lock`'s by-hand round has not been taken, and it is the only part of
+  the change that is not done.** Built and checked on 2026-12-07; the run that
+  built it was instructed to spend nothing, and this round **spends about 13.3
+  CCD over three anchors** — step 3 of `docs/visual-spec/11-age-lock.md`'s "How
+  to check the rebuild" writes a request anchor and an audit anchor, and step 5
+  writes one more request anchor. Steps 1, 2, 4 and 6 are free.
+
+  **Five things in it are owed at the video run rather than at that round**,
+  each because a working machine will not produce the state: no extension, an
+  extension too old, another wallet window already open, an outage — and the
+  server's **`failed` outcome**, which is **not reachable by hand at all**. The
+  gap below, "The server's `failed` verdict on an age proof has never met a real
+  proof", is why: the wallet pre-filters a request its holder cannot meet, so no
+  proof is ever produced to be refused. `age-lock` does not close that and does
+  not pretend to; what it adds is the message a player would read if it ever
+  happened, held by test.
+
+  **One thing in it is owed from further back**: the server's labelled line,
+  `[voxel-guard/server] age audit anchor registered: …`, has never been seen
+  beside a real audit anchor. Step 6 is where it finally is.
+
+- **The audit anchor's transaction is now deliberately never sent to a
+  browser.** Decided 2026-12-07 with `age-lock`, and it closes a question rather
+  than leaving one: the brief asked for the audit anchor behind the card's link,
+  and the only transaction a browser is ever given is
+  `AgeOutcome.anchorTransaction` — the **request** anchor. Widening the outcome
+  was already rejected by `age-anchor-visibility` for the reason recorded below,
+  so the card links the request anchor and says "Age proven · request recorded
+  on chain", with a scenario asserting the words audit anchor appear nowhere on
+  it. **The discovery gap below is unchanged**: an operator still reads an audit
+  anchor with `npm run preflight:anchor`, and a back-link in the anchor is still
+  the remedy.
+
 - **`main.ts` is half wired** — the dev direction only.
 - **A stuck pending has no way to become failed.** Since `agent-delivery` §1,
   every answer after the payment signature has been sent is `pending` rather
@@ -568,6 +601,15 @@
   panel should expect the same, and a shared colour module is a decision
   nobody has made.
 
+  **`age-lock` hit it on 2026-12-07 and found the sharper edge of it.** The
+  comparison is byte-exact on the normalised string, so
+  `rgba(62, 224, 122, 0.35)` and `rgb(62 224 122 / 0.35)` are different colours
+  to the test even though they are the same colour on screen — and the two
+  existing sheets use different syntaxes. So each literal has to be copied from
+  **the sheet it came from**, not retyped. The guard also read the new
+  stylesheet's own doc comment, which names both syntaxes as an example, and
+  reported one of them as invented; it strips block comments now.
+
 - **The EUDemo price lives in four places** — `agent/src/price.ts`, which states
   it, `server/src/price.ts`, the harness's `payAmountFor`, and now
   `web/src/game/services.ts`, which shows it to the player. The browser can
@@ -726,6 +768,24 @@ faces anybody else.
   decides an answer.
 
 ## Deferred questions
+
+- **Whether what the server keeps after a passed age check should gate a real
+  shop.** The brief's decision 7 asked for this to be reported rather than
+  built, and the answer is in the shape of what is kept: an in-memory
+  `Map` from a session reference to `{phase: 'judged', outcome, expiresAt}`
+  (`server/src/age-gate.ts:88-122`), swept on every read, expiring 15 minutes
+  after the check **began** rather than after it passed, judged once, and gone
+  on restart. It keeps no presentation, no date of birth, no attribute, no
+  address and no caller identity.
+
+  So it can gate a shop **within one server lifetime and nothing longer**, and a
+  player's unlock does not survive a restart or fifteen idle minutes. That is
+  right for the demo and is exactly what `age-gate`'s "An unlock does not
+  outlive the server" says. A shop that must still be unlocked tomorrow needs a
+  decision nobody has taken — what is persisted, under what identity, and what
+  happens to a stored unlock whose credential has since been revoked. **Not
+  built, and not guessed**: the page shows "Coming soon" behind the lock, so
+  there is nothing yet for the question to be wrong about.
 
 - **Whether rejections and refusals are recorded**, and whether that is the
   same chain or another. Both are announced by the runtime and both are useful

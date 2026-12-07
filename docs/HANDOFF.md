@@ -13,13 +13,50 @@ and one villain, identical until a check has run. Selecting one opens its card,
 and Verify asks the live registry who it is. Pay makes a real payment, and **the
 report arrives in a panel the player opens, reads and downloads — and Finish
 round ends the round, the first control on this page that may.** A whole round
-has now been played end to end on the player-facing page, by hand.
-27 capabilities, 383 reqs, 2961 tests.
+has now been played end to end on the player-facing page, by hand. **And the
+gatekeeper is now reachable from the page too**: the Age-restricted shop card
+carries an 18+ lock, the wallet connects inside it, and the server's yes turns
+the card green — built and checked by test, and **owed one by-hand round**.
+28 capabilities, 391 reqs, 3161 tests.
 
 ## The active change
 
-**None.** `delivery-panel` was built, checked by hand and archived on 2026-12-07
-as the **33rd** archived change. It is the payoff: the paid card's **Open
+**`age-lock`, built and checked, not archived.** Every one of its 18 tasks is
+done except the by-hand round, which **spends about 13.3 CCD over three anchors**
+and was not taken because the run that built it was instructed to spend nothing.
+`docs/visual-spec/11-age-lock.md`'s "How to check the rebuild" was rewritten to
+match what was built and is the checklist; `openspec/changes/age-lock/tasks.md`
+has five findings worth carrying.
+
+**What it is.** The 18+ lock on the shop card, replacing its coming-soon look;
+an age-check area that expands **inside the service window** with the
+explanation, Connect wallet, the real waiting steps and the outcome; the
+connected account shortened 4 + 4 in the window's header; and the card turning
+green on the server's pass with **View record ↗** over the request anchor. `web`
+went from 1726 tests to **1926**; the repo holds **3161**. A new capability,
+`age-lock`, with **7 requirements**, four of `service-window`'s re-worded with
+every heading byte-identical, and one added to `wallet-connection`.
+
+**Two things the brief assumed that the code could not give, both answered.**
+The **audit anchor's transaction can never reach a browser** — the only one the
+browser is given is `AgeOutcome.anchorTransaction`, the `CCDVRA` request anchor,
+and `age-anchor-visibility` had already rejected putting the audit anchor in a
+response or a log entry. So the card reads "Age proven · request recorded on
+chain" with **View record ↗**, and a test asserts the words audit anchor appear
+nowhere on it. And decision 5 had **no message for the server's `failed`
+outcome** — a proof that was shared and did not hold — which is a seventh row
+now, with no Try again.
+
+**The flow it was told to reuse was unreachable.** It lived in
+`web/src/dev/age-panel.ts`, and `eslint.config.mjs` gives a non-dev entry file
+every layer but `dev` — so section 1 lifted the machine into
+`web/src/services/age-flow.ts` unchanged, and the harness became its view. A
+stop now carries a structured cause, because the harness and the card word the
+same stop differently and `wallet-connection` requires the words to be the
+caller's.
+
+Before it, `delivery-panel` was built, checked by hand and archived on
+2026-12-07 as the **33rd** archived change. It is the payoff: the paid card's **Open
 report** opens a panel on the right carrying the proof of the payment and the
 report itself, rendered from untrusted markdown into DOM nodes with no raw HTML;
 Download saves the server's own JSON file; and **Finish round ends the round**,

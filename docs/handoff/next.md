@@ -1,8 +1,37 @@
 # The next changes, in order
 
-**Nothing is active.** The most recent change is `delivery-panel`, archived on
-2026-12-07 as the **33rd**; `openspec/changes/` holds only `archive/`. Every
-section below is labelled with where it stands.
+**`age-lock` is active**: built and checked on 2026-12-07, **not archived**, and
+owed one by-hand round that spends about 13.3 CCD over three anchors. Before it,
+`delivery-panel` was archived the same day as the **33rd**. Every section below
+is labelled with where it stands.
+
+## 0c. The age lock — **built and checked 2026-12-07, not archived**
+
+`age-lock`, from `docs/visual-spec/11-age-lock.md`: the 18+ lock on the
+Age-restricted shop card, the age-check area that expands inside the service
+window, the connected account in the header, the real waiting steps, and the
+card turning green on the server's pass with **View record ↗**. A new capability
+with 7 requirements, four of `service-window`'s re-worded, one added to
+`wallet-connection`. `web` went from 1726 tests to **1926**; the repo holds
+**3161**.
+
+**Section 1 was the whole risk and it is done.** The step machine was in
+`web/src/dev/age-panel.ts`, which `eslint.config.mjs` does not let a non-dev
+entry file import — so the lock could not have reached it. It is
+`web/src/services/age-flow.ts` now, unchanged in behaviour, with the harness as
+its view and every one of the harness's sentences byte-identical.
+
+**Two things the brief assumed and the code could not give, both answered on
+2026-12-07.** The audit anchor's transaction can never reach a browser, so the
+link is the **request** anchor's and the card says so; and decision 5 gained a
+seventh message for the server's `failed` outcome, with no Try again.
+`handoff/status.md` has both in full.
+
+**What is left is the by-hand round**, and `11-age-lock.md`'s "How to check the
+rebuild" was rewritten to match what was built: steps 1, 2, 4 and 6 are free,
+step 3 writes both anchors and step 5 writes one more. It is also where the
+server's **labelled audit-anchor line** finally gets seen beside a real audit
+anchor, owed since `age-anchor-visibility`.
 
 ## 0. The payment wiring — **archived 2026-12-06**
 
@@ -127,6 +156,12 @@ verification".
    so a passing check is ~8.85 rather than ~11.6. The running total moved on
    after this was written: `handoff/status.md` and `handoff/concordium.md` are
    the figures to trust.
+
+3. **`age-lock`** — **built and checked 2026-12-07, not archived.** The third
+   part, and the one the MVP's "age verification as a real unlock" was waiting
+   for: the check is reachable from the game page at last. See §0c above. What
+   it does **not** do is gate a real shop — there is none, and the card says
+   "Coming soon" behind the lock, which is the decision of 2026-12-05.
 
 The split falls where the work stops being provable without a wallet.
 Everything in the first change is probed in the failing direction with no chain
