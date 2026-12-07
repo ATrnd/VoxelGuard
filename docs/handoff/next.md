@@ -1,9 +1,8 @@
 # The next changes, in order
 
-**`delivery-panel` is active** — built on 2026-12-07, passing `npm run check`,
-**not yet checked by hand and not archived**. The most recent archived change is
-`agent-card-payment`, the **32nd**, on 2026-12-06. Every section below is
-labelled with where it stands.
+**Nothing is active.** The most recent change is `delivery-panel`, archived on
+2026-12-07 as the **33rd**; `openspec/changes/` holds only `archive/`. Every
+section below is labelled with where it stands.
 
 ## 0. The payment wiring — **archived 2026-12-06**
 
@@ -49,13 +48,13 @@ Recorded here rather than fixed, because the brief's decision 9 says to report
 what ends a round and not to change it, and because the right place to put the
 control does not exist yet.
 
-## 0b. The delivery panel — **built 2026-12-07, by-hand round owed**
+## 0b. The delivery panel — **archived 2026-12-07**
 
-`delivery-panel`, from `docs/visual-spec/10-delivery-panel.md`, is built and
-passing: **Open report** on the delivered paid card, the panel with its proof
-block and the report rendered from untrusted markdown into DOM nodes, Download
-through the existing path, and **Finish round** — the first control on the
-player-facing page that may end a round.
+`delivery-panel`, from `docs/visual-spec/10-delivery-panel.md`, is built,
+checked by hand and archived: **Open report** on the delivered paid card, the
+panel with its proof block and the report rendered from untrusted markdown into
+DOM nodes, Download through the existing path, and **Finish round** — the first
+control on the player-facing page that may end a round.
 
 **§0a is answered and the answer is held by a test, not a comment.** The finish
 is reachable only from inside the panel, which opens only after the report
@@ -65,14 +64,25 @@ round is ended **before** the panel closes, so a refusal changes nothing.
 panel together. `round-runtime` is not modified — every value the panel needs
 was already readable.
 
-**What it owes is its by-hand round**, which spends 0.25 EUDemo once. Until that
-is taken the panel is proven by test and not by hand. The checklist is section 7
-of `openspec/changes/delivery-panel/tasks.md` and the brief's own "How to check
-the rebuild"; it also settles the **second paid round** check owed since
-`agent-card-payment`, whose claim is now held by test but not by hand.
+**Its by-hand round found one bug and then passed.** The report body overflowed
+the panel instead of scrolling, so Download and Finish round could not be
+reached — `.vg-dp__body` had no CSS rule at all, and a flex item's `min-height`
+defaults to `auto`. Fixed, with the column, the scrolling body and the
+always-visible footer asserted from the stylesheet, and a scroll gesture over
+the panel, the card and the window held inside it by `scroll-guard.ts`. **It
+also settled the robots' verdict looks**, owed since `agents`.
 
-**The page's wiring, lifted out so a test can construct it, has moved to §5.**
-It is deferred until after the submission for time, and is not dropped.
+**It cost 1.00 EUDemo over four payments** rather than one, because resuming
+after the fix meant reloading and **an order does not survive a reload**. Four
+transactions in `handoff/concordium.md`. **Four checks stay owed at the video
+run**: a second paid round in the same session after Finish round, the
+couldn't-load state, the narrow layout under 900 px, and the Tab order.
+
+**Two things are deferred until after the submission, and neither is dropped.**
+The page's wiring, lifted out so a test can construct it, is §5 below. And
+**orders surviving a page reload** — which the panel's round proved is not free:
+it charged three extra payments in one morning. It stays in
+`handoff/obligations.md` under what is owed before the real game page.
 
 ## 1. Age verification
 
@@ -198,15 +208,27 @@ built the panel beside a selected robot from
 verification — the first time a player's press asks the chain a question, and
 it spends nothing.
 
-Of the checks those rounds left owed, **ten** are banked for the video run: the
-gate's front and side views, the grid's rim from straight above at distance 400,
-a grid line pixel reading about #296348, the service window's hover, Tab ring,
-closing routes and narrow layout, and the card's edge placement, keyboard pass
-and fee-balance reading. **The robots' leaving and verdict looks are no longer
-among them** — `agent-card`'s round took both. `handoff/obligations.md` carries
-the full list. Nothing from `game-scene`'s own backlog is left.
+Of the checks those rounds left owed, **fourteen** are banked for the video run:
+the gate's front and side views, the grid's rim from straight above at distance
+400, a grid line pixel reading about #296348, the service window's hover, Tab
+ring, closing routes and narrow layout, the card's edge placement, keyboard pass
+and fee-balance reading, and the delivery panel's four — a second paid round in
+the same session after Finish round, the couldn't-load state, the narrow layout
+under 900 px, and the Tab order. **The robots' leaving and verdict looks are no
+longer among them**: `agent-card`'s round took the leaving, and
+`delivery-panel`'s round settled the verdict looks — the villain a red X with a
+red marker, the legit agent blue, the stranger grey.
+`handoff/obligations.md` carries the full list. Nothing from `game-scene`'s own
+backlog is left.
 
-**What the round flow stops short of is now payment alone.** The three robots
+**The round flow now stops short of nothing.** A whole round plays on the
+player-facing page: the gate opens the window, a service brings three robots
+out, a card opens beside the one the player picks, Verify asks the live
+registry, Pay moves real EUDemo, the report arrives in the delivery panel to be
+read and downloaded, and Finish round ends it. The paragraph below is the state
+of things before `delivery-panel` and is kept for the record.
+
+**What the round flow stopped short of, until 2026-12-07, was payment alone.** The three robots
 arrive, stand, can be selected, and a card opens beside the one the player
 chose; Verify runs the real check against the live registry and the verdict
 reaches the robot and its card on the same frame; Send away sends one home.

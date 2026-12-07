@@ -211,8 +211,8 @@ and state. Nothing visual is invented, and where the brief stops the work stops.
       whatever the by-hand round could not reach moved to the video run's owed
       list. Verify: the capability count and the test count are the real ones,
       and `openspec validate --all --strict` passes.
-- [ ] 7.3 **OWED — the by-hand round in a browser, the one task that spends
-      0.25 EUDemo.** Not taken: this run was instructed to spend nothing, so it
+- [x] 7.3 **The by-hand round in a browser — the one task that spends 0.25
+      EUDemo. PASSED on 2026-12-07.** Not taken: this run was instructed to spend nothing, so it
       is handed over as a checklist rather than performed. Everything above it
       is built, checked and committed. Follow `10-delivery-panel.md`'s "How to check the rebuild", with
       `WEB_ORIGIN` set to the origin the browser actually uses — the report

@@ -316,11 +316,14 @@
   the obligation's own note at `web/src/game/services.ts:41-52` is what the test
   answers.
 
-- **Settled: the robots' leaving and verdict looks have been seen.** `agents`
-  left both owed because nothing on the page could finish a round or reach a
-  verdict. `agent-card`'s by-hand round on 2026-12-06 took them: all three
-  verdict looks landed with their cards, and an agent sent away glided back
-  into the portal. Kept here rather than deleted because the round reached them
+- **Settled: the robots' leaving and verdict looks have been seen, and the
+  looks were confirmed properly on 2026-12-07.** `agents` left both owed
+  because nothing on the page could finish a round or reach a verdict.
+  `agent-card`'s by-hand round on 2026-12-06 took them: all three verdict looks
+  landed with their cards, and an agent sent away glided back into the portal.
+  `delivery-panel`'s round named what they actually look like — **the villain a
+  red X with a red marker, the legit agent blue, the stranger grey** — which is
+  the detail the first sighting did not record. Kept here rather than deleted because the round reached them
   only after two bugs, and those are worth carrying:
 
   1. **Verify was refused `out-of-order` on every agent.** The round's six steps
@@ -406,37 +409,47 @@
   test gives is the look of them, and the video run is already a sitting with
   the app open.
 
-- **The delivery panel's whole by-hand round is owed, and it is the one task in
-  that change that spends.** `delivery-panel` was built on 2026-12-07 and
-  passes `npm run check`; **nobody has seen it in a browser.** The checklist is
-  the brief's own "How to check the rebuild" and section 7 of
-  `openspec/changes/delivery-panel/tasks.md`, and it spends **0.25 EUDemo
-  once**. What it settles, none of which a test can:
+- **Settled: the delivery panel's by-hand round passed on 2026-12-07, and four
+  of its checks are owed at the video run.** What passed: Open report on the
+  delivered card with no panel opening by itself, the panel's look and its
+  scrolling report body, the proof block against the real payment with **View
+  payment ↗** opening the real transaction, the report reading cleanly with its
+  "In short (AI-written)" label, Download saving the server's own JSON, × and
+  Escape closing the panel while the round and the paid card stay, and **Finish
+  round** ending the round and freeing the gate.
 
-  1. **Open report on the delivered card**, and that no panel opens by itself.
-  2. **The panel's look**: 440 px on the right, 24 px from the top and right,
-     140 px clear at the bottom, the slide-in and fade, and the report body as
-     the only part that scrolls.
-  3. **The proof block against the real payment** — the amount, the shortened
-     transaction with **View payment ↗** opening the real one on
-     ccdexplorer.io, "Delivered by Agent #1309", and Copy on the order
-     reference.
-  4. **The report reading cleanly**: headings, figures and tables as the agent
-     actually writes them, which is the one thing no fixture can promise.
-  5. **Download saving the server's file**, named by the server, with the
-     button reading "Downloaded ✓".
-  6. **× and Escape closing only**, with the robots and the paid card still
-     there and Open report bringing it back.
-  7. **Finish round** closing the panel, sending the robots home, freeing the
-     gate — and a new round starting after it.
+  **It found one bug**, and where it hid is the part worth carrying: the report
+  body overflowed the panel instead of scrolling, so Download and Finish round
+  could not be reached. `.vg-dp__body` had **no CSS rule at all**, so the
+  scrolling `.vg-dp__report` inside it sized itself against a box with no height
+  of its own; and a flex item's `min-height` defaults to `auto`, which means
+  "never shrink below your content", so `overflow-y: auto` had nothing to do.
+  **No test could have caught it**: every assertion was over the view model and
+  the nodes, and both were correct — what was wrong was the layout, which only a
+  browser computes. The guards added after it read the stylesheet's own rules as
+  text, which is the honest thing a test can hold here.
 
-  Two things to know before taking it. **`WEB_ORIGIN` must be the origin the
+  **Four checks stay owed at the video run**, each for a reason:
+
+  1. **A second paid round in the same session after Finish round** — the gate
+     is free and a new round starts, but nobody has paid twice in one session
+     through the panel. Held by test over the real runtime (two orders, two
+     references); what a test cannot settle is whether the real ledger agrees.
+  2. **The couldn't-load state and its Try again** — needs the report view to
+     fail while the payment succeeded, which a working server will not do on
+     request.
+  3. **The narrow layout under 900 px** — the panel stops being a fixed 440 px
+     and keeps 16 px each side. Needs a deliberate resize.
+  4. **The Tab order** — the ring inside the panel with the × last, and focus
+     returning to Open report on close. Every step is held by test; what no test
+     gives is whether the ring is visible against the panel.
+
+  **One thing to know before taking them. `WEB_ORIGIN` must be the origin the
   browser actually uses**: reading the report is a cross-origin `GET` and the
   server grants CORS to one exact string, so `http://localhost:5173` and
-  `http://127.0.0.1:5173` are not interchangeable. And **the couldn't-load
-  state is the honest reading of a mismatch** rather than a crash, so a wrong
-  `WEB_ORIGIN` will look like a failed report rather than a configuration
-  error.
+  `http://127.0.0.1:5173` are not interchangeable — and the couldn't-load state
+  is the honest reading of a mismatch, so a wrong `WEB_ORIGIN` looks like a
+  failed report rather than a configuration error.
 
 - **Three of the agent card's checks are owed at the video run.** Its by-hand
   round on 2026-12-06 passed on sameness, placement beside a robot, verifying
@@ -574,8 +587,18 @@
 
 The player-facing interface is unwritten, and this comes before it.
 
-1. **Orders do not survive a page reload.** A player who reloads loses every
-   order they have paid for, which is not a thing the real page may do.
+1. **Orders do not survive a page reload — and it has now cost real money.**
+   A player who reloads loses every order they have paid for, which is not a
+   thing the real page may do. **Deferred until after the submission**, decided
+   2026-12-07.
+
+   **It stopped being theoretical that day.** `delivery-panel`'s by-hand round
+   paid once, found the scroll bug, and then had to pay again on every resume,
+   because applying the fix meant reloading: **four settled payments instead of
+   one, 1.00 EUDemo where 0.25 would have done.** The four transactions are in
+   `handoff/concordium.md`. So the cost of this gap is now measured rather than
+   estimated, and anybody taking another by-hand round before it is closed
+   should expect to pay once per reload.
 
    **Its precondition is now met.** This was recorded as worth doing together
    with unique order references, because persisting an order implies a

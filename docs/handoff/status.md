@@ -13,23 +13,26 @@ standing on its lit floor, clicking it opens the service window, and choosing a
 service brings three robots out of the portal** — the game's own cast, on screen
 for the first time, arriving as one stranger, one legit agent and one villain
 and giving nothing away until a check has run. `game-torii`, `start-pose`,
-`service-window`, `agents`, `agent-card` and `agent-card-payment` are all
-built, checked by hand and archived. **`delivery-panel` is active**: built and
-passing `npm run check`, with its by-hand round still owed — it is the one task
-in it that spends.
+`service-window`, `agents`, `agent-card`, `agent-card-payment` and
+`delivery-panel` are all built, checked by hand and archived. **A whole round
+now plays end to end on the player-facing page**: the gate, a service, three
+robots, a verdict, a real payment, the bought report read and downloaded, and a
+finish. **Nothing is active.**
 
-## `delivery-panel` — built, **not yet checked by hand**
+## `delivery-panel` — built, checked by hand, archived 2026-12-07
 
-**The bought report is on screen, and a round can be finished.** From
+**The bought report is on screen, a player has read and downloaded it, and a
+round has been finished.** From
 `docs/visual-spec/10-delivery-panel.md`: Open report on the delivered paid card,
 the panel on the right, the report rendered from untrusted markdown into DOM
 nodes, a proof block over the real order, Download through the existing path,
 and **Finish round — the first control on the player-facing page that may end a
 round**. `web` went from 1506 tests to **1704**; the repo holds **2939**. A new
 capability, `delivery-panel`, with **8 requirements** and 23 scenarios, and
-three of `agent-card`'s re-worded. **It spends nothing**: no chain call, no
-payment, and `round-runtime` is not modified at all, because every value the
-panel needs was already readable.
+three of `agent-card`'s re-worded — the **33rd** archived change.
+`round-runtime` is not modified at all, because every value the panel needs was
+already readable. **No automated test pays**; the by-hand round spent **1.00
+EUDemo over four payments**, and why it was four rather than one is below.
 
 **The markdown renderer is ours, and the reason is the brief's own decision 3.**
 `markdown-it` with `DOMPurify` was considered and rejected: both render to an
@@ -87,11 +90,11 @@ missing value hides its line; nothing is filled in.
 `web/src/ui/delivery-panel-view.ts`: the ×'s accessible name, and "Copied ✓",
 which mirrors the brief's own "Downloaded ✓" and its 1500 ms.
 
-**The by-hand round is under way and has already found one bug.** Steps 1–3
-passed on 2026-12-07 — Open report on the delivered card, the panel, and the
-proof block against the real payment. Then the report body **overflowed the
-panel instead of scrolling**: the text ran past the bottom edge and Download
-and Finish round could not be reached.
+**The by-hand round found one bug and then passed.** Steps 1–3 passed on
+2026-12-07 — Open report on the delivered card, the panel, and the proof block
+against the real payment. Then the report body **overflowed the panel instead of
+scrolling**: the text ran past the bottom edge and Download and Finish round
+could not be reached.
 
 **The cause was a missing rule, not a wrong one.** `.vg-dp__body` — the box the
 report is rendered into — had **no CSS rule at all**, so the scrolling
@@ -117,13 +120,30 @@ take a `host`, so that was a fact about placement rather than a rule;
 `scroll-guard.ts` makes it one, stopping the gesture travelling and **never**
 calling `preventDefault`, which would be the thing that stops the scrolling.
 
-**Still owed: steps 4 onward** — the report reading cleanly, Download saving the
-file, × and Escape, Finish round, and the second paid round.
+**Resumed, and it passed.** Open report, the proof block, **View payment ↗** on
+the real transaction, the report rendered with its "In short (AI-written)"
+label, Download saving the server's JSON, × and Escape closing the panel while
+the round, the robots and the paid card stay, and **Finish round ending the
+round** — the first time a press on the player-facing page has done that.
+
+**It also settled the robots' verdict looks, owed since `agents`**: the villain
+a red X with a red marker, the legit agent blue, the stranger grey.
+
+**It cost four payments rather than one, and that is the finding to carry.**
+Resuming after the fix meant reloading, and **an order does not survive a
+reload** — so three of the four payments bought nothing a test could not have
+told us. `handoff/concordium.md` has the four transactions;
+`handoff/obligations.md` carries the fix, **deferred until after the
+submission**. Anybody taking another by-hand round before then should expect to
+pay once per reload.
+
+**Four checks stay owed at the video run**: a second paid round in the same
+session after Finish round, the couldn't-load state, the narrow layout under
+900 px, and the Tab order.
 
 ## Capabilities
 
-**26 capabilities, 375 requirements** — **27 and 383 once `delivery-panel` is
-archived.** Each one's requirements live in
+**27 capabilities, 383 requirements.** Each one's requirements live in
 `openspec/specs/<name>/spec.md` — read those, not a summary of them.
 
 | capability           | reqs | what it owns                                                  |
@@ -157,7 +177,7 @@ archived.** Each one's requirements live in
 
 ## Tests
 
-**2939** (1704 web, 939 server, 276 agent, 20 registry), plus 11 read-only live
+**2961** (1726 web, 939 server, 276 agent, 20 registry), plus 11 read-only live
 checks run by hand per workspace (`npm run test:network --workspace …`,
 excluded from `npm run check`) and **2 that spend real EUDemo**, gated again
 behind `VG_ALLOW_LIVE_PAYMENT=yes`. The agent's live checks sit behind that

@@ -11,25 +11,33 @@ clicking it opens the service window, and **choosing a service brings three
 robots out of the portal** — the game's own cast, one stranger, one legit agent
 and one villain, identical until a check has run. Selecting one opens its card,
 and Verify asks the live registry who it is. Pay makes a real payment, and **the
-report now arrives in a panel the player opens, reads and downloads — and
-Finish round ends the round, the first control on this page that may.** Built,
-passing `npm run check`, and **its by-hand round not yet taken**, which is the
-one thing it owes. 26 capabilities, 375 reqs (383 once archived), 2939 tests.
+report arrives in a panel the player opens, reads and downloads — and Finish
+round ends the round, the first control on this page that may.** A whole round
+has now been played end to end on the player-facing page, by hand.
+27 capabilities, 383 reqs, 2961 tests.
 
 ## The active change
 
-**`delivery-panel`**, proposed and built on 2026-12-07 and **not yet checked by
-hand or archived**. It is the payoff: the paid card's **Open report** opens a
-panel on the right carrying the proof of the payment and the report itself,
-rendered from untrusted markdown into DOM nodes with no raw HTML; Download saves
-the server's own JSON file; and **Finish round ends the round**, which nothing
-on this page could do before.
+**None.** `delivery-panel` was built, checked by hand and archived on 2026-12-07
+as the **33rd** archived change. It is the payoff: the paid card's **Open
+report** opens a panel on the right carrying the proof of the payment and the
+report itself, rendered from untrusted markdown into DOM nodes with no raw HTML;
+Download saves the server's own JSON file; and **Finish round ends the round**,
+which nothing on this page could do before.
 
-`web` went from 1506 tests to **1704**; the repo holds **2939**. A new
+`web` went from 1506 tests to **1726**; the repo holds **2961**. A new
 capability with **8 requirements**, three of `agent-card`'s re-worded, and
 **`round-runtime` untouched** — every value the panel needs was already
-readable. **It spends nothing.** Its one spending task, the by-hand round, is
-owed.
+readable.
+
+**Its by-hand round found one bug and then passed.** The report body overflowed
+the panel instead of scrolling, because `.vg-dp__body` had no CSS rule at all
+and a flex item's `min-height` defaults to `auto`. Fixed, and the column, the
+scrolling body and the always-visible footer are asserted from the stylesheet.
+**It also settled the robots' verdict looks**, owed since `agents`. **It cost
+1.00 EUDemo over four payments** — resuming after the fix meant reloading, and
+an order does not survive a reload, which is an obligation charging rent rather
+than a surprise.
 
 **The markdown renderer is ours on purpose.** `markdown-it` with `DOMPurify`
 was named and rejected: both emit an HTML string, so using them means the

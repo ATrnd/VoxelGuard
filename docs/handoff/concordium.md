@@ -142,6 +142,42 @@ That is also the first use of that URL shape in this project: it existed only
 as prose in two documents until `explorer-link.ts` was written, and it is now
 the only place the host is named.
 
+## The delivery panel's by-hand round (2026-12-07)
+
+**Four settled payments in one day, and the reason there were four is itself the
+finding.** The panel's by-hand round paid once, found the scroll bug, and then
+had to pay again on every resume — because **an order does not survive a page
+reload**, and applying the fix meant reloading. Read off
+`server/.payments.jsonl`, each `recorded` → `submitted` → `settled`, which is
+the record-before-signing order `x402-payment` requires.
+
+| UTC stamp | order                            | transaction                                                        | amount |
+| --------- | -------------------------------- | ------------------------------------------------------------------ | ------ |
+| 07:53:44  | `ord-20261207-075344-ugfypohxvn` | `b54c90c12035aec352e813cd89118e45d4d6bb04ef977f2cdec38b04c1aa3986` | 250000 |
+| 08:05:25  | `ord-20261207-080525-tdns67mspt` | `65d82d808bd32d83a1e4bb873c70baec02473974919a76a3148ec45faa130da4` | 250000 |
+| 09:22:43  | `ord-20261207-092243-epcy7kossy` | `4d59344092d3131598581801bf893a9ca6ccebcdac151cbf04540f951f7d9887` | 250000 |
+| 09:27:29  | `ord-20261207-092729-4to5cigjwz` | `89f75f89565eafff4aeeef6c8c2aea3cb5a35da58a7b51a2978fd5e44ad91fea` | 250000 |
+
+**1.00 EUDemo in total**, all four to agent 1309's own wallet
+`3X1KoThneXvcquLG34ywC6jXDx9KNcVmyUSNiD4sQTYXauC5Y1`. The trust log grew by
+**14 server-observed entries** — four payments, four reports kept and six
+deliveries served, the last count being higher because a report viewed in the
+panel and then downloaded is served twice.
+
+**What the round proved**, and none of it was provable by test: the paid card's
+Open report, the proof block against the real payment, **View payment ↗**
+opening the real transaction on ccdexplorer.io, the report rendered with its
+"In short (AI-written)" label, Download saving the server's JSON, × and Escape
+closing the panel without ending the round, and Finish round ending it. It also
+settled the robots' **verdict looks**, owed since `agents`: the villain a red X
+with a red marker, the legit agent blue, the stranger grey.
+
+**The cost of the reload gap, stated plainly**: three of these four payments
+bought nothing a test could not have told us, and they were spent because the
+browser forgets an order. `handoff/obligations.md` carries the fix; it is
+deferred until after the submission, and anybody taking another by-hand round
+before then should expect to pay once per reload.
+
 ## Age verification (researched 2026-12-03)
 
 Every fact below was read from the current docs or from the installed package,
