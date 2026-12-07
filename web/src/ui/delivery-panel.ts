@@ -35,23 +35,15 @@ import {
   COPY_LABEL,
   DELIVERED_PILL,
   panelViewModel,
+  type DeliveryPanelSnapshot,
   type PanelButton,
   type PanelState,
   type ProofLine,
 } from './delivery-panel-view';
 
-import './delivery-panel.css';
+export type { DeliveryPanelSnapshot };
 
-/** Everything the panel needs, already resolved by whoever opens it. */
-export type DeliveryPanelSnapshot = {
-  /** The chosen service's own name, as the catalogue spells it. */
-  readonly serviceName: string;
-  readonly proof: readonly ProofLine[];
-  /** Where the readable form is. Fetched through the port, never by the panel. */
-  readonly viewHandle: string;
-  /** Where the file is. Followed as a link, so the server names it. */
-  readonly downloadHandle: string;
-};
+import './delivery-panel.css';
 
 /**
  * What finishing a round answered.

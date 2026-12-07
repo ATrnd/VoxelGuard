@@ -154,31 +154,38 @@ and state. Nothing visual is invented, and where the brief stops the work stops.
 
 ## 6. The page, the finish, and the §0a hazard
 
-- [ ] 6.1 Build the panel at the game page's entry with the report-text port and
+- [x] 6.1 Build the panel at the game page's entry with the report-text port and
       a resolver that assembles the snapshot from `orders()`, `deliveries()`,
       the findings and the service catalogue, and wire Open report to it.
       Verify: `web/src/game-page.source.test.ts` asserts the page reads
       `deliveries()`, builds the panel once, and names no panel state of its
       own.
-- [ ] 6.2 Wire Finish round: the page asks `runtime.endRound()` and, when it is
+- [x] 6.2 Wire Finish round: the page asks `runtime.endRound()` and, when it is
       accepted, closes the panel and lets the existing subscriber at
       `web/src/game-page.ts:242-263` do what it already does — `flow.reset()`,
       the cast home, the gate back to `'free'`. A refusal leaves everything as
       it was, with the panel open and reporting it. Verify: a test asserts one
       `endRound` per press, the gate free afterwards, and that a refused ending
       leaves the panel open and the card intact.
-- [ ] 6.3 Hold the §0a hazard open with a test rather than a comment: the panel
+- [x] 6.3 Hold the §0a hazard open with a test rather than a comment: the panel
       keeps its proof and its rendered report across a `flow.reset()`, because
       it owns its snapshot. Verify: a test opens the panel, calls the flow's
-      reset, and asserts the panel's text is unchanged; probe by making the
-      panel re-read the card's state and confirming it fails. Then replace
+      reset, and asserts the panel's text is unchanged. Then replace
       `game-page.ts:230-241`'s comment explaining why nothing ends a round with
-      what now does.
-- [ ] 6.4 Source-test the page's new wiring: `runtime.endRound` is called in
+      what now does. **The planned probe was not possible and a better one took
+      its place:** the panel cannot re-read the card's state — it has no
+      reference to the card or the flow at all. What *can* go wrong is the
+      arrangement, so the probe made the page close the panel on any finish, as
+      a page that let the reset take it down would: exactly the refused-finish
+      and finish-ordering tests failed.
+- [x] 6.4 Source-test the page's new wiring: `runtime.endRound` is called in
       exactly one place and only from the panel's finish, and nothing else
       clears the card. Verify: the assertion names the call site; probe by
       adding a second `endRound` call and confirming exactly that test fails,
-      then restore.
+      then restore. **Probed:** a planted second call failed exactly the
+      one-place assertion. The negative assertions here read the page with its
+      **comments stripped** — the first run failed on a comment saying "Finish
+      round", which is `service-window`'s trap again.
 
 ## 7. End to end, the briefs, and the by-hand round
 

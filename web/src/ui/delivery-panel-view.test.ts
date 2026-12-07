@@ -26,6 +26,7 @@ import {
 
 import {
   COULD_NOT_LOAD_LINE,
+  panelSnapshotFor,
   DELIVERED_PILL,
   DOWNLOAD_LABEL,
   DOWNLOADED_LABEL,
@@ -291,5 +292,54 @@ describe('the price the proof shows', () => {
   it('is the real figure, so it cannot drift from the catalogue', () => {
     expect(MARKET_DATA_REPORT_PRICE).toEqual({ amount: '250000', asset: 'EUDemo' });
     expect(keyed(sources())['paid']).toBe('0.25 EUDemo');
+  });
+});
+
+/**
+ * What the page hands the panel, assembled here rather than in the page — which
+ * cannot be instantiated in a test, and which is where both of `agent-card`'s
+ * by-hand bugs lived.
+ */
+describe('the snapshot the panel is opened with', () => {
+  const DELIVERY = Object.freeze({
+    deliveryRef: 'ord-20261206-203405-wsczeocerh',
+    viewHandle: 'http://127.0.0.1:8787/delivery/view?delivery=ord-1',
+    downloadHandle: 'http://127.0.0.1:8787/delivery/download?delivery=ord-1',
+  });
+
+  function snapshotWith(overrides: Record<string, unknown> = {}) {
+    return panelSnapshotFor({ ...sources(), delivery: DELIVERY, ...overrides });
+  }
+
+  it('carries the service`s own name, the proof, and both handles', () => {
+    expect(snapshotWith()).toEqual({
+      serviceName: 'Market data report',
+      proof: proofLines(sources()),
+      viewHandle: DELIVERY.viewHandle,
+      downloadHandle: DELIVERY.downloadHandle,
+    });
+  });
+
+  it('is nothing at all when the runtime offers no delivery for that order', () => {
+    expect(panelSnapshotFor({ ...sources(), delivery: undefined })).toBeNull();
+  });
+
+  it('falls back to the order`s own service id rather than inventing a heading', () => {
+    expect(snapshotWith({ service: undefined })?.serviceName).toBe(MARKET_DATA);
+  });
+
+  it('still opens for an order whose proof is incomplete', () => {
+    const thin = snapshotWith({ verdict: null, order: { ...ORDER, receiptRef: '' } });
+
+    expect(thin).not.toBeNull();
+    expect(thin?.proof.map((line) => line.key)).toEqual(['paid', 'order']);
+  });
+
+  it('takes the handles from the delivery and never builds one', () => {
+    const snapshot = snapshotWith();
+
+    expect(snapshot?.viewHandle).toBe(DELIVERY.viewHandle);
+    expect(snapshot?.downloadHandle).toBe(DELIVERY.downloadHandle);
+    expect(JSON.stringify(snapshot)).not.toContain('/delivery/view?delivery=ord-7');
   });
 });

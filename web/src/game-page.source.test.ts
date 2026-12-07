@@ -23,6 +23,21 @@ async function page(name: string): Promise<string> {
   return readFile(`${WEB}${name}`, 'utf8');
 }
 
+/**
+ * The page's code with its comments taken out.
+ *
+ * Needed by every assertion that says a word is **absent**: `service-window`
+ * learned that a source test grepping for a bare word finds the word in prose,
+ * and this file's own module explains at length what it does not do. The first
+ * run of the panel-state assertion below failed on a comment saying "Finish
+ * round".
+ */
+async function pageCode(): Promise<string> {
+  const source = await readFile(`${WEB}src/game-page.ts`, 'utf8');
+
+  return source.replaceAll(/\/\*[\s\S]*?\*\//g, '').replaceAll(/\/\/.*$/gm, '');
+}
+
 describe('game.html', () => {
   it('exists, so this test is about something', async () => {
     expect(await page('game.html')).toContain('<!doctype html>');
@@ -276,12 +291,64 @@ describe('game-page.ts', () => {
   it('sends the robots home because the round ended, not because it decided to', async () => {
     const source = await readFile(`${WEB}src/game-page.ts`, 'utf8');
 
-    // Read from the runtime's own phase. Nothing on this page can finish a
-    // round yet — the steps past choosing a service are verification and
-    // payment — so this is the wiring, in place and waiting.
+    // Read from the runtime's own phase, so the robots leave because the round
+    // ended rather than because this file thought it had.
     expect(source).toContain('ROUND_FINISHED');
     expect(source).toContain('runtime.subscribe');
     expect(source).toContain('sendEveryoneHome');
+  });
+
+  it('builds the delivery panel, and assembles what it shows in a pure function', async () => {
+    const source = await readFile(`${WEB}src/game-page.ts`, 'utf8');
+
+    expect(source).toContain('createDeliveryPanel');
+    expect(source).toContain('createReportTextPort');
+    // The snapshot is assembled by the module that is tested, not here. Both
+    // of `agent-card`'s by-hand bugs lived in wiring a source test can only
+    // read, so what this file is allowed to do is hand values over.
+    expect(source).toContain('panelSnapshotFor');
+    expect(source).toContain('runtime.deliveries()');
+    expect(source).toContain('runtime.findings()');
+    expect(source).toContain('panel.open(');
+  });
+
+  it('names no panel state of its own', async () => {
+    const source = await pageCode();
+
+    // The four rows of the brief's state table belong to the panel's own view
+    // model. A page that knows one of them by name is a page that has started
+    // deciding what the panel shows.
+    for (const state of ["'loading'", "'showing'", "'could-not-load'", "'downloaded'"]) {
+      expect(source, `${state} is named in the page`).not.toContain(state);
+    }
+    // And none of the panel's texts, for the same reason the card's are banned.
+    for (const text of ['Download report', 'Downloaded', 'Finish round', 'Loading your report']) {
+      expect(source, `${text} is typed into the page`).not.toContain(text);
+    }
+  });
+
+  /**
+   * `handoff/next.md` §0a: nothing on this page could end a round, because a
+   * finish calls `flow.reset()` and would hide a delivered card on the same
+   * tick. The panel's Finish round is the answer, and this is the assertion
+   * that keeps it the only one.
+   */
+  it('ends a round in exactly one place, and only from the panel', async () => {
+    const source = await pageCode();
+    const calls = source.match(/runtime\.endRound\s*\(/g) ?? [];
+
+    expect(calls).toHaveLength(1);
+    // That one call is inside the panel's own `finishRound` port.
+    expect(source).toMatch(/finishRound:[\s\S]{0,400}?runtime\.endRound\(\)/);
+  });
+
+  it('closes the panel only after the round agreed to end', async () => {
+    const source = await pageCode();
+
+    // The page answers the panel; the panel decides what to do with the
+    // answer. So the page must not be closing anything itself here.
+    expect(source).not.toContain('panel.close(');
+    expect(source).toContain('finished: false');
   });
 
   it('builds the real ports, with no stand-in on the player’s path', async () => {

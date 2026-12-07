@@ -10,7 +10,7 @@
  * Every text is here and nowhere else, as the card's texts are.
  */
 
-import type { GameService, Order, VerificationResult } from '../game/index';
+import type { Delivery, GameService, Order, VerificationResult } from '../game/index';
 
 import { namedId, NEUTRAL_TITLE } from './agent-card-view';
 import { shortenTransaction } from './delivery-panel-maths';
@@ -178,6 +178,52 @@ export function proofLines(sources: ProofSources): readonly ProofLine[] {
       (line): line is ProofLine => line !== null,
     ),
   );
+}
+
+/** Everything the panel needs, already resolved by whoever opens it. */
+export type DeliveryPanelSnapshot = {
+  /** The chosen service's own name, as the catalogue spells it. */
+  readonly serviceName: string;
+  readonly proof: readonly ProofLine[];
+  /** Where the readable form is. Fetched through a port, never by the panel. */
+  readonly viewHandle: string;
+  /** Where the file is. Followed as a link, so the server names it. */
+  readonly downloadHandle: string;
+};
+
+export type SnapshotSources = ProofSources & {
+  /** What the runtime offers for this order, or nothing if it offers none. */
+  readonly delivery: Delivery | undefined;
+};
+
+/**
+ * Everything the panel will show, assembled in one pure function.
+ *
+ * Here rather than in the page for the reason this whole change is arranged
+ * around: the page cannot be instantiated in a test, and both of `agent-card`'s
+ * by-hand bugs lived in exactly the wiring a source test can only read.
+ *
+ * `null` means there is nothing to open — no delivery for that order, which is
+ * what the runtime answers for an order that is unpaid, awaiting delivery, or
+ * whose delivery failed. The panel is never opened over a report that is not
+ * there.
+ */
+export function panelSnapshotFor(sources: SnapshotSources): DeliveryPanelSnapshot | null {
+  const { delivery, order, service } = sources;
+
+  if (delivery === undefined) {
+    return null;
+  }
+
+  return Object.freeze({
+    // The service's own name, and where the catalogue has forgotten a service,
+    // the id the order itself carries. A real value either way: a heading is
+    // not somewhere to invent a word.
+    serviceName: service?.name ?? order.service,
+    proof: proofLines(sources),
+    viewHandle: delivery.viewHandle,
+    downloadHandle: delivery.downloadHandle,
+  });
 }
 
 /** The four rows of the brief's state table. */

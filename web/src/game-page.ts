@@ -19,10 +19,12 @@
  * `appearanceOf` and arrives here already decided, because what a verdict
  * means is the game's business and drawing it is the scene's.
  *
- * Verification and payment are **not** wired: that is the next change. So
- * every agent here stands in its slot unverified, which is exactly what
- * decision 1 says an arriving agent looks like, and the verdict looks are
- * proven by test rather than reachable by hand yet.
+ * Verification, payment and now delivery are all wired: a player verifies an
+ * agent, pays it real EUDemo, opens the report that arrives, and finishes the
+ * round. **Finishing is the newest of those and the only one this file may do
+ * once**: the delivery panel's Finish round is the single call to
+ * `runtime.endRound`, which is what `handoff/next.md` §0a asked for and what
+ * `game-page.source.test.ts` now holds.
  */
 
 import {
@@ -48,6 +50,7 @@ import { PAYMENT_TIMEOUT_MS, SERVER_TIMEOUT_MS, serverUrl } from './services/ser
 import {
   createDeliveryPort,
   createPaymentPort,
+  createReportTextPort,
   createRoundRuntime,
   createVerificationPort,
 } from './services/index';
@@ -57,6 +60,8 @@ import { createCardFlow } from './ui/agent-card-flow';
 import { placeCard } from './ui/agent-card-maths';
 import { cardPaymentOf } from './ui/agent-card-payment';
 import { cardViewModel } from './ui/agent-card-view';
+import { createDeliveryPanel } from './ui/delivery-panel';
+import { panelSnapshotFor } from './ui/delivery-panel-view';
 import { createServiceWindow } from './ui/service-window';
 import { MESSAGES } from './ui/service-window-maths';
 
@@ -134,10 +139,9 @@ if (root === null) {
    * touches nothing at construction, so there is no stand-in here and no code
    * path that exists only for a demo.
    *
-   * Verification and payment are not reachable from this page yet, which is
-   * this change's scope and not an accident. The ports are wired because the
-   * runtime requires them and because the next change should find them
-   * already in place, not because anything calls them today.
+   * All four are reached from this page now — a verification, a payment, a
+   * delivery and the report behind it — so none of them is wiring waiting for
+   * a later change any more.
    */
   const runtime = createRoundRuntime({
     verification: createVerificationPort({
@@ -230,14 +234,23 @@ if (root === null) {
   /**
    * The round finishing is what sends the robots home.
    *
-   * Read from the runtime rather than decided here, so the robots leave
-   * because the round ended and not because this file thought it had. Nothing
-   * on this page can finish a round yet — nothing here calls `endRound`, and
-   * only the dev harness does — so the finished branch is reached by test and
-   * not by hand. **Left that way deliberately**: a finish calls `flow.reset()`,
-   * which hides the open card on the same tick, and a player would lose "Paid ·
-   * report delivered" before reading it. Finishing a round belongs to the
-   * delivery panel, after the report has been read; see `handoff/next.md`.
+   * Read from the runtime rather than decided here, so the robots leave because
+   * the round ended and not because this file thought it had.
+   *
+   * **A round can now be finished from this page**, by the delivery panel's
+   * Finish round and by nothing else — `game-page.source.test.ts` holds that.
+   * `handoff/next.md` §0a was the reason it could not be before: a finish calls
+   * `flow.reset()`, which hides the open card on the same tick, and a player
+   * would have lost "Paid · report delivered" before reading it.
+   *
+   * Three things answer that, and none of them weakens `flow.reset()`. The
+   * control is only reachable from **inside the panel**, which opens only once
+   * the report has arrived and only because the player asked — so by the time a
+   * finish is possible the proof and the report are already in front of them,
+   * and the card's one line is no longer the only account of the payment. The
+   * panel **owns its content**, a snapshot taken when it opened, so clearing
+   * the card cannot blank it. And the panel ends the round **before** it
+   * closes, so a refusal leaves everything exactly as it was.
    */
   runtime.subscribe((notice) => {
     // A payment failure is the one answer the runtime announces and then keeps
@@ -449,13 +462,74 @@ if (root === null) {
     retryDelivery: (order) => {
       runtime.retryDelivery(order);
     },
-    // The panel this opens lands in the next section. Reported until then, the
-    // same way Pay was reported before `agent-card-payment` wired it.
+    /**
+     * Open the delivery panel for this order.
+     *
+     * Everything it will show is assembled by `panelSnapshotFor`, which is pure
+     * and tested on its own — this is the handing-over and nothing else. A
+     * `null` means the runtime offers no delivery for that order, which is what
+     * it answers for one that is unpaid, awaiting delivery or whose delivery
+     * failed; no panel opens over a report that is not there.
+     */
     openReport: (order) => {
-      console.info(`[voxel-guard/web] open report requested for ${order}`);
+      const held = runtime.orders()[order];
+
+      if (held === undefined) {
+        console.error(`[voxel-guard/web] no order ${order} to open a report for`);
+        return;
+      }
+
+      const snapshot = panelSnapshotFor({
+        order: held,
+        delivery: runtime.deliveries()[order],
+        service: findService(held.service),
+        verdict: runtime.findings()[held.agentId] ?? null,
+        decimals: EUDEMO_DECIMALS,
+      });
+
+      if (snapshot === null) {
+        console.error(`[voxel-guard/web] ${order} has no delivery to open`);
+        return;
+      }
+
+      panel.open(snapshot);
     },
     setSelected: (id) => {
       scene.select(id);
+    },
+  });
+
+  /**
+   * The delivery panel, and the only thing on this page that ends a round.
+   *
+   * `finishRound` asks the runtime **first** and the panel closes only if that
+   * was accepted. Ending is all-or-none — `round-runtime`'s own requirement —
+   * so a refusal means nothing changed, and a panel that closed anyway would
+   * tell the player their round had ended when it had not.
+   *
+   * What follows an accepted ending is already here: the subscriber below sees
+   * the finished phase and does what it has always done. So the card being
+   * cleared is exactly what the player pressed for, rather than something that
+   * happened to them — and the panel keeps its own copy of the proof and the
+   * report, so `flow.reset()` cannot blank what they were reading.
+   */
+  const panel = createDeliveryPanel({
+    ports: {
+      readReport: createReportTextPort({
+        serverUrl: serverUrl(),
+        timeoutMs: SERVER_TIMEOUT_MS,
+      }).read,
+      finishRound: () => {
+        const refused = refusalOf(runtime.endRound());
+
+        if (refused === null) {
+          return { finished: true };
+        }
+
+        console.error(`[voxel-guard/web] finishing the round was ${refused}`);
+
+        return { finished: false, reason: refused };
+      },
     },
   });
 
