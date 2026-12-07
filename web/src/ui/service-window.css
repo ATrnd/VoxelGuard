@@ -309,6 +309,28 @@
   box-shadow: inset 0 0 18px rgb(62 224 122 / 0.06);
 }
 
+/**
+ * The connected wallet's account, shortened, in the header.
+ *
+ * Decision 1 of `docs/visual-spec/11-age-lock.md`: it appears the moment the
+ * wallet connects and stays for the page session. In the header rather than on
+ * a card, because the connection belongs to the session and not to the age
+ * check that asked for it.
+ */
+.vg-sw-badge {
+  margin-left: auto;
+  margin-right: 12px;
+  align-self: center;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: #b4bec9;
+  border: 1px solid #2a3642;
+  border-radius: 999px;
+  padding: 2px 8px;
+  white-space: nowrap;
+}
+
 .vg-sw-pill {
   font-size: 11px;
   font-weight: 600;

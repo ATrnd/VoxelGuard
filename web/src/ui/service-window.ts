@@ -24,6 +24,9 @@ import './service-window.css';
 import { SERVICE_ICONS, type ServiceIconName } from '../assets/service-icons';
 import { EUDEMO_DECIMALS, GAME_SERVICES, type GameService } from '../game/services';
 import type { ServiceId } from '../game/ids';
+import { TEXTS as AGE_LOCK_TEXTS, shortenAccount } from './age-lock-maths';
+import type { AgeLockSnapshot } from './age-lock-view';
+import { createAgeLock, type AgeLock, type AgeLockPorts } from './age-lock';
 import {
   CLOSE_BUTTON_LABEL,
   COMING_SOON_PILL,
@@ -50,6 +53,20 @@ export interface ServiceWindowOptions {
   readonly onNotAvailable?: (name: string) => void;
   readonly onOpened?: () => void;
   readonly onClosed?: (reason: ServiceWindowCloseReason) => void;
+  /**
+   * The age lock, on one of the cards.
+   *
+   * Given by the page, because the lock's controls need a flow and
+   * `eslint.config.mjs` does not let this layer reach one. Absent in the tests
+   * that are about the window itself, which is why the lock is optional rather
+   * than built here: a window with no lock is the window that existed before
+   * `age-lock`, and every one of its own tests still describes it.
+   */
+  readonly ageLock?: {
+    /** Which card carries the lock. */
+    readonly serviceId: ServiceId;
+    readonly ports: AgeLockPorts;
+  };
 }
 
 export interface ServiceWindow {
@@ -58,6 +75,15 @@ export interface ServiceWindow {
   /** Close it without choosing. Returns whether it was open. */
   close(reason?: ServiceWindowCloseReason): boolean;
   isOpen(): boolean;
+  /**
+   * Redraw the age lock, and the header's connected badge with it.
+   *
+   * Called by the page whenever the flow reports anything. Remembered, so a
+   * window closed and reopened mid-check comes back showing where the check got
+   * to rather than back at the start — a check that passes while the window is
+   * shut is still a pass when it opens again.
+   */
+  showAgeLock(snapshot: AgeLockSnapshot, account: string | null): void;
   /** Remove it and every listener it added. */
   dispose(): void;
 }
@@ -208,6 +234,60 @@ export function createServiceWindow(options: ServiceWindowOptions = {}): Service
    */
   let ring: HTMLElement[] = [];
 
+  /**
+   * The age lock, and the last thing the page said about it.
+   *
+   * The snapshot outlives the window so that closing and reopening shows where
+   * the check got to. It starts as the collapsed card, which is also what a
+   * window with no lock configured shows.
+   */
+  let lock: AgeLock | null = null;
+  let lockedCard: HTMLElement | null = null;
+  let badge: HTMLElement | null = null;
+  let account: string | null = null;
+  let ageSnapshot: AgeLockSnapshot = {
+    expanded: false,
+    connected: false,
+    gateUnlocked: null,
+    answer: { answer: 'idle', libraryReady: false },
+  };
+
+  /** The cards in reading order, and the close button at the ring's end. */
+  let cardsInOrder: HTMLElement[] = [];
+  let closeControl: HTMLElement | null = null;
+
+  /**
+   * The ring, rebuilt from what is on screen now.
+   *
+   * The age-check area's controls come and go as the check moves, and the ring
+   * is held explicitly — so it has to be rebuilt rather than captured once. They
+   * sit immediately after the card they belong to, which is the document order
+   * a player would expect and the order the brief's own Tab scenario describes.
+   */
+  function rebuildRing(): void {
+    if (closeControl === null) {
+      return;
+    }
+    const next: HTMLElement[] = [];
+    for (const card of cardsInOrder) {
+      next.push(card);
+      if (lock !== null && card === lockedCard) {
+        next.push(...lock.controls());
+      }
+    }
+    next.push(closeControl);
+    ring = next;
+  }
+
+  function paintBadge(): void {
+    if (badge === null) {
+      return;
+    }
+    const shortened = shortenAccount(account);
+    badge.hidden = shortened === null;
+    badge.textContent = shortened ?? '';
+  }
+
   function focusRing(from: Element | null, step: 1 | -1): void {
     if (ring.length === 0) {
       return;
@@ -266,6 +346,14 @@ export function createServiceWindow(options: ServiceWindowOptions = {}): Service
     backdrop.remove();
     backdrop = null;
     ring = [];
+    // The lock's nodes go with the window; its snapshot does not, so the next
+    // open shows where the check got to rather than the start of it.
+    lock?.dispose();
+    lock = null;
+    lockedCard = null;
+    badge = null;
+    cardsInOrder = [];
+    closeControl = null;
     pressedOutside = false;
 
     // Decision 5: no exit animation. The window and the dim go at once.
@@ -321,13 +409,40 @@ export function createServiceWindow(options: ServiceWindowOptions = {}): Service
       close('close-button');
     });
 
-    header.append(heading, closeButton);
+    // The connected account, once there is one. Between the heading and the
+    // close button, so it reads as a property of the window rather than of any
+    // one card — the connection belongs to the page session.
+    const connected = element('span', 'vg-sw-badge');
+    connected.hidden = true;
+    connected.setAttribute('aria-label', AGE_LOCK_TEXTS.connectedBadgeLabel);
+    badge = connected;
+    paintBadge();
+
+    header.append(heading, connected, closeButton);
 
     const grid = element('div', 'vg-sw-grid');
     const cards: HTMLElement[] = [];
 
     for (const service of services) {
       const card = cardElement(service);
+
+      if (options.ageLock !== undefined && options.ageLock.serviceId === service.id) {
+        // The lock owns this card's press, so the window adds no listener of
+        // its own: a locked card does not report "not available", because it is
+        // not coming soon — it is locked, and pressing it opens the age check.
+        const built = createAgeLock({
+          card,
+          ports: options.ageLock.ports,
+          onControlsChanged: rebuildRing,
+        });
+        built.update(ageSnapshot);
+        lock = built;
+        lockedCard = card;
+        cards.push(card);
+        grid.append(built.cell);
+
+        continue;
+      }
 
       card.addEventListener('click', () => {
         // A detached node still runs its listeners, so a second press landing
@@ -369,7 +484,9 @@ export function createServiceWindow(options: ServiceWindowOptions = {}): Service
 
     host.append(next);
     backdrop = next;
-    ring = [...cards, closeButton];
+    cardsInOrder = cards;
+    closeControl = closeButton;
+    rebuildRing();
     dialog.focus();
 
     options.onOpened?.();
@@ -386,6 +503,16 @@ export function createServiceWindow(options: ServiceWindowOptions = {}): Service
 
     isOpen(): boolean {
       return backdrop !== null;
+    },
+
+    showAgeLock(snapshot: AgeLockSnapshot, next: string | null): void {
+      ageSnapshot = snapshot;
+      account = next;
+      // Remembered even while shut, so a check that finished behind a closed
+      // window is still finished when it opens.
+      lock?.update(snapshot);
+      paintBadge();
+      rebuildRing();
     },
 
     dispose(): void {
