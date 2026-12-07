@@ -34,6 +34,7 @@ import {
   priceParts,
   serviceAccessibleName,
 } from './service-window-maths';
+import { guardScrolling } from './scroll-guard';
 
 /** Why a window closed. The page logs a different sentence for each. */
 export type ServiceWindowCloseReason = 'close-button' | 'backdrop' | 'escape' | 'chosen';
@@ -357,6 +358,11 @@ export function createServiceWindow(options: ServiceWindowOptions = {}): Service
 
     next.addEventListener('pointerdown', onPointerDown);
     next.addEventListener('pointerup', onPointerUp);
+    // A wheel or a touch over the dimmed window is not a camera move. It
+    // cannot reach the camera from here — `OrbitControls` is on the canvas and
+    // the backdrop is mounted outside it — so this makes a property of the
+    // mounting into a property of the component. See `scroll-guard.ts`.
+    guardScrolling(next);
     // Captured on the document so Esc and Tab are answered wherever focus is,
     // including on the window itself, which is where it starts.
     document.addEventListener('keydown', onKeyDown, true);

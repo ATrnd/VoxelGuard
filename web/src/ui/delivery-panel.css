@@ -86,6 +86,7 @@
 }
 
 .vg-dp__header {
+  flex: 0 0 auto;
   display: flex;
   gap: 8px;
   align-items: center;
@@ -142,6 +143,7 @@
 
 /* The proof block: a muted label, then the value, in mono. */
 .vg-dp__proof {
+  flex: 0 0 auto;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -185,10 +187,38 @@
   cursor: pointer;
 }
 
+/**
+ * The middle of the column, and the one part that gives.
+ *
+ * **`min-height: 0` is the whole of the bug this fixes.** A flex item's
+ * `min-height` defaults to `auto`, which means "never shrink below your
+ * content" — so without this the column grew to the report's full height, the
+ * panel overflowed its own bottom edge, and the footer went off the screen
+ * where the player could not reach Download or Finish round. `overflow-y` on a
+ * box that is never shorter than its content has nothing to do.
+ *
+ * It was missing because this element had **no rule at all**: the scrolling
+ * `.vg-dp__report` is nested inside it, so its `flex: 1` was being measured
+ * against a box with no height of its own rather than against the panel.
+ */
+.vg-dp__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
 /* The report itself: the only part that scrolls. */
 .vg-dp__report {
   flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
+  /* A wheel that reaches the end of the report stops there rather than
+   * scrolling whatever is behind it. */
+  overscroll-behavior: contain;
+  /* Touch may pan the report vertically. Without this the browser can hand the
+   * gesture to the page instead. */
+  touch-action: pan-y;
   margin-top: 10px;
   font-family: Inter, system-ui, sans-serif;
   font-size: 14px;
@@ -259,6 +289,10 @@
 .vg-dp__waiting,
 .vg-dp__problem {
   flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
   margin-top: 10px;
   color: #c0c7d0;
   font-size: 14px;
@@ -281,6 +315,18 @@
   }
 }
 
+/**
+ * The footer, which never scrolls away.
+ *
+ * `flex: 0 0 auto` rather than the default `0 1 auto`: a shrinkable footer is a
+ * footer that disappears first when the report is long, which is exactly the
+ * failure a player reported — Download and Finish round off the bottom of the
+ * screen.
+ */
+.vg-dp__footer {
+  flex: 0 0 auto;
+}
+
 .vg-dp__refusal {
   margin-top: 8px;
   color: #f5b041;
@@ -292,6 +338,7 @@
 }
 
 .vg-dp__actions {
+  flex: 0 0 auto;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;

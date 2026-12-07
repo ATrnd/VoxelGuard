@@ -32,6 +32,7 @@ import {
 } from './agent-card-maths';
 import { ROW_STATE_WORDS, type CheckRow, type RowState } from './agent-card-verdict';
 import type { CardButton, CardTitle, CardViewModel } from './agent-card-view';
+import { guardScrolling } from './scroll-guard';
 
 /** Why the card stopped being shown. Sending away is not one of these. */
 export type AgentCardHideReason = 'close-button' | 'escape';
@@ -191,6 +192,12 @@ export function createAgentCard(options: AgentCardOptions = {}): AgentCard {
       window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
   const root = element('div', 'vg-ac');
+  // A wheel or a touch over the card is not a camera move. It cannot reach the
+  // camera from here — `OrbitControls` is on the canvas and the card is mounted
+  // outside it — so this turns a property of the mounting into a property of
+  // the component, and makes it assertable. See `scroll-guard.ts`. The listener
+  // lives as long as this node does, which `dispose` removes.
+  guardScrolling(root);
   root.setAttribute('role', 'dialog');
   // Not modal: the player may still orbit the scene behind it.
   root.setAttribute('aria-modal', 'false');

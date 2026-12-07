@@ -239,3 +239,101 @@ describe('the panel`s stylesheet', () => {
     }
   });
 });
+
+/**
+ * The column, and the bug a player found by hand.
+ *
+ * The report body overflowed the panel instead of scrolling, so the text ran
+ * past the bottom edge and Download and Finish round could not be reached. The
+ * cause was that `.vg-dp__body` — the box the report is rendered into — had
+ * **no rule at all**, so the scrolling `.vg-dp__report` inside it was sizing
+ * itself against a box with no height of its own rather than against the panel;
+ * and a flex item's `min-height` defaults to `auto`, which means "never shrink
+ * below your content".
+ *
+ * These read the stylesheet because that is where the bug was. A browser is
+ * still the only thing that can say it scrolls; what a test can hold is that
+ * every rule the fix needs is present and that none of them is lost later.
+ */
+describe('the panel is a fixed-height column', () => {
+  let panelCss = '';
+
+  beforeAll(async () => {
+    panelCss = await readFile(`${HERE}delivery-panel.css`, 'utf8');
+  });
+
+  /**
+   * One rule's declarations.
+   *
+   * Takes the selector's own regular expression rather than a string, because
+   * two of the rules below are comma-separated pairs and one is the bare
+   * `.vg-dp`, which has to be told apart from `.vg-dp__header` — the `\\s*\\{`
+   * is what does that.
+   */
+  function block(selector: RegExp): string {
+    const found = new RegExp(`${selector.source}\\s*\\{([^}]*)\\}`).exec(panelCss);
+
+    return found?.[1] ?? '';
+  }
+
+  it('bounds the panel top and bottom, so the column has a height to divide', () => {
+    const panel = block(/\.vg-dp/);
+
+    expect(panel).toMatch(/position:\s*fixed/);
+    expect(panel).toMatch(/top:\s*var\(--vg-dp-edge\)/);
+    expect(panel).toMatch(/bottom:\s*var\(--vg-dp-bottom\)/);
+    expect(panel).toMatch(/flex-direction:\s*column/);
+  });
+
+  it('keeps the header and the proof block at their own size', () => {
+    for (const selector of [/\.vg-dp__header/, /\.vg-dp__proof/]) {
+      expect(block(selector), String(selector)).toMatch(/flex:\s*0 0 auto/);
+    }
+  });
+
+  /**
+   * The rule that was missing entirely, and the one `min-height` that fixes it.
+   */
+  it('gives the body the column`s remaining height, and lets it shrink', () => {
+    const body = block(/\.vg-dp__body/);
+
+    expect(body).not.toBe('');
+    expect(body).toMatch(/flex:\s*1 1 auto/);
+    expect(body).toMatch(/min-height:\s*0/);
+    expect(body).toMatch(/flex-direction:\s*column/);
+  });
+
+  it('scrolls the report, and only the report', () => {
+    const report = block(/\.vg-dp__report/);
+
+    expect(report).toMatch(/flex:\s*1 1 auto/);
+    expect(report).toMatch(/min-height:\s*0/);
+    expect(report).toMatch(/overflow-y:\s*auto/);
+    expect(report).toMatch(/overscroll-behavior:\s*contain/);
+    expect(report).toMatch(/touch-action:\s*pan-y/);
+  });
+
+  it('keeps the loading and problem bodies scrollable on the same terms', () => {
+    const waiting = block(/\.vg-dp__waiting,\s*\.vg-dp__problem/);
+
+    expect(waiting).toMatch(/min-height:\s*0/);
+    expect(waiting).toMatch(/overflow-y:\s*auto/);
+  });
+
+  it('never lets the footer shrink, which is how the buttons went off screen', () => {
+    expect(block(/\.vg-dp__footer/)).toMatch(/flex:\s*0 0 auto/);
+    expect(block(/\.vg-dp__actions/)).toMatch(/flex:\s*0 0 auto/);
+  });
+
+  it('gives nothing but the report and the waiting lines an overflow of its own', () => {
+    // Comments stripped first: a selector captured together with the comment
+    // above it is still that selector, and the preceding prose is not part of
+    // the claim.
+    const rules = panelCss.replaceAll(/\/\*[\s\S]*?\*\//g, '');
+    const scrollers = [...rules.matchAll(/([^{}]+)\{[^}]*overflow-y:\s*auto[^}]*\}/g)]
+      .map((match) => (match[1] ?? '').replaceAll(/\s+/g, ' ').trim())
+      .sort();
+
+    expect(scrollers).toEqual(['.vg-dp__report', '.vg-dp__waiting, .vg-dp__problem']);
+  });
+});

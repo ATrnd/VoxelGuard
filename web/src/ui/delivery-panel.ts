@@ -40,6 +40,7 @@ import {
   type PanelState,
   type ProofLine,
 } from './delivery-panel-view';
+import { guardScrolling } from './scroll-guard';
 
 export type { DeliveryPanelSnapshot };
 
@@ -543,12 +544,28 @@ export function createDeliveryPanel(options: DeliveryPanelOptions): DeliveryPane
     actions = element('div', 'vg-dp__actions');
     refusalLine = element('p', 'vg-dp__refusal');
 
+    // A footer of its own, so the controls are a block that never gives: the
+    // report is the only part of the column allowed to shrink or scroll. A
+    // player reported Download and Finish round off the bottom of the screen,
+    // which is what a shrinkable footer under an unbounded body looks like.
+    const footer = element('footer', 'vg-dp__footer');
+    footer.append(refusalLine, actions);
+
     // The × is **last in the document** and put at the top right by CSS, which
     // is the arrangement that gets the brief's placement without inventing a
     // tab order. The service window had to override the browser's order for
     // exactly this reason — its brief named one. This brief names none, so
     // document order is kept and the close button is simply not first in it.
-    panel.append(header, proofBlock(next.proof), bodyHost, refusalLine, actions, closeButton);
+    panel.append(header, proofBlock(next.proof), bodyHost, footer, closeButton);
+
+    // A wheel, a trackpad or a touch over the panel scrolls the report and
+    // nothing else. It cannot reach the camera today for a structural reason —
+    // `OrbitControls` is attached to the canvas, and the panel is mounted
+    // outside it — but that is a fact about where this is mounted rather than
+    // a rule, and the `host` option lets a caller change it. Stopping the
+    // event here makes it a rule. **`preventDefault` is deliberately not
+    // called**: that would be the thing that stops the report scrolling.
+    guardScrolling(panel);
 
     document.addEventListener('keydown', onKeyDown, true);
     host.append(panel);

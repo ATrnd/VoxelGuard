@@ -87,10 +87,38 @@ missing value hides its line; nothing is filled in.
 `web/src/ui/delivery-panel-view.ts`: the ×'s accessible name, and "Copied ✓",
 which mirrors the brief's own "Downloaded ✓" and its 1500 ms.
 
-**Owed: the by-hand round.** It spends 0.25 EUDemo and has not been taken. Until
-it has, this panel is proven by test and not by hand — and a stand-in and the
-real thing have disagreed about what decides an answer more than once in this
-project.
+**The by-hand round is under way and has already found one bug.** Steps 1–3
+passed on 2026-12-07 — Open report on the delivered card, the panel, and the
+proof block against the real payment. Then the report body **overflowed the
+panel instead of scrolling**: the text ran past the bottom edge and Download
+and Finish round could not be reached.
+
+**The cause was a missing rule, not a wrong one.** `.vg-dp__body` — the box the
+report is rendered into — had **no CSS rule at all**, so the scrolling
+`.vg-dp__report` nested inside it was sizing itself against a box with no height
+of its own rather than against the panel; and a flex item's `min-height`
+defaults to `auto`, which means "never shrink below your content", so
+`overflow-y: auto` had nothing to do. The column now gives the body
+`flex: 1 1 auto; min-height: 0`, the report scrolls with
+`overscroll-behavior: contain` and `touch-action: pan-y`, and the controls sit
+in a `.vg-dp__footer` that is `flex: 0 0 auto` — a shrinkable footer is a footer
+that disappears first.
+
+**No test could have caught it, and that is worth being exact about.** Every
+assertion was over the view model and the nodes, and both were correct: the
+right elements with the right text in the right order. What was wrong was how
+they were _laid out_, which only a browser computes. The guards added after it
+are the honest ones — the stylesheet's own rules, read as text.
+
+**And a claim that was true only by accident is now a property.** A wheel over
+the panel, the card or the window could not reach the camera because
+`OrbitControls` is on the canvas and all three are mounted outside it. All three
+take a `host`, so that was a fact about placement rather than a rule;
+`scroll-guard.ts` makes it one, stopping the gesture travelling and **never**
+calling `preventDefault`, which would be the thing that stops the scrolling.
+
+**Still owed: steps 4 onward** — the report reading cleanly, Download saving the
+file, × and Escape, Finish round, and the second paid round.
 
 ## Capabilities
 
