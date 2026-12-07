@@ -30,4 +30,17 @@ export default defineConfig({
     port: 5173,
     strictPort: true,
   },
+  preview: {
+    // The same port as `server` above, for the same reason: `WEB_ORIGIN` names
+    // one origin, and the production preview has to be able to use it too, or
+    // a by-hand round against the built pages fails on CORS. Vite's own
+    // default here is 4173, a second origin the server would refuse.
+    //
+    // The consequence is that **dev and preview cannot run at the same time**.
+    // `strictPort` makes that a loud failure at startup rather than a silent
+    // move to another port, which is the whole point: stop the dev server
+    // first, then preview.
+    port: 5173,
+    strictPort: true,
+  },
 });

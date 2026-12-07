@@ -137,6 +137,11 @@ accepts browser requests from `WEB_ORIGIN` only, and a drifted port would break
 verification with CORS as the real cause. If you change either the port or
 `WEB_ORIGIN`, change both.
 
+**`npm run preview -w web` is pinned to 5173 too**, so a by-hand round against
+the production build uses the same single `WEB_ORIGIN`. The two therefore
+**cannot run at the same time** — stop `npm run dev:web` before previewing, and
+the clash will say so at startup rather than moving to another port.
+
 ### Checking the real testnet
 
 ```sh

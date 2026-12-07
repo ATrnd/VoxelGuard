@@ -96,4 +96,23 @@ describe("vite's input map", () => {
     // now, so a lingering `game.html` input would fail the build outright.
     expect(config).not.toContain("'game.html'");
   });
+
+  it('pins the dev server and the preview to the one origin', async () => {
+    // Comments stripped first, for the reason `game-page.source.test.ts` gives
+    // at length: the config's own comment explains that Vite's preview default
+    // is 4173 and why that port is refused, and an assertion that the number is
+    // absent finds it in the explanation.
+    const config = (await file('vite.config.ts'))
+      .replaceAll(/\/\*[\s\S]*?\*\//g, '')
+      .replaceAll(/\/\/.*$/gm, '');
+
+    // `WEB_ORIGIN` names one origin and the server grants CORS to that string
+    // alone, so both servers have to answer on it. A by-hand round against the
+    // built pages would otherwise fail on CORS with the port as the only clue.
+    // `strictPort` on both turns a clash into a startup error, which is also
+    // what stops the two being run at once.
+    expect(config).toMatch(/server:\s*\{\s*port:\s*5173,\s*strictPort:\s*true,?\s*\}/);
+    expect(config).toMatch(/preview:\s*\{\s*port:\s*5173,\s*strictPort:\s*true,?\s*\}/);
+    expect(config).not.toContain('4173');
+  });
 });
