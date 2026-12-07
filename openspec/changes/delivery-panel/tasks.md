@@ -38,26 +38,34 @@ and state. Nothing visual is invented, and where the brief stops the work stops.
 
 ## 2. The markdown renderer, which never assembles markup
 
-- [ ] 2.1 Add the block half of `web/src/ui/delivery-panel-markdown.ts`: a
+- [x] 2.1 Add the block half of `web/src/ui/delivery-panel-markdown.ts`: a
       DOM-free parser from text to plain tokens over the brief's subset —
       headings, paragraphs, unordered and ordered lists, tables, fenced code —
       with anything outside it becoming paragraph text rather than being
       dropped. Verify: a DOM-free test per construct, plus a raw HTML block, a
       `<script>` block, an unterminated fence, a table with a missing cell and a
       very long single line, each arriving as text.
-- [ ] 2.2 Add the inline half: bold, italic and inline code, with links and
+- [x] 2.2 Add the inline half: bold, italic and inline code, with links and
       images reduced to their own text so **no URL is ever produced**. Verify:
       tests assert a link's text survives and its target appears nowhere, an
       image renders as its alt text with no source, and `javascript:` and
       `data:` in report text stay literal characters.
-- [ ] 2.3 Add the builder that turns tokens into nodes with `createElement` and
+- [x] 2.3 Add the builder that turns tokens into nodes with `createElement` and
       `textContent` only, and the guard behind it: a source test over the whole
       `ui` layer finding no `innerHTML`, `outerHTML`, `insertAdjacentHTML`,
       `document.write`, `DOMParser` or `createContextualFragment`, matched on
       property and method names rather than on prose. Verify: a `happy-dom`
       test renders a hostile report and reads the text off it; probe by making
       the builder use `innerHTML` for one case and confirming the source test
-      fails, then restore.
+      fails, then restore. **Found while writing it:** the layer already has
+      three `innerHTML` uses — `agent-card.ts:93` and `service-window.ts:93,110`
+      parse repo-authored markup, the brief's SVG icons and the card's template,
+      into a detached `<template>`, and no report reaches them. A blanket ban
+      would have meant rewriting two by-hand-verified modules, so the guard is
+      in two halves instead: none of these APIs in the panel's own modules at
+      all, and `innerHTML` in **exactly** those two files, assigned only into a
+      `template`. A fourth use anywhere fails. Probed: both halves failed on the
+      planted use.
 
 ## 3. The panel's figures, proof and states
 
