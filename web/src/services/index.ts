@@ -1,5 +1,6 @@
 export * from './delivery';
 export * from './payment';
+export * from './report-text';
 export * from './round-runtime';
 export * from './verification';
 

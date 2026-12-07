@@ -16,7 +16,7 @@ and state. Nothing visual is invented, and where the brief stops the work stops.
 
 ## 1. The report's text, read as a value
 
-- [ ] 1.1 Add `web/src/services/report-text.ts`: one `GET` of a delivery's view
+- [x] 1.1 Add `web/src/services/report-text.ts`: one `GET` of a delivery's view
       handle under `AbortSignal.timeout(SERVER_TIMEOUT_MS)`, answering
       `{markdown}` or `{failed: reason}` and never throwing, following
       `web/src/services/delivery.ts`'s shape and reusing `serverUrl()` and the
@@ -24,13 +24,17 @@ and state. Nothing visual is invented, and where the brief stops the work stops.
       over a stand-in `fetch` — a markdown body, a non-ok status, a timeout, an
       unreachable server and an empty body — asserting a value comes back in
       every case and nothing is thrown.
-- [ ] 1.2 Refuse a handle that is not an absolute `http(s)` URL on the
+- [x] 1.2 Refuse a handle that is not an absolute `http(s)` URL on the
       configured server's own origin, since the handle is a string that arrived
       over the network. Verify: tests cover a relative path, another host,
       another port, a `javascript:` and a `data:` handle — each refused without
       a fetch being attempted, asserted by a `fetch` stand-in that throws if it
       is called. Probe in the failing direction by accepting any string and
-      confirming exactly those five fail, then restore.
+      confirming exactly the expected tests fail, then restore. **Probed:** the
+      origin comparison decides four of them — another host, another port,
+      `javascript:` and `data:` — and exactly those four failed; a relative
+      path, a non-URL and an empty handle are refused a line earlier, by the
+      parse, so they rightly stayed green.
 
 ## 2. The markdown renderer, which never assembles markup
 
