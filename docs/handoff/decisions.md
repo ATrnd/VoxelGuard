@@ -260,3 +260,33 @@ follows is only the _why_ that no spec states, and that would be guessed wrong.
   own answer is the one that decides. Picking unconditionally and trusting the
   pick would have broken Try again after an outage, whose status is verifiable
   but not pickable.
+
+- **The favicon is a voxel torii gate, generated from the gate's own box list.**
+  Grid green #3ee07a on scene background #14171f, an SVG that reads at 16 px.
+  Decided 2026-12-07, and asked rather than invented: nothing in the visual spec
+  said what the icon should be, which is why it sat in `next.md` as a decision
+  through five changes rather than being quietly drawn.
+
+  The part worth keeping is **how** it is made. `web/src/assets/favicon-icon.ts`
+  projects the front elevation of `torii-boxes.json` — the same 233 boxes the
+  scene builds the gate from — onto a 16-cell square, and a test holds the
+  committed `web/public/favicon.svg` byte-identical to what that produces. So
+  the icon cannot drift from the gate on screen, and a hand-drawn gate, which
+  would have been about twenty lines either way, would have had nothing stopping
+  it. Drawing it freehand was the alternative, and it is the one CLAUDE.md
+  forbids.
+
+  It keeps only what forms the pillars and the beam. The gate is the game
+  variant: it carries a head, a visor and a 49-box glyph between its pillars,
+  and at 16 px those fill the opening until the gate stops reading as a gate at
+  all — the whole frame goes to a solid band over two legs. Dropping them keeps
+  the beam's upturned tips, which `docs/visual-spec/03-torii-gate.md:56` names,
+  and keeps the opening an opening. That selection is one line,
+  `isGateStructure`, exported so it can be argued with.
+
+  One thing was got wrong on the way and is worth the warning: the change's own
+  spec first asked the icon to show "both crossbeams" with "the gap between the
+  crossbeams" visible. The gate has neither — it has **one** top beam with
+  upturned tips and an antenna above it. The requirement was written from an
+  idea of a torii rather than from this one, and it was unsatisfiable until it
+  was corrected against the brief. A spec can invent a visual just as code can.

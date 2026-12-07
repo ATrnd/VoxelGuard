@@ -859,10 +859,11 @@ authoritative. **None is open.** Both of the two that were open closed on
   **Asked before it was done**, because promoting it is what makes the decision
   rather than merely using it.
 
-One thing is still unsettled but was never on that list: **the favicon**.
-Nothing in the visual spec says what the icon should be, so it is a decision
-rather than a task — it is tracked in `handoff/next.md`, under the page and
-build work, and must not be invented.
+**The favicon was settled on 2026-12-07** and was never on that list. Nothing
+in the visual spec said what the icon should be, so it was a decision rather
+than a task; it was asked rather than invented, and the answer — a voxel torii
+gate derived from the gate's own box list — is in `handoff/decisions.md` and
+under "Decided" in `config.yaml`.
 
 **Three were decided on 2026-12-05** and are no longer open — reasoning in
 `handoff/decisions.md`, and they now sit under "Decided" in `config.yaml`:

@@ -1,6 +1,8 @@
-Development-only tooling; loaded by main.ts only when `import.meta.env.DEV`, and
-proven absent from the production build. Nothing but the entry file may import
-this layer, which is what keeps a stand-in service out of what players receive.
+Development-only tooling; loaded by `dev-page.ts` — the harness's own page root
+— only when `import.meta.env.DEV`, and proven absent from the production build.
+Nothing but that one entry file may import this layer, which is what keeps a
+stand-in service out of what players receive, and what keeps the game page at
+the root URL from reaching in here at all.
 
 ## The round harness
 
@@ -8,8 +10,8 @@ A page for playing a whole round by hand against the stand-in services.
 
 ```
 npm run dev:web
-# then open the address it prints, with the marker appended:
-http://localhost:5173/?dev-round
+# then open the harness's own page, with the marker appended:
+http://localhost:5173/dev.html?dev-round
 ```
 
 The dev server is **pinned to 5173** with `strictPort`, so a busy port fails at
@@ -17,8 +19,9 @@ startup rather than quietly moving — the server allows exactly one browser
 origin, and a silent move would break verification with CORS as the only clue.
 Free the port rather than looking for another address.
 
-Without `?dev-round` the page is the ordinary development page; the harness only
-appears when it is asked for.
+Without `?dev-round` the page is empty; the harness only appears when it is
+asked for. The root URL is the game page, and `?dev-round` on it does nothing
+at all — there is no code on that page that reads it.
 
 What it offers: a cast (which agents arrive, what each turns out to be when
 verified, whether payments or deliveries fail, whether answers are held back), a

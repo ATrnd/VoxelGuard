@@ -298,7 +298,7 @@ export function createGameScene(container: HTMLElement, options: GameSceneOption
 
   const canvas = renderer.domElement;
   // Fixed and inset 0, so the view fills the window whatever the page around
-  // it does. The background matches the page's own, set in game.html, so the
+  // it does. The background matches the page's own, set in index.html, so the
   // first paint is already the right colour.
   canvas.style.position = 'fixed';
   canvas.style.inset = '0';

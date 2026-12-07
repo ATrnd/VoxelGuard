@@ -32,8 +32,9 @@ it. No change below can start its visual sections until it does.
 - **The composition root.** `eslint.config.mjs:25-31` lets `scene` and `ui`
   import `game`, `assets` and `shared` — but **not `services`** — and
   `eslint.config.mjs:65-79` lets only `scene` and `assets` import `three`. So
-  nothing may currently see both the runtime and the view except `dev` and
-  `web/src/main.ts`. Change 1 settles where the real page is composed; this is a
+  nothing may currently see both the runtime and the view except `dev` and the
+  entry files at the top of `web/src`. Change 1 settles where the real page is
+  composed; this is a
   layer decision, not a visual one.
 - **`E1` is not a tracked decision.** No `E1` exists in `openspec/config.yaml`
   or anywhere in the repo — its open decisions are four unnumbered bullets.

@@ -71,6 +71,14 @@ context: |
   - None open.
 
   ## Decided — reasoning in `docs/handoff/decisions.md`
+  - The favicon is a voxel torii gate in the grid green #3ee07a on the scene
+    background #14171f, an SVG that reads at 16 px. It is generated from
+    `torii-boxes.json` — the gate's own box list — and not drawn, so it cannot
+    drift from the gate on screen; a test holds the committed file identical to
+    what the generator produces. Only what forms the pillars and the beam is
+    kept, because the head, visor and glyph fill the opening at that size.
+    Decided 2026-12-07, after sitting as a decision rather than a task because
+    nothing in the visual spec said what the icon should be.
   - How the villain's credentials are broken: it claims token 1484, whose card
     no longer hashes to the chain, so the badge check fails however convincing
     the disguise. A real testnet token, verified against the live registry —

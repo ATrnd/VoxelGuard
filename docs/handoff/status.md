@@ -519,8 +519,8 @@ variable is the 760 px breakpoint, because a `@media` query cannot read `var()`;
 its literal is pinned to the module instead.
 
 **This is the repo's first CSS.** It arrives through
-`import './service-window.css'`, so Vite bundles and fingerprints it and
-`game.html` keeps no stylesheet link — which is why
+`import './service-window.css'`, so Vite bundles and fingerprints it and the
+game page keeps no stylesheet link — which is why
 `game-page.source.test.ts`'s "brings in no stylesheet" still passes unchanged.
 The fonts are self-hosted from `@fontsource/jetbrains-mono` and
 `@fontsource/inter`, pinned exact; the build emits 22 woff2 files and no CDN is
@@ -689,9 +689,9 @@ zero every 3600 seconds … one jump an hour". Both hold only if the elapsed
 reset every 3000 seconds, which is not an hour. Recorded in `gate-maths.ts`
 beside the constant.
 
-**Two console items, neither a defect.** `game.html` asks for `/favicon.ico`
-and gets a 404 — noted in `handoff/next.md` with the page and build work, and
-flagged as a visual nobody may invent. And the first frame took 131 ms once:
+**Two console items, neither a defect.** The page asked for `/favicon.ico` and
+got a 404 — closed by `root-and-favicon` on 2026-12-07, which supplied the icon
+as a decision rather than inventing one. And the first frame took 131 ms once:
 harmless by construction, because `lastFrameMs` starts null so the first frame's
 `dt` is 0, and any long frame is capped at 0.1 s so the hover ease can never
 jump because a frame was slow.
@@ -814,9 +814,10 @@ been watched**, during `start-pose`'s round on 2026-12-05: at the edge of the
 pan circle the logged pose never went past a limit, and the look-up limit
 stopped the camera dead with no bounce.
 
-The page is `game.html`; the root URL still opens the ordinary page and the
-harness still lives behind `?dev-round`. **Before the video that has to swap
-over** — recorded in `handoff/next.md`.
+The page is now `index.html`, the root URL — swapped by `root-and-favicon` on
+2026-12-07. The harness has `dev.html` of its own and still opens only with the
+marker, at `/dev.html?dev-round`; `?dev-round` on the root does nothing, because
+nothing on the game page reads it.
 
 ## The age check: a real proof has now been judged
 

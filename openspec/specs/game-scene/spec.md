@@ -145,9 +145,16 @@ scene.
 
 ### Requirement: A page of its own
 
-The game page SHALL be a separate page from the development harness, composed in
-one place that may see both the view and the game's services, and the view SHALL
-NOT be able to reach a service itself.
+The game page SHALL be what the root URL opens, and SHALL be a separate page
+from the development harness, composed in one place that may see both the view
+and the game's services, and the view SHALL NOT be able to reach a service
+itself.
+
+#### Scenario: The root URL
+
+- **WHEN** the web app's root URL is opened, with nothing after it
+- **THEN** the game page is what appears, with no filename to type and no
+  redirect on the way
 
 #### Scenario: The harness is not redressed
 

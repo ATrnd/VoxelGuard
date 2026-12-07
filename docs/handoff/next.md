@@ -302,21 +302,17 @@ cast sits low in frame. Three briefs' start-pose screenshots are still labelled
 as captured at the old pose rather than re-shot, so a future round re-reading
 them needs that label first.
 
-**The page has no favicon.** Seen in the console during `game-torii`'s by-hand
-round on 2026-12-05: `game.html` asks for `/favicon.ico` and gets a 404. It
-costs nothing and shows up in any recording, so it belongs with the page and
-build work below rather than with a scene brief. Nothing in the visual spec
-says what the icon should be, so it is a decision, not a task — do not invent
-one.
+**Both of this section's remaining items were done by `root-and-favicon` on
+2026-12-07** — the favicon and the root URL. The favicon's decision is in
+`decisions.md`; what follows is only what a later round still needs to know.
 
-**Owed before the video: the root URL must open the game page, with the harness
-behind `?dev-round`.** `game-scene` does the opposite on purpose — the game
-page is `game.html` and the root still opens the ordinary page — because the
-brief's full-window chrome would otherwise redress the harness's own host page,
-which `openspec/specs/dev-round-page/spec.md` forbids. Swapping them means
-moving the harness's host out of `index.html` so the harness keeps a plain,
-undecorated page to mount into while the root becomes the game. It is a page
-and build change, not a scene change, and nothing in the brief settles it.
+The icon is **generated, not maintained**: `web/src/assets/favicon-icon.ts`
+projects the gate's own box list onto a 16-cell square and
+`npm run favicon -w web` writes `web/public/favicon.svg`. A test holds the
+committed file byte-identical to what the generator produces, so a change to
+`torii-boxes.json` fails there rather than in a tab — run the command and
+commit what it writes. It keeps only the pillars and the beam: the head, visor
+and glyph fill the opening at 16 px.
 
 ## 5. The page's wiring, lifted out so a test can construct it
 

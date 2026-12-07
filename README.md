@@ -88,7 +88,9 @@ npm run dev:web          # terminal 2 — 127.0.0.1:5173
 npm run dev:agent        # terminal 3 — 127.0.0.1:8788, needed to buy a report
 ```
 
-Then open <http://localhost:5173/?dev-round>, tick **verify against the real
+<http://localhost:5173/> opens the game page. To play a round against the
+stand-in services instead, open <http://localhost:5173/dev.html?dev-round> —
+the harness's own page — tick **verify against the real
 server**, and play a round: request → choose → arrives → pick → **verify**. The
 legit agent passes as legit, having really been checked on Concordium testnet;
 payment and delivery are stood in, so the round still reaches a collected
@@ -184,6 +186,7 @@ project's Node even from a shell using a different one.
 | `dev`      | anything                   | no      |
 
 `scene` and `ui` cannot import each other or `services`. Nothing imports `dev`
-except `web/src/main.ts`, which loads it behind `import.meta.env.DEV` so it is
+except `web/src/dev-page.ts`, the harness's own page, which loads it behind
+`import.meta.env.DEV` so it is
 tree-shaken out of production builds. Other npm packages are unrestricted; only
 `three` is confined, to the two layers that render.
