@@ -220,6 +220,16 @@ export type AgeFlow = {
    * fetch of our own JavaScript.
    */
   readonly open: () => Promise<void>;
+  /**
+   * Connect the wallet and stop there. Never throws, and **spends nothing**.
+   *
+   * Its own entry point because the age lock offers Connect wallet as its own
+   * control — `docs/visual-spec/11-age-lock.md` decision 2 — and a player who
+   * has not connected yet should be able to do that without a check beginning
+   * and an anchor being paid for. {@link begin} still connects when it has to,
+   * so calling this first is an option rather than a requirement.
+   */
+  readonly connectWallet: () => Promise<void>;
   /** Run a whole check, step by step. Never throws. */
   readonly begin: () => Promise<void>;
   /** Abandon the check. Does nothing once the proof has been sent. */
@@ -316,6 +326,46 @@ export function createAgeFlow(parts: {
     if (step.step === 'ready') {
       show({ step: 'ready', libraryReady: ready });
     }
+  };
+
+  const connectWallet = async (): Promise<void> => {
+    cancelled = false;
+    const libraryReady = step.step === 'ready' ? step.libraryReady : false;
+
+    // Shown before anything is asked, so a second attempt after a stop is not
+    // swallowed by the first stop's answer — `stop` keeps the first within a
+    // run, on purpose, and this is where a new run starts.
+    show({ step: 'connecting' });
+
+    const ability = await wallet.ability();
+    if (ability === 'absent') {
+      stop('wallet-absent', 'nothing');
+      return;
+    }
+    if (ability === 'too-old') {
+      stop('wallet-too-old', 'nothing');
+      return;
+    }
+
+    if (!(await wallet.connected())) {
+      const connection = await wallet.connect();
+      if (connection === 'declined') {
+        stop('connect-declined', 'nothing');
+        return;
+      }
+      if (connection === 'prompt-open') {
+        stop('prompt-open', 'nothing');
+        return;
+      }
+      if (connection === 'no-answer') {
+        stop('connect-no-answer', 'nothing');
+        return;
+      }
+    }
+
+    // Connected, and nothing has been asked of the server: back to where a
+    // check can be begun from.
+    show({ step: 'ready', libraryReady });
   };
 
   const begin = async (): Promise<void> => {
@@ -448,7 +498,7 @@ export function createAgeFlow(parts: {
     changed();
   };
 
-  return { step: () => step, gate: () => gate, open, begin, cancel, refreshGate };
+  return { step: () => step, gate: () => gate, open, connectWallet, begin, cancel, refreshGate };
 }
 
 /**

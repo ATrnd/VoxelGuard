@@ -99,6 +99,8 @@ function panelFor(script: Script): {
       calls.push('ability');
       return Promise.resolve(script.ability ?? 'able');
     },
+    // The harness shows no account; the lock's badge is what that is for.
+    account: () => Promise.resolve(null),
     connected: () => {
       calls.push('connected');
       return Promise.resolve(script.connected ?? true);

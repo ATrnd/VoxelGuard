@@ -1439,6 +1439,7 @@ describe('the age check panel', () => {
       },
       wallet: {
         ability: () => Promise.resolve(options.wallet ?? 'able'),
+        account: () => Promise.resolve(null),
         connected: () => Promise.resolve(options.connected ?? true),
         connect: () => Promise.resolve(options.connect ?? ('connected' as const)),
         requestProof: () =>
@@ -1583,6 +1584,7 @@ describe('the age panel and the wallet connection', () => {
       },
       wallet: {
         ability: () => Promise.resolve('able' as const),
+        account: () => Promise.resolve(null),
         connected: () => Promise.resolve(options.connected ?? false),
         connect: () => Promise.resolve(options.connect ?? ('connected' as const)),
         requestProof: () =>

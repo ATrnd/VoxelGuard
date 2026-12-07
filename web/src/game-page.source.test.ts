@@ -366,6 +366,89 @@ describe('game-page.ts', () => {
     expect(source).not.toContain('127.0.0.1');
   });
 
+  it('builds the age check once, and hands it to the window as ports', async () => {
+    const source = await pageCode();
+
+    expect(source).toContain('createAgeFlow');
+    expect(source.match(/createAgeFlow\(/g)).toHaveLength(1);
+    expect(source).toContain('createAgeCheckPort');
+    expect(source).toContain('createWalletPort');
+    // The lock reaches the flow through the window, which is the only way a
+    // `ui` module can: `eslint.config.mjs` does not let it import `services`.
+    expect(source).toContain('ageLock');
+    expect(source).toContain('showAgeLock');
+  });
+
+  it('names no age-lock state, step or message of its own', async () => {
+    const source = await pageCode();
+
+    // The whole of the brief's States table is `ageLockView`'s, which is tested
+    // without a browser. A state named here would be a second decision in the
+    // one file that cannot be instantiated in a test — which is exactly where
+    // both of `agent-card`'s by-hand bugs lived.
+    for (const state of ['explaining', 'proving', 'message']) {
+      expect(source, state).not.toContain(`'${state}'`);
+    }
+    // `'unlocked'` is deliberately **not** in that list, and the reason is
+    // worth keeping: the page does compare that word, against the server's own
+    // `GateState`, which is a different thing that happens to share a name with
+    // one of the card's states. What matters is that the page passes the
+    // comparison on as a boolean and never names the card's state —
+    // `gateUnlocked` is the field, and the card decides what it means.
+    expect(source).toContain('gateUnlocked');
+    expect(source).not.toContain('ageLockView');
+    for (const step of ['preparing', 'recording', 'checking']) {
+      expect(source, step).not.toContain(`'${step}'`);
+    }
+    for (const word of ['18+', 'Prove I', 'Try again', 'Not now', 'Install Concordium']) {
+      expect(source, word).not.toContain(word);
+    }
+  });
+
+  it('reads no outcome field to decide an unlock', async () => {
+    const source = await pageCode();
+
+    // `answerOf` is the one place an `AgeOutcome` is read, and it lives beside
+    // the flow. A page comparing `outcome === 'passed'` would be the browser
+    // deciding a thing `age-gate` says is earned from the server and never
+    // claimed.
+    expect(source).toContain('answerOf(');
+    expect(source).not.toContain("outcome === 'passed'");
+    expect(source).not.toContain('.anchorTransaction');
+    expect(source).not.toContain('.recordHash');
+  });
+
+  it('requests no connection on load, and asks the wallet for nothing', async () => {
+    const source = await pageCode();
+
+    // Building the flow asks nothing of anybody; the first thing that can reach
+    // the wallet is a control. So the page must call neither `connect` nor
+    // `ability` at the top level — the only wallet call it makes by itself is
+    // the account, which shows no prompt and is read after something connected.
+    expect(source).not.toContain('ageWallet.connect(');
+    expect(source).not.toContain('ageWallet.ability(');
+    expect(source).toContain('ageWallet.account()');
+    expect(source).toContain('ageFlow.connectWallet()');
+  });
+
+  it('expands the card before it begins anything, so reading costs nothing', async () => {
+    const source = await pageCode();
+
+    // The first press on a locked card opens the explanation and starts the
+    // proof library downloading. `open` calls no route, mints no session and
+    // spends nothing; `begin` is what writes an anchor, and it is behind a
+    // second press.
+    expect(source).toContain('ageFlow.open()');
+    expect(source).toContain('ageExpanded = true');
+    const expand = source.indexOf('ageExpanded = true');
+    const open = source.indexOf('ageFlow.open()');
+    const begin = source.indexOf('ageFlow.begin()');
+
+    expect(expand).toBeGreaterThan(-1);
+    expect(open).toBeGreaterThan(expand);
+    expect(begin).toBeGreaterThan(open);
+  });
+
   it('is the only file where the view and the window meet', async () => {
     const source = await readFile(`${WEB}src/game-page.ts`, 'utf8');
     const windowSource = await readFile(`${WEB}src/ui/service-window.ts`, 'utf8');

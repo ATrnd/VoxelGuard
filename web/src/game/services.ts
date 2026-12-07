@@ -62,6 +62,16 @@ export const MARKET_DATA_REPORT_PRICE: Price = Object.freeze({
  */
 export const MARKET_DATA_REPORT_AGENT_COUNT = 3;
 
+/**
+ * The service the age lock gates.
+ *
+ * Named here so that nothing which draws it has to type the id. The page wires
+ * the lock to one card and the window finds that card by this id; two copies of
+ * the string would be two places for a typo to put the lock on nothing, which
+ * is a lock that silently is not there.
+ */
+export const AGE_RESTRICTED_SHOP_ID: ServiceId = toServiceId('age-restricted-shop');
+
 /** One entry in the catalogue. */
 export interface GameService {
   readonly id: ServiceId;
@@ -109,7 +119,7 @@ export const GAME_SERVICES: readonly GameService[] = Object.freeze([
     available: false,
   }),
   Object.freeze({
-    id: toServiceId('age-restricted-shop'),
+    id: AGE_RESTRICTED_SHOP_ID,
     name: 'Age-restricted shop',
     description: 'Buy age-restricted goods, 18+ verified privately.',
     delivery: 'Unlocks with the gatekeeper',

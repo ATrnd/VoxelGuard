@@ -28,6 +28,7 @@
  */
 
 import {
+  AGE_RESTRICTED_SHOP_ID,
   CAST_AGENT_IDS,
   EUDEMO_DECIMALS,
   ROUND_FINISHED,
@@ -46,6 +47,9 @@ import {
   type Price,
 } from './game/index';
 import { createOrderRefs } from './services/order-ref';
+import { createAgeCheckPort } from './services/age-check';
+import { answerOf, createAgeFlow } from './services/age-flow';
+import { createWalletPort } from './services/wallet';
 import { PAYMENT_TIMEOUT_MS, SERVER_TIMEOUT_MS, serverUrl } from './services/server-url';
 import {
   createDeliveryPort,
@@ -550,10 +554,112 @@ if (root === null) {
    * the window's own module so the caption-bar change inherits the wording
    * rather than inventing it twice.
    */
+  /**
+   * The age check, behind the shop card's 18+ lock.
+   *
+   * Built here because the lock is `ui` and may not reach a server, exactly as
+   * the card's and the panel's ports are. **Nothing is asked of the wallet or
+   * the server by building it**: the flow is idle until a control is pressed,
+   * so a page that loads and is never touched connects nothing and spends
+   * nothing — which is `11-age-lock.md` decision 1 and the requirement that no
+   * connection is requested on load.
+   */
+  const ageWallet = createWalletPort();
+  const ageFlow = createAgeFlow({
+    checks: createAgeCheckPort({ serverUrl: serverUrl(), timeoutMs: PAYMENT_TIMEOUT_MS }),
+    wallet: ageWallet,
+    changed: () => {
+      showAgeLock();
+    },
+  });
+
+  /** Whether the player has opened the area. The lock's own expand state. */
+  let ageExpanded = false;
+  /** The connected account, for the header's badge. `null` until connected. */
+  let ageAccount: string | null = null;
+
+  /**
+   * Hand the window the lock's snapshot.
+   *
+   * A projection and nothing else: every decision about what that becomes on
+   * screen is `ageLockView`'s, which is tested without a browser. The page
+   * names no state, no message and no step of its own — `game-page.source.test.ts`
+   * holds that, because this is the file whose gaps hid both of `agent-card`'s
+   * by-hand bugs.
+   */
+  function showAgeLock(): void {
+    const gate = ageFlow.gate();
+    serviceWindow.showAgeLock(
+      {
+        expanded: ageExpanded,
+        connected: ageAccount !== null,
+        gateUnlocked: gate === null ? null : gate === 'unlocked',
+        answer: answerOf(ageFlow.step()),
+      },
+      ageAccount,
+    );
+  }
+
+  /**
+   * Remember the account the wallet is connected to, if it is.
+   *
+   * Asked after anything that could have connected one. It shows no prompt, so
+   * asking costs nothing and cannot surprise a player.
+   */
+  async function rememberAccount(): Promise<void> {
+    ageAccount = await ageWallet.account();
+    showAgeLock();
+  }
+
+  /**
+   * A rejection from the flow, which is not supposed to produce one.
+   *
+   * Every way an age check can fail is one of its own answers — that is what
+   * `AgeStopCause` is for — so reaching this means a bug rather than a refusal,
+   * and it is reported as one instead of being drawn as an age result.
+   */
+  function reportAgeFailure(error: unknown): void {
+    console.error('[voxel-guard/web] the age check threw, which it should not', error);
+  }
+
   const serviceWindow = createServiceWindow({
+    ageLock: {
+      serviceId: AGE_RESTRICTED_SHOP_ID,
+      ports: {
+        prove: () => {
+          if (!ageExpanded) {
+            // The first press expands and nothing else. `open` starts the proof
+            // library downloading, calls no route, mints no session and spends
+            // nothing — so a player who reads the explanation and changes their
+            // mind has cost the facilitator nothing at all.
+            ageExpanded = true;
+            showAgeLock();
+            void ageFlow.open();
+
+            return;
+          }
+
+          void ageFlow.begin().then(rememberAccount, reportAgeFailure);
+        },
+        connect: () => {
+          void ageFlow.connectWallet().then(rememberAccount, reportAgeFailure);
+        },
+        tryAgain: () => {
+          void ageFlow.begin().then(rememberAccount, reportAgeFailure);
+        },
+        notNow: () => {
+          ageExpanded = false;
+          showAgeLock();
+        },
+      },
+    },
     onOpened: () => {
       scene.setGateState('service-window-open');
       console.info(`[voxel-guard/web] ${MESSAGES.opened}`);
+      // The window has just built the lock's nodes, so this is what puts the
+      // check's current state on them — including a check that finished while
+      // the window was shut.
+      showAgeLock();
     },
     onClosed: (reason) => {
       if (reason !== 'chosen') {

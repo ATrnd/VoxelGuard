@@ -20,6 +20,7 @@ import type { AgeBegun, AgeCheckPort, AgeJudged, AgeState } from './age-check';
 import { canCancel, createAgeFlow, whyStopped, type AgeStep, type AgeStopCause } from './age-flow';
 import type { ProofAnswer, WalletAbility, WalletConnection, WalletPort } from './wallet';
 
+const ACCOUNT = '4JPYw1tFceEy9WbkstsKgKFLJhThnhUvfAK8azupgCBkXTrCsG';
 const REQUEST = { request: 'anchored' } as unknown as VerificationRequestV1.Type;
 const PROOF = { presentation: 'real' } as unknown as VerifiablePresentationV1.Type;
 const PASSED: AgeOutcome = {
@@ -80,6 +81,7 @@ function parts(
       asked.push('ability');
       return Promise.resolve<WalletAbility>(over.ability ?? 'able');
     },
+    account: () => Promise.resolve(over.connected === true ? ACCOUNT : null),
     connected: () => {
       asked.push('connected');
       return Promise.resolve(over.connected ?? false);
@@ -379,6 +381,7 @@ describe('cancelling', () => {
     };
     const wallet: WalletPort = {
       ability: () => Promise.resolve<WalletAbility>('able'),
+      account: () => Promise.resolve(ACCOUNT),
       connected: () => Promise.resolve(true),
       connect: outOfOrder('a connection on an already-connected wallet'),
       requestProof: async () => {

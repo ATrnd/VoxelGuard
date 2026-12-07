@@ -152,6 +152,20 @@ export type WalletPort = {
    */
   readonly connected: () => Promise<boolean>;
   /**
+   * Which account this site is connected to, or `null`.
+   *
+   * The same call {@link connected} makes, with its answer kept rather than
+   * reduced to a boolean: `getMostRecentlySelectedAccount` shows no prompt, so
+   * this is safe before anybody has pressed anything. **Added for the age
+   * lock's connected badge** — `docs/visual-spec/11-age-lock.md` decision 1
+   * shows the account shortened to its first four and last four characters, and
+   * the port was discarding the one value that could produce it.
+   *
+   * An account address is public and the player's own. It says nothing about
+   * anybody's age, it is not a key, and nothing here signs with it.
+   */
+  readonly account: () => Promise<string | null>;
+  /**
    * Connect this site to the wallet, prompting if it is not connected already.
    *
    * Resolves at once when the connection has been accepted before. **Call this
@@ -217,19 +231,24 @@ export function createWalletPort(
     return offersAnchoredRequests(wallet) ? 'able' : 'too-old';
   };
 
-  const connected = async (): Promise<boolean> => {
+  const account = async (): Promise<string | null> => {
     const wallet = await find(detectMs);
     if (wallet === null) {
-      return false;
+      return null;
     }
     try {
       // Shows no prompt: it reports what has already been connected, and
       // answers with nothing when that is nothing.
-      return (await wallet.getMostRecentlySelectedAccount()) !== undefined;
+      return (await wallet.getMostRecentlySelectedAccount()) ?? null;
     } catch {
-      return false;
+      return null;
     }
   };
+
+  // One question, asked once: whether there is an account *is* whether one
+  // comes back, so this reads the answer above rather than making the same
+  // call a second time and risking the two disagreeing.
+  const connected = async (): Promise<boolean> => (await account()) !== null;
 
   const connect = async (): Promise<WalletConnection> => {
     const wallet = await find(detectMs);
@@ -295,7 +314,7 @@ export function createWalletPort(
     }
   };
 
-  return { ability, connected, connect, requestProof };
+  return { ability, account, connected, connect, requestProof };
 }
 
 /**
