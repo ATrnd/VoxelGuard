@@ -109,10 +109,14 @@ export default defineConfig([
       // come back "unknown". Resolve against web's tsconfig instead.
       'import/resolver': { typescript: { project: 'web/tsconfig.json' } },
       'boundaries/include': ['web/src/**/*.ts', 'packages/shared-types/src/**/*.ts'],
-      // Ordered: the first pattern that matches wins, so `main.ts` is the only
-      // file that lands in `dev-entry`. Every other top-level file falls
-      // through to `entry`, which cannot import `dev`.
+      // Ordered: the first pattern that matches wins, so these two are the only
+      // files that land in `dev-entry`. `dev-page.ts` is the harness's own page
+      // and the harness is the one thing that needs to see `dev`; `main.ts` is
+      // the page the harness used to share, kept here until it goes. Every
+      // other top-level file falls through to `entry`, which cannot import
+      // `dev` — the game page's root among them.
       'boundaries/files': [
+        { pattern: 'web/src/dev-page.ts', category: 'dev-entry' },
         { pattern: 'web/src/main.ts', category: 'dev-entry' },
         { pattern: 'web/src/*.ts', category: 'entry' },
       ],

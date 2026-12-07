@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Voxel Guard — development harness</title>
+  </head>
+  <body>
+    <!--
+      Deliberately empty. `openspec/specs/dev-round-page/spec.md` requires the
+      harness to place itself in its own area and to decorate nothing, and
+      requires this page to stay empty without the marker in the address — so
+      there is nothing here to decorate and nothing to stay behind. The harness
+      appends its own element when `/dev.html?dev-round` asks for it.
+
+      No chrome, no style, no canvas and no colour: the game page carries all of
+      that, and the cheapest way for the harness to stop looking like a harness
+      is for someone to move it here.
+    -->
+    <script type="module" src="/src/dev-page.ts"></script>
+  </body>
+</html>

@@ -6,13 +6,19 @@ export default defineConfig({
   build: {
     target: 'es2023',
     rollupOptions: {
-      // Two pages. Naming any input replaces Vite's default of index.html
-      // alone, so both have to be listed — leaving index.html out would drop
-      // the ordinary page, and with it the development harness's host page,
-      // from the build without saying so.
+      // Naming any input replaces Vite's default of index.html alone, so every
+      // page has to be listed — leaving one out would drop it from the build
+      // without saying so.
+      //
+      // `dev.html` is the harness's own page. It is built even though the
+      // harness itself is not: `dev-page.ts` imports `dev` behind
+      // import.meta.env.DEV, which a production build replaces with `false`, so
+      // what ships is an empty document. `dev-round-page`'s spec is what
+      // requires that, and `web/src/dev-page.source.test.ts` holds it.
       input: {
         main: resolve(import.meta.dirname, 'index.html'),
         game: resolve(import.meta.dirname, 'game.html'),
+        dev: resolve(import.meta.dirname, 'dev.html'),
       },
     },
   },
