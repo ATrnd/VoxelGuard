@@ -30,6 +30,8 @@ import { fileURLToPath } from 'node:url';
 
 import { beforeAll, describe, expect, it } from 'vitest';
 
+import { DELIVERY_PANEL_CSS_VARIABLES, NARROW_BREAKPOINT_PX } from './delivery-panel-maths';
+
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 
 /** Every module in the layer, with its comments taken out. */
@@ -138,5 +140,102 @@ describe('the renderer is the only thing that draws report content', () => {
 
     expect(renderer).not.toMatch(/setAttribute\(/);
     expect(renderer).not.toMatch(/\.(src|href|onclick|onerror)\s*=/);
+  });
+});
+
+/**
+ * Download is the server's file, saved by the `content-disposition` header the
+ * server already sends. Building it here instead would rename it — and the
+ * brief says "named by the server".
+ */
+describe('the download is the server`s own file', () => {
+  it('builds no blob and no object URL', () => {
+    const panel = code.get('delivery-panel.ts') ?? '';
+
+    expect(panel).not.toMatch(/createObjectURL/);
+    expect(panel).not.toMatch(/new\s+Blob\s*\(/);
+  });
+
+  it('sets no download attribute, which is ignored cross-origin anyway', () => {
+    const panel = code.get('delivery-panel.ts') ?? '';
+
+    expect(panel).not.toMatch(/\.download\s*=/);
+    expect(panel).not.toMatch(/['"]download['"]\s*,/);
+  });
+
+  it('names no filename, because the server names it', () => {
+    const panel = code.get('delivery-panel.ts') ?? '';
+
+    expect(panel).not.toMatch(/voxel-guard-report/);
+    expect(panel).not.toMatch(/\.json['"]\s*[;,)]/);
+  });
+});
+
+/**
+ * The stylesheet's half of the figures rule, and the brief's decision 9: reuse
+ * the card's and the window's look, and introduce no new colour.
+ */
+describe('the panel`s stylesheet', () => {
+  let panelCss = '';
+  let cardCss = '';
+  let windowCss = '';
+
+  beforeAll(async () => {
+    panelCss = await readFile(`${HERE}delivery-panel.css`, 'utf8');
+    cardCss = await readFile(`${HERE}agent-card.css`, 'utf8');
+    windowCss = await readFile(`${HERE}service-window.css`, 'utf8');
+  });
+
+  /** Every colour literal in a stylesheet, normalised for comparison. */
+  function colours(css: string): string[] {
+    const matches = css.match(/#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)/g) ?? [];
+
+    return matches.map((colour) => colour.toLowerCase().replaceAll(/\s+/g, ''));
+  }
+
+  it('declares none of the panel`s own custom properties itself', () => {
+    const declarations = panelCss.match(/^\s*--vg-dp-[\w-]+\s*:/gm) ?? [];
+
+    expect(declarations).toEqual([]);
+  });
+
+  it('uses every property the figures module exports, and no other --vg-dp-', () => {
+    const exported = Object.keys(DELIVERY_PANEL_CSS_VARIABLES).sort();
+    const used = [...new Set(panelCss.match(/--vg-dp-[\w-]+/g) ?? [])].sort();
+
+    expect(used).toEqual(exported);
+  });
+
+  it('introduces no colour the card`s or the window`s stylesheet does not have', () => {
+    const known = new Set([...colours(cardCss), ...colours(windowCss)]);
+    const invented = colours(panelCss).filter((colour) => !known.has(colour));
+
+    expect([...new Set(invented)]).toEqual([]);
+  });
+
+  it('reads more than one colour, so an empty sweep cannot pass', () => {
+    expect(colours(panelCss).length).toBeGreaterThan(5);
+  });
+
+  it('pins the breakpoint`s literal, which a media query cannot read from a variable', () => {
+    expect(panelCss).toContain(`${String(NARROW_BREAKPOINT_PX)}px`);
+    expect(panelCss).toMatch(/@media\s*\(width\s*<\s*900px\)/);
+  });
+
+  /**
+   * Only the unambiguous figures, which is the lesson `service-window` learned:
+   * a blanket ban on the brief's numbers is impossible, because the same number
+   * is several different figures. Here **24** is the panel's edge inset and its
+   * entrance slide in the module, and in the stylesheet it is also the shadow's
+   * blur and the close button's size — both copied from the card, where they
+   * mean neither of those things. So 24 is left out and the three figures that
+   * can only be the panel's own are asserted.
+   */
+  it('holds no figure of the module`s that could only be the module`s', () => {
+    const rules = panelCss.replaceAll(/\/\*[\s\S]*?\*\//g, '');
+
+    for (const figure of ['440px', '220ms', '150ms', '1500']) {
+      expect(rules).not.toContain(figure);
+    }
   });
 });

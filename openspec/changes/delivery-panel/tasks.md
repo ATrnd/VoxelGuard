@@ -97,7 +97,7 @@ and state. Nothing visual is invented, and where the brief stops the work stops.
 
 ## 4. The panel itself
 
-- [ ] 4.1 Add `web/src/ui/delivery-panel.ts` and `delivery-panel.css`: the
+- [x] 4.1 Add `web/src/ui/delivery-panel.ts` and `delivery-panel.css`: the
       header with the service's name and the DELIVERED pill, the proof block,
       the report body that scrolls while the header and buttons stay, and the
       three controls. It takes a resolved snapshot and its ports and imports no
@@ -105,14 +105,25 @@ and state. Nothing visual is invented, and where the brief stops the work stops.
       header, the proof lines and the buttons off a real panel; the colours
       guard pulls every literal out of `delivery-panel.css` and fails on one
       absent from `agent-card.css` and `service-window.css`, probed by adding a
-      colour and confirming it fails.
-- [ ] 4.2 Open and close: the slide-in and fade from the brief, the 150 ms fade
+      colour and confirming it fails. **Probed:** a planted `#ff00ff` failed
+      exactly that assertion, and the file was restored byte-identical. **And
+      the blanket-figure ban is impossible here too, for `service-window`'s own
+      reason:** 24 is the panel's edge inset *and* its entrance slide in the
+      module, *and* the shadow blur *and* the close button's size in the
+      stylesheet, both copied from the card. So the figures asserted absent are
+      the three that could only be the panel's own.
+- [x] 4.2 Open and close: the slide-in and fade from the brief, the 150 ms fade
       out, no motion under `prefers-reduced-motion`, × and Escape, focus to the
       heading on open and back to Open report on close, and Tab trapped inside
       in both directions. Verify: tests cover focus on open and on close, Tab
       forward off the last control and backward off the first, Escape, ×, and
-      that reduced motion sets the reduced-motion duration.
-- [ ] 4.3 Download as an anchor to the order's `downloadHandle` with **no**
+      that reduced motion sets the reduced-motion duration. **One thing the
+      tests decided:** the × is **last in the document** and put at the top
+      right by CSS. It was in the header first, which made it *first* in the tab
+      ring — the trap `service-window` had to override its brief for. This
+      brief names no order, so rather than invent one the close button simply
+      stops being first in document order.
+- [x] 4.3 Download as an anchor to the order's `downloadHandle` with **no**
       `download` attribute and no blob, since the server's
       `content-disposition` is what saves the file and names it; and
       "Downloaded ✓" for 1500 ms on a timer the panel clears when disposed.
