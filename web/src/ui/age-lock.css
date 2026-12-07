@@ -1,0 +1,152 @@
+/**
+ * The age lock, in the shop card's own grid cell.
+ *
+ * Decision 8: the same colours, fonts and button styles as the service window
+ * and the agent card. **Every colour literal below already appears in
+ * `service-window.css`, `agent-card.css` or `delivery-panel.css`**, in the same
+ * syntax that sheet writes it — `age-lock.source.test.ts` compares the
+ * normalised strings, so `rgba(62,224,122,0.35)` and
+ * `rgb(62 224 122 / 0.35)` are not interchangeable to it even where they mean
+ * the same colour. Nothing here declares a `--vg-al-*`; they all arrive from
+ * `age-lock-maths.ts`.
+ */
+
+.vg-al {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* The card keeps the window's own look; what changes is that it is not muted. */
+.vg-al__card {
+  opacity: 1;
+}
+
+.vg-al__pill--green {
+  color: #3ee07a;
+}
+
+.vg-al__area {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid rgb(245 176 65 / 0.3);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  transition:
+    border-color var(--vg-al-area-ms) ease-out,
+    background-color var(--vg-al-area-ms) ease-out;
+}
+
+/* Proven: the cell reads green rather than amber, as decision 6 asks. */
+.vg-al[data-state='unlocked'] .vg-al__area {
+  border-color: rgb(62 224 122 / 0.35);
+  box-shadow: inset 0 0 18px rgb(62 224 122 / 0.06);
+}
+
+.vg-al__body {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #e6edf3;
+}
+
+.vg-al__record,
+.vg-al__install,
+.vg-al__coming-soon {
+  margin: 0;
+  font-size: 11px;
+  color: #8b95a1;
+}
+
+.vg-al__link {
+  font-size: 13px;
+  color: #3ee07a;
+  text-decoration: underline;
+}
+
+/**
+ * The blinking dot, the agent card's own.
+ *
+ * Decoration: the line beside it already says what is happening, so holding
+ * still under `prefers-reduced-motion` costs nothing.
+ */
+.vg-al__dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: #f5b041;
+  animation: vg-al-blink var(--vg-al-blink-ms) steps(2, end) infinite;
+}
+
+@keyframes vg-al-blink {
+  to {
+    opacity: 0;
+  }
+}
+
+.vg-al__controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.vg-al__button {
+  padding: 0 12px;
+  height: 28px;
+  border-radius: 4px;
+  border: 1px solid #1f2a33;
+  background: transparent;
+  color: #e6edf3;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    filter var(--vg-al-button-ms) ease-out,
+    transform var(--vg-al-button-ms) ease-out,
+    border-color var(--vg-al-button-ms) ease-out;
+}
+
+.vg-al__button--primary {
+  border: 1px solid #3ee07a;
+  background: #3ee07a;
+  color: #0b0e14;
+}
+
+.vg-al__button:hover {
+  filter: brightness(1.12);
+  border-color: #8b95a1;
+}
+
+.vg-al__button--primary:hover {
+  border-color: #3ee07a;
+}
+
+.vg-al__button:active {
+  transform: translateY(1px);
+}
+
+.vg-al__button:focus-visible {
+  outline: 2px solid #3ee07a;
+  outline-offset: 2px;
+}
+
+.vg-al__link:focus-visible {
+  outline: 2px solid #3ee07a;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vg-al__area,
+  .vg-al__button {
+    transition-duration: var(--vg-al-reduced-motion-ms);
+  }
+
+  .vg-al__dot {
+    animation: none;
+  }
+}

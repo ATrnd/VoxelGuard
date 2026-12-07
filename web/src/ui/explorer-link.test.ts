@@ -72,6 +72,13 @@ describe('the explorer host has one home', () => {
     'agent-card-maths.ts',
     'agent-card-verdict.ts',
     'agent-card.css',
+    // The age lock joined the list when it started linking a request anchor.
+    // A module that names the host and is not on this list is not caught, so
+    // the list grows with every new consumer of the helper.
+    'age-lock.ts',
+    'age-lock-view.ts',
+    'age-lock-maths.ts',
+    'age-lock.css',
   ];
 
   it.each(otherCardModules)('%s does not name the explorer host', async (name) => {
