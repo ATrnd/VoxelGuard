@@ -400,7 +400,9 @@ describe('the payment states', () => {
     expect(model.pill).toEqual({ text: 'PAID', tone: 'green' });
     expect(model.doneLine).toBe(PAID_LINE);
     expect(model.busyDot).toBe(false);
-    expect(model.buttons.map((button) => button.kind)).toEqual(['send-away']);
+    // Open report arrives only here. There is nothing to open until the report
+    // has, and nothing opens by itself.
+    expect(model.buttons.map((button) => button.kind)).toEqual(['open-report', 'send-away']);
   });
 
   it('shows paid with the report missing, and never blames the payment', () => {

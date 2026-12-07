@@ -82,6 +82,12 @@ export interface CardFlowPorts {
   readonly checkPayment: (order: OrderRef) => void;
   /** Ask for this order's delivery again. Never pays. */
   readonly retryDelivery: (order: OrderRef) => void;
+  /**
+   * Open the delivery panel for this order. **Pays nothing and asks for no
+   * delivery** — the report has already arrived, and this only puts it on the
+   * screen.
+   */
+  readonly openReport: (order: OrderRef) => void;
   /** Draw this agent's card in this state. */
   readonly show: (
     id: AgentId,
@@ -110,6 +116,8 @@ export interface CardFlow {
   checkPayment(id: AgentId): void;
   /** The Try again button on a paid card whose report did not arrive. */
   retryDelivery(id: AgentId): void;
+  /** Open the delivered report for this agent's order. Pays nothing. */
+  openReport(id: AgentId): void;
   /**
    * The Try again button, whichever one it is.
    *
@@ -438,6 +446,23 @@ export function createCardFlow(ports: CardFlowPorts): CardFlow {
       }
 
       ports.retryDelivery(payment.order);
+    },
+
+    /**
+     * Open the report, and only for an order whose report has arrived.
+     *
+     * The phase is checked rather than trusted, exactly as `retryDelivery`
+     * checks its own: a press on a card whose delivery has since failed must
+     * not open a panel over a report that is not there.
+     */
+    openReport(id: AgentId): void {
+      const payment = paymentOf(id);
+
+      if (payment === null || payment.order === null || payment.phase !== 'paid-delivered') {
+        return;
+      }
+
+      ports.openReport(payment.order);
     },
 
     tryAgain(id: AgentId): void {

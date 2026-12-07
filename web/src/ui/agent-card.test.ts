@@ -369,7 +369,7 @@ describe('the payment states it is built ready for', () => {
     ['payment-pending', 'PAYMENT PENDING', ['Check again']],
     ['payment-unsure', 'PAYMENT PENDING', ['Check again']],
     ['paid-delivering', 'PAID', ['Send away']],
-    ['paid-delivered', 'PAID', ['Send away']],
+    ['paid-delivered', 'PAID', ['Open report', 'Send away']],
     ['paid-delivery-failed', 'PAID', ['Try again', 'Send away']],
   ] as const)('renders %s', (phase, pillText, expected) => {
     card = createAgentCard({ host });

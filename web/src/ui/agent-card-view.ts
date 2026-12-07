@@ -101,6 +101,14 @@ export const CHECK_AGAIN_LABEL = 'Check again';
 export const TRY_AGAIN_LABEL = 'Try again';
 
 /**
+ * What the delivered paid card offers, and the only way the panel opens.
+ *
+ * Delivery never pops a panel over the scene — the brief's decision 1. The
+ * report arriving puts this button on the card, and the player decides.
+ */
+export const OPEN_REPORT_LABEL = 'Open report';
+
+/**
  * The one line a paying card shows.
  *
  * **There is deliberately nothing more honest to say.** The brief's first
@@ -155,7 +163,7 @@ export interface CardFact {
 }
 
 export type CardButtonKind =
-  'verify' | 'pay' | 'retry' | 'try-again' | 'check-again' | 'paying' | 'send-away';
+  'verify' | 'pay' | 'retry' | 'try-again' | 'check-again' | 'paying' | 'open-report' | 'send-away';
 
 export interface CardButton {
   readonly kind: CardButtonKind;
@@ -591,10 +599,22 @@ export function cardViewModel(input: CardInput): CardViewModel {
       });
     }
 
+    // Delivered: and only now does Open report appear. There is nothing to
+    // open until the report has arrived, and nothing opens by itself.
     return Object.freeze({
       ...paid,
       doneLine: PAID_LINE,
-      buttons: Object.freeze([sendAway()]),
+      buttons: Object.freeze([
+        Object.freeze({
+          kind: 'open-report' as const,
+          label: OPEN_REPORT_LABEL,
+          primary: true,
+          enabled: true,
+          note: null,
+          tooltip: null,
+        }),
+        sendAway(),
+      ]),
     });
   }
 

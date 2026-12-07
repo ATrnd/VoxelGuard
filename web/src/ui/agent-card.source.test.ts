@@ -97,12 +97,13 @@ describe('the card’s layer', () => {
     expect(body).not.toContain('EUDemo');
   });
 
-  it('decides no payment text either', () => {
-    // The same rule over the texts 07b added. The renderer places them; it
-    // does not know what any of them say.
+  it('decides no payment or delivery text either', () => {
+    // The same rule over the texts 07b added, and over the one brief 10 adds.
+    // The renderer places them; it does not know what any of them say.
     const body = code();
 
     for (const text of [
+      'Open report',
       'PAYING',
       'PAYMENT PENDING',
       'PAID',

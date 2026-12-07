@@ -69,6 +69,7 @@ function world() {
   const paid: AgentId[] = [];
   const checked: OrderRef[] = [];
   const deliveryRetries: OrderRef[] = [];
+  const reportsOpened: OrderRef[] = [];
   const selected: (AgentId | null)[] = [];
   const hides: number[] = [];
   /** What the runtime would report about each agent's payment. */
@@ -104,6 +105,7 @@ function world() {
     },
     checkPayment: (order) => checked.push(order),
     retryDelivery: (order) => deliveryRetries.push(order),
+    openReport: (order) => reportsOpened.push(order),
     setSelected: (id) => selected.push(id),
   };
 

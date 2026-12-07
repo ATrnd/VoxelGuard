@@ -180,6 +180,7 @@ function round(
   const refusals: string[] = [];
   const payRefusals: string[] = [];
   const picksRefused: string[] = [];
+  const reportsOpened: OrderRef[] = [];
   let clock = 0;
   const queue: { at: number; run: () => void }[] = [];
 
@@ -251,6 +252,11 @@ function round(
     },
     retryDelivery: (order) => {
       runtime.retryDelivery(order);
+    },
+    // What Open report reaches. The panel itself is driven in its own test;
+    // what matters here is that the press reaches the order and pays nothing.
+    openReport: (order) => {
+      reportsOpened.push(order);
     },
     show: (id, phase, result, payment) => {
       drawn.push({ id, phase, result, payment });
@@ -329,6 +335,7 @@ function round(
     statusCalls,
     collectCalls,
     payRefusals,
+    reportsOpened,
     idInSlot: (slot: number) => views.find((view) => view?.slot === slot)?.id,
     phaseOf: (id: AgentId) => flow.phaseOf(id),
     lastDrawnFor: (id: AgentId) => [...drawn].reverse().find((entry) => entry.id === id),

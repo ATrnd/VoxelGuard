@@ -311,6 +311,9 @@ if (root === null) {
     onCheckAgain: (id) => {
       flow.checkPayment(id);
     },
+    onOpenReport: (id) => {
+      flow.openReport(id);
+    },
     onSendAway: (id) => {
       flow.sendAway(id);
     },
@@ -445,6 +448,11 @@ if (root === null) {
     },
     retryDelivery: (order) => {
       runtime.retryDelivery(order);
+    },
+    // The panel this opens lands in the next section. Reported until then, the
+    // same way Pay was reported before `agent-card-payment` wired it.
+    openReport: (order) => {
+      console.info(`[voxel-guard/web] open report requested for ${order}`);
     },
     setSelected: (id) => {
       scene.select(id);

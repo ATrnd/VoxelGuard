@@ -45,6 +45,8 @@ export interface AgentCardOptions {
   readonly onPay?: (id: AgentId) => void;
   readonly onTryAgain?: (id: AgentId) => void;
   readonly onCheckAgain?: (id: AgentId) => void;
+  /** Open the delivery panel for this agent's delivered order. Pays nothing. */
+  readonly onOpenReport?: (id: AgentId) => void;
   readonly onSendAway?: (id: AgentId) => void;
   /** × or Escape. The agent stays; only the card goes. */
   readonly onHidden?: (id: AgentId, reason: AgentCardHideReason) => void;
@@ -390,6 +392,7 @@ export function createAgentCard(options: AgentCardOptions = {}): AgentCard {
     else if (kind === 'pay' || kind === 'retry') options.onPay?.(id);
     else if (kind === 'try-again') options.onTryAgain?.(id);
     else if (kind === 'check-again') options.onCheckAgain?.(id);
+    else if (kind === 'open-report') options.onOpenReport?.(id);
     else if (kind === 'send-away') options.onSendAway?.(id);
   });
 

@@ -134,7 +134,7 @@ and state. Nothing visual is invented, and where the brief stops the work stops.
 
 ## 5. Open report on the paid card
 
-- [ ] 5.1 Add the Open report label to the card's one texts home and the button
+- [x] 5.1 Add the Open report label to the card's one texts home and the button
       to the delivered row's view model, and the `openReport` port to
       `web/src/ui/agent-card-flow.ts`. Verify: the card's existing
       every-state-pinned test gains the delivered row's button; tests assert
@@ -142,11 +142,15 @@ and state. Nothing visual is invented, and where the brief stops the work stops.
       delivery, present once delivered, reported once per press, and that the
       payment port's `pay` and the delivery port are stand-ins that throw if
       reached.
-- [ ] 5.2 Apply the three `agent-card` requirement changes in this change's spec
+- [x] 5.2 Apply the three `agent-card` requirement changes in this change's spec
       delta and probe them. Verify: `openspec validate --all --strict` passes (a
       bare `--strict` is a silent no-op), the one-home source test now covers
       the delivery labels, and the "Not while busy" assertions still pass
-      unchanged.
+      unchanged. **Probed twice, and the first probe was wrong:** planting the
+      literal in `agent-card-view.ts` kept the test green, correctly — that
+      module *is* the texts' home. Planted in the renderer instead, which is
+      what the test reads, it failed. Worth recording: a one-home test can only
+      be probed from the places that are not the home.
 
 ## 6. The page, the finish, and the §0a hazard
 
