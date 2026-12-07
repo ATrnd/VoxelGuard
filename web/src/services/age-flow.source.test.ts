@@ -47,6 +47,8 @@ function code(text: string): string {
 }
 
 const FLOW = `${HERE}age-flow.ts`;
+/** Where both layers read the names from, because `ui` may not see `services`. */
+const VOCABULARY = `${WEB_SRC}shared/age-answer.ts`;
 
 describe('the steps are declared in one place', () => {
   it('declares them in age-flow.ts', async () => {
@@ -74,10 +76,9 @@ describe('the steps are declared in one place', () => {
 });
 
 describe('the spend ladder is declared in one place', () => {
-  it('is declared in age-flow.ts, with its order', async () => {
-    const body = code(await readFile(FLOW, 'utf8'));
-    expect(body).toContain("'nothing' | 'possibly' | 'yes'");
-    expect(body).toContain('Record<AgeSpend, number>');
+  it('is declared in the shared vocabulary, and ordered beside the flow', async () => {
+    expect(code(await readFile(VOCABULARY, 'utf8'))).toContain("'nothing' | 'possibly' | 'yes'");
+    expect(code(await readFile(FLOW, 'utf8'))).toContain('Record<AgeSpend, number>');
   });
 
   /**
@@ -89,15 +90,53 @@ describe('the spend ladder is declared in one place', () => {
   it('is declared nowhere else, and nowhere else orders it', async () => {
     const offenders: string[] = [];
     for (const path of await sources()) {
-      if (path === FLOW) {
+      const body = code(await readFile(path, 'utf8'));
+      if (path !== VOCABULARY && body.includes("'nothing' | 'possibly' | 'yes'")) {
+        offenders.push(`${path} declares the ladder`);
+      }
+      if (path !== FLOW && body.includes('Record<AgeSpend, number>')) {
+        offenders.push(`${path} orders the ladder`);
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+});
+
+describe('the vocabulary both layers read is declared in one place', () => {
+  const NAMES = ['AgeWait', 'AgeStopCause', 'AgeSpend', 'AgeAnswer'] as const;
+
+  it('declares each name in the shared vocabulary', async () => {
+    const body = code(await readFile(VOCABULARY, 'utf8'));
+    for (const name of NAMES) {
+      expect(body).toContain(`export type ${name} =`);
+    }
+    // And the causes themselves are there, so the file above is really the one
+    // that lists them rather than merely sharing a name with them.
+    for (const cause of ['prompt-open', 'proof-declined', 'begin-refused', 'judge-unreachable']) {
+      expect(body).toContain(`| '${cause}'`);
+    }
+  });
+
+  /**
+   * Two layers must name the same things — the flow reports them and the card
+   * maps each to a message — and `ui` may not import `services`. A second
+   * *declaration* is how one of them comes to have a member the other does not,
+   * which is a card with a blank state nobody can reach by reading the code.
+   *
+   * Re-exporting a name is fine and `age-flow.ts` does it, which is why this
+   * looks for the declaration form and not for the name.
+   */
+  it('declares them nowhere else', async () => {
+    const offenders: string[] = [];
+    for (const path of await sources()) {
+      if (path === VOCABULARY) {
         continue;
       }
       const body = code(await readFile(path, 'utf8'));
-      if (body.includes("'nothing' | 'possibly' | 'yes'")) {
-        offenders.push(`${path} declares the ladder`);
-      }
-      if (body.includes('Record<AgeSpend, number>')) {
-        offenders.push(`${path} orders the ladder`);
+      for (const name of NAMES) {
+        if (body.includes(`export type ${name} =`)) {
+          offenders.push(`${path} re-declares ${name}`);
+        }
       }
     }
     expect(offenders).toEqual([]);

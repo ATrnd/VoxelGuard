@@ -45,52 +45,15 @@ import type { AgeOutcome, GateState } from '@voxel-guard/shared-types';
 
 import type { AgeCheckPort } from './age-check';
 import type { ProofAnswer, WalletPort } from './wallet';
+import type { AgeAnswer, AgeSpend, AgeStopCause, AgeWait } from '../shared/index';
 
 /**
- * What has been spent by the time a check stopped.
+ * The vocabulary is `shared`, because `ui` may not see this layer.
  *
- * Three values, because two would have to lie about the middle one. The server
- * submits the request anchor and then waits for it to finalise, so a check that
- * stopped *during* that wait may or may not have paid a fee — and the page
- * cannot tell which. Saying `possibly` is the honest answer; saying `nothing`
- * would be a false reassurance and saying `yes` would be a false alarm.
+ * Re-exported so a caller that already has the flow does not need to know where
+ * the names live. One declaration, in `web/src/shared/age-answer.ts`.
  */
-export type AgeSpend = 'nothing' | 'possibly' | 'yes';
-
-/**
- * Why a check stopped, as a value rather than as a sentence.
- *
- * Every member is a thing that really happens, and each maps to exactly one
- * message in whichever view is showing it. A caller may branch on this; a
- * caller may never branch on {@link AgeStep.why}, which is prose.
- */
-export type AgeStopCause =
-  /** The player pressed Cancel. */
-  | 'cancelled'
-  /** Our own proof library would not load. Nothing was asked of anybody. */
-  | 'library'
-  /** No extension at all. */
-  | 'wallet-absent'
-  /** An extension, but not one that can answer an anchored request. */
-  | 'wallet-too-old'
-  /** The player said no to connecting the site. Not an age answer. */
-  | 'connect-declined'
-  /** The wallet never answered the request to connect. Not an age answer. */
-  | 'connect-no-answer'
-  /** A wallet window is already open and the extension will take no other. */
-  | 'prompt-open'
-  /** The player saw the proof prompt and declined it. */
-  | 'proof-declined'
-  /** The wallet threw, closed, or answered with something that is not a proof. */
-  | 'proof-no-answer'
-  /** The server would not begin a check. An anchor may already have been paid for. */
-  | 'begin-refused'
-  /** The server could not be reached to begin a check. */
-  | 'begin-unreachable'
-  /** The server answered the judgement with something unreadable. */
-  | 'judge-unreadable'
-  /** The server could not be reached to judge the proof. */
-  | 'judge-unreachable';
+export type { AgeAnswer, AgeSpend, AgeStopCause, AgeWait };
 
 /**
  * Where a check has got to.
@@ -201,6 +164,47 @@ export function whyStopped(cause: AgeStopCause, detail: string | null): string {
       return detail ?? 'the age check stopped';
     default:
       return WHY[cause];
+  }
+}
+
+/**
+ * A step as whoever is drawing it needs it: flattened, and deciding nothing.
+ *
+ * The one place an `AgeOutcome` is read to produce an {@link AgeAnswer}, which
+ * is why it is here and not in `shared` — that layer may not import
+ * `@voxel-guard/shared-types`. Mechanical on purpose: every branch is a
+ * projection and none of them chooses a state or a sentence. That choice is the
+ * card's, over the answer, as a pure function.
+ */
+export function answerOf(step: AgeStep): AgeAnswer {
+  switch (step.step) {
+    case 'ready':
+      return { answer: 'idle', libraryReady: step.libraryReady };
+    case 'preparing':
+    case 'connecting':
+    case 'recording':
+    case 'wallet':
+    case 'checking':
+      return { answer: 'waiting', wait: step.step };
+    case 'done': {
+      const outcome = step.outcome;
+      switch (outcome.outcome) {
+        case 'passed':
+          return { answer: 'passed', transaction: outcome.anchorTransaction };
+        case 'failed':
+          return { answer: 'failed' };
+        case 'unavailable':
+          return { answer: 'unavailable' };
+        default: {
+          // A fourth outcome should be a compile error here rather than a
+          // silently blank card, as `PaymentResult` learned the hard way.
+          const unreached: never = outcome;
+          throw new Error(`an age outcome this module does not know: ${JSON.stringify(unreached)}`);
+        }
+      }
+    }
+    case 'stopped':
+      return { answer: 'stopped', cause: step.cause };
   }
 }
 

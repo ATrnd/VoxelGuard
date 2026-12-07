@@ -1,3 +1,4 @@
+export * from './age-answer';
 export * from './report-text';
 
 export const PROJECT_NAME = 'voxel-guard';
