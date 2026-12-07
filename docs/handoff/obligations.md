@@ -393,6 +393,11 @@
   5. **A second paid round in one session** — cheap, and skipped only because
      the round was budgeted for one payment. It is the check that proves the
      ledger does not block a _fresh_ round, as against the same order.
+     **Now held by test as well**, since `delivery-panel`: the real runtime
+     finishes a round through the panel and is then driven through a whole
+     second one, ending with two orders under two different references
+     (`web/src/agent-card-round.test.ts`). What a test cannot settle is whether
+     the real server's ledger agrees, so the by-hand half stands.
 
   **All five are held by test**, which is why the round stopped at them rather
   than being blocked: `web/src/agent-card-round.test.ts` drives every one of
@@ -400,6 +405,38 @@
   `web/src/ui/agent-card-view.test.ts` pins each row's own view model. What no
   test gives is the look of them, and the video run is already a sitting with
   the app open.
+
+- **The delivery panel's whole by-hand round is owed, and it is the one task in
+  that change that spends.** `delivery-panel` was built on 2026-12-07 and
+  passes `npm run check`; **nobody has seen it in a browser.** The checklist is
+  the brief's own "How to check the rebuild" and section 7 of
+  `openspec/changes/delivery-panel/tasks.md`, and it spends **0.25 EUDemo
+  once**. What it settles, none of which a test can:
+
+  1. **Open report on the delivered card**, and that no panel opens by itself.
+  2. **The panel's look**: 440 px on the right, 24 px from the top and right,
+     140 px clear at the bottom, the slide-in and fade, and the report body as
+     the only part that scrolls.
+  3. **The proof block against the real payment** — the amount, the shortened
+     transaction with **View payment ↗** opening the real one on
+     ccdexplorer.io, "Delivered by Agent #1309", and Copy on the order
+     reference.
+  4. **The report reading cleanly**: headings, figures and tables as the agent
+     actually writes them, which is the one thing no fixture can promise.
+  5. **Download saving the server's file**, named by the server, with the
+     button reading "Downloaded ✓".
+  6. **× and Escape closing only**, with the robots and the paid card still
+     there and Open report bringing it back.
+  7. **Finish round** closing the panel, sending the robots home, freeing the
+     gate — and a new round starting after it.
+
+  Two things to know before taking it. **`WEB_ORIGIN` must be the origin the
+  browser actually uses**: reading the report is a cross-origin `GET` and the
+  server grants CORS to one exact string, so `http://localhost:5173` and
+  `http://127.0.0.1:5173` are not interchangeable. And **the couldn't-load
+  state is the honest reading of a mismatch** rather than a crash, so a wrong
+  `WEB_ORIGIN` will look like a failed report rather than a configuration
+  error.
 
 - **Three of the agent card's checks are owed at the video run.** Its by-hand
   round on 2026-12-06 passed on sameness, placement beside a robot, verifying
@@ -423,6 +460,27 @@
      balance across a real check**, which is the one reading that would settle
      it from outside. Free to take: read the facilitator's CCD before the round
      and after the three checks, and expect no change.
+
+- **Settled, and worth keeping: nothing on the game page could end a round,
+  and now one thing can.** `handoff/next.md` §0a recorded the hazard precisely
+  — a finish calls `flow.reset()`, which clears every card phase and closes the
+  open card on the same tick, so a player who had just paid would lose "Paid ·
+  report delivered" before reading it.
+
+  `delivery-panel` answered it on 2026-12-07 **without weakening the reset**,
+  and the three parts are worth carrying because each was a choice: the finish
+  is reachable only from inside the panel, which opens only after the report
+  arrived and only because the player asked; the panel **owns its content**, a
+  snapshot taken at open, so it reads nothing that a reset can clear; and the
+  page ends the round **before** the panel closes, so a refusal leaves
+  everything exactly as it was. `web/src/delivery-panel-finish.test.ts` drives
+  the real card flow and the real panel together and asserts both halves, and
+  `game-page.source.test.ts` holds that `runtime.endRound` appears in exactly
+  one place.
+
+  **A premise of the plan was wrong and is recorded rather than quietly
+  dropped**: a pending payment does **not** refuse a finish —
+  `round-runtime` says a payment awaiting an answer is not a payment in flight.
 
 - **The game page's own flow is only proved by reading its source.**
   `web/src/game-page.ts` is the composition root: it builds a real renderer, so
@@ -485,6 +543,17 @@
   limit, and the look-up limit stopped the camera dead with no bounce. Kept
   here rather than deleted because the overshoot numbers are the only record of
   what the bug looked like from outside.
+
+- **No colour variable exists to reuse, which is worth knowing before the next
+  stylesheet.** `delivery-panel` was asked to reuse the card's and the window's
+  CSS variables and introduce no new colour. Neither `agent-card.css` nor
+  `service-window.css` declares a single `--vg-*` **colour**: the custom
+  properties are lengths, durations and curves written from a DOM-free module,
+  and every colour is a literal. So "no new colours" was implemented as a
+  source test that pulls every literal out of the new stylesheet and fails on
+  one the other two do not have — probed with a planted `#ff00ff`. Any future
+  panel should expect the same, and a shared colour module is a decision
+  nobody has made.
 
 - **The EUDemo price lives in four places** — `agent/src/price.ts`, which states
   it, `server/src/price.ts`, the harness's `payAmountFor`, and now

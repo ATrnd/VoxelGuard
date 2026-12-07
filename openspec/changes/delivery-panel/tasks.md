@@ -189,20 +189,32 @@ and state. Nothing visual is invented, and where the brief stops the work stops.
 
 ## 7. End to end, the briefs, and the by-hand round
 
-- [ ] 7.1 Drive the whole journey against the **real** round runtime and the
+- [x] 7.1 Drive the whole journey against the **real** round runtime and the
       **real** card flow in `web/src/agent-card-round.test.ts`, with only the
       network ports stood in: Verify → Pay → paid → delivered → Open report →
       the report rendered → Download → Finish round → the gate free and a new
       round started. Verify: the panel's rendered text and the proof block are
       read off a real panel under `happy-dom`, and Pay is still refused on the
-      villain and the stranger.
-- [ ] 7.2 Write the change up in `docs/handoff/` — `status.md`, `next.md`,
+      villain and the stranger. **Two things it corrected.** The harness's
+      delivery stand-in answered `viewHandle: 'view'`, which is not the shape
+      the real port resolves — absolute URLs on the server's origin — and the
+      panel follows the download one as a link, so a relative handle would have
+      resolved against whatever page it was on. And the legit fixture's verdict
+      carried `tokenId: null`, so no fixture in this repo could exercise
+      "Delivered by Agent #1309"; it now carries the id the live registry
+      really answers. **A premise in the plan was wrong**: a pending payment
+      does **not** refuse a finish — `round-runtime` says a payment awaiting an
+      answer is not a payment in flight — so that test was replaced with the
+      second-round claim, which is true and was owed.
+- [x] 7.2 Write the change up in `docs/handoff/` — `status.md`, `next.md`,
       `obligations.md` and `HANDOFF.md`: what was built, the figures, and
       whatever the by-hand round could not reach moved to the video run's owed
       list. Verify: the capability count and the test count are the real ones,
       and `openspec validate --all --strict` passes.
-- [ ] 7.3 **The by-hand round in a browser — this is the task that spends 0.25
-      EUDemo.** Follow `10-delivery-panel.md`'s "How to check the rebuild", with
+- [ ] 7.3 **OWED — the by-hand round in a browser, the one task that spends
+      0.25 EUDemo.** Not taken: this run was instructed to spend nothing, so it
+      is handed over as a checklist rather than performed. Everything above it
+      is built, checked and committed. Follow `10-delivery-panel.md`'s "How to check the rebuild", with
       `WEB_ORIGIN` set to the origin the browser actually uses — the report
       fetch is cross-origin and the server grants CORS to one exact string. Note
       the player's EUDemo before and after. Verify: every step of that list, the

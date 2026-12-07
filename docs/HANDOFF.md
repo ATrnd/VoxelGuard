@@ -10,18 +10,42 @@ player-facing page opens front-on to the torii gate standing on a lit floor,
 clicking it opens the service window, and **choosing a service brings three
 robots out of the portal** — the game's own cast, one stranger, one legit agent
 and one villain, identical until a check has run. Selecting one opens its card,
-and Verify asks the live registry who it is. **Pay now makes a real payment and
-the report is delivered after it** — built, passing `npm run check`, and **not
-yet put to the chain by hand**, which is the one thing it owes.
-26 capabilities, 370 reqs (375 once archived), 2741 tests.
+and Verify asks the live registry who it is. Pay makes a real payment, and **the
+report now arrives in a panel the player opens, reads and downloads — and
+Finish round ends the round, the first control on this page that may.** Built,
+passing `npm run check`, and **its by-hand round not yet taken**, which is the
+one thing it owes. 26 capabilities, 375 reqs (383 once archived), 2939 tests.
 
 ## The active change
 
-**None.** `agent-card-payment` was built, checked by hand and archived on
+**`delivery-panel`**, proposed and built on 2026-12-07 and **not yet checked by
+hand or archived**. It is the payoff: the paid card's **Open report** opens a
+panel on the right carrying the proof of the payment and the report itself,
+rendered from untrusted markdown into DOM nodes with no raw HTML; Download saves
+the server's own JSON file; and **Finish round ends the round**, which nothing
+on this page could do before.
+
+`web` went from 1506 tests to **1704**; the repo holds **2939**. A new
+capability with **8 requirements**, three of `agent-card`'s re-worded, and
+**`round-runtime` untouched** — every value the panel needs was already
+readable. **It spends nothing.** Its one spending task, the by-hand round, is
+owed.
+
+**The markdown renderer is ours on purpose.** `markdown-it` with `DOMPurify`
+was named and rejected: both emit an HTML string, so using them means the
+`innerHTML` the brief forbids. There is no path in our renderer that produces
+markup, so there is nothing to sanitise — and links become their own text, so
+**no URL is ever produced**.
+
+**§0a is answered without weakening `flow.reset()`**: the finish is reachable
+only from inside the panel, the panel owns its content, and the round is ended
+before the panel closes. See `handoff/status.md`.
+
+Before it, `agent-card-payment` was built, checked by hand and archived on
 2026-12-06 as the **32nd** archived change, with `agent-card`, `agents` and
 `service-window` the same day; `game-torii` and `start-pose` on 2026-12-05.
-`openspec/changes/` holds only `archive/`. `handoff/next.md` has what comes
-next — **the page's own wiring, lifted out so a test can construct it**.
+`handoff/next.md` has what comes after — and **the page's own wiring, lifted
+out so a test can construct it, has moved to after the submission**.
 
 **`agent-card-payment`** made Pay move real money. The card's Pay goes through
 the round runtime to the server's existing `/pay`; the payment states are

@@ -1,8 +1,9 @@
 # The next changes, in order
 
-**Nothing is active.** The most recent change is `agent-card-payment`, archived
-on 2026-12-06 as the **32nd**; `openspec/changes/` holds only `archive/`. Every
-section below is labelled with where it stands.
+**`delivery-panel` is active** — built on 2026-12-07, passing `npm run check`,
+**not yet checked by hand and not archived**. The most recent archived change is
+`agent-card-payment`, the **32nd**, on 2026-12-06. Every section below is
+labelled with where it stands.
 
 ## 0. The payment wiring — **archived 2026-12-06**
 
@@ -48,19 +49,27 @@ Recorded here rather than fixed, because the brief's decision 9 says to report
 what ends a round and not to change it, and because the right place to put the
 control does not exist yet.
 
-## 0b. The delivery panel — **proposed 2026-12-07, not yet applied**
+## 0b. The delivery panel — **built 2026-12-07, by-hand round owed**
 
-**Next.** `delivery-panel`, from `docs/visual-spec/10-delivery-panel.md`: the
-panel the paid card's **Open report** opens, the bought report rendered from
-untrusted markdown into DOM nodes with no raw HTML, the proof block over the
-real order, Download through the existing path, and **Finish round** — the first
-control on the player-facing page that may end a round.
+`delivery-panel`, from `docs/visual-spec/10-delivery-panel.md`, is built and
+passing: **Open report** on the delivered paid card, the panel with its proof
+block and the report rendered from untrusted markdown into DOM nodes, Download
+through the existing path, and **Finish round** — the first control on the
+player-facing page that may end a round.
 
-It is the payoff moment of the video, and it is the first change to need an
-answer to §0a: the finish is reachable only from inside the panel, after the
-report has been read, and the panel owns its own snapshot, so `flow.reset()`
-cannot blank what the player is looking at. `round-runtime` is not modified —
-every value the panel needs is already readable.
+**§0a is answered and the answer is held by a test, not a comment.** The finish
+is reachable only from inside the panel, which opens only after the report
+arrived and only because the player asked; the panel owns its content; and the
+round is ended **before** the panel closes, so a refusal changes nothing.
+`web/src/delivery-panel-finish.test.ts` drives the real card flow and the real
+panel together. `round-runtime` is not modified — every value the panel needs
+was already readable.
+
+**What it owes is its by-hand round**, which spends 0.25 EUDemo once. Until that
+is taken the panel is proven by test and not by hand. The checklist is section 7
+of `openspec/changes/delivery-panel/tasks.md` and the brief's own "How to check
+the rebuild"; it also settles the **second paid round** check owed since
+`agent-card-payment`, whose claim is now held by test but not by hand.
 
 **The page's wiring, lifted out so a test can construct it, has moved to §5.**
 It is deferred until after the submission for time, and is not dropped.

@@ -14,11 +14,88 @@ service brings three robots out of the portal** — the game's own cast, on scre
 for the first time, arriving as one stranger, one legit agent and one villain
 and giving nothing away until a check has run. `game-torii`, `start-pose`,
 `service-window`, `agents`, `agent-card` and `agent-card-payment` are all
-built, checked by hand and archived. **Nothing is active.**
+built, checked by hand and archived. **`delivery-panel` is active**: built and
+passing `npm run check`, with its by-hand round still owed — it is the one task
+in it that spends.
+
+## `delivery-panel` — built, **not yet checked by hand**
+
+**The bought report is on screen, and a round can be finished.** From
+`docs/visual-spec/10-delivery-panel.md`: Open report on the delivered paid card,
+the panel on the right, the report rendered from untrusted markdown into DOM
+nodes, a proof block over the real order, Download through the existing path,
+and **Finish round — the first control on the player-facing page that may end a
+round**. `web` went from 1506 tests to **1704**; the repo holds **2939**. A new
+capability, `delivery-panel`, with **8 requirements** and 23 scenarios, and
+three of `agent-card`'s re-worded. **It spends nothing**: no chain call, no
+payment, and `round-runtime` is not modified at all, because every value the
+panel needs was already readable.
+
+**The markdown renderer is ours, and the reason is the brief's own decision 3.**
+`markdown-it` with `DOMPurify` was considered and rejected: both render to an
+HTML _string_, so using them means `innerHTML` with report content and then
+trusting a sanitiser — which makes the safety of the panel a property of two
+dependencies agreeing. There is no code path in
+`web/src/ui/delivery-panel-markdown.ts` that produces markup, so **there is
+nothing to sanitise**: a `<script>` in a report is characters in a paragraph. A
+link becomes its own text and an image its alt text, so **no URL is ever
+produced** — no `javascript:` question, and no image that could fetch anything.
+Asserted in a real tree: the hostile report creates no script, img, iframe or
+anchor, and every element it does create carries zero attributes.
+
+**`handoff/next.md` §0a is answered without weakening `flow.reset()`.** Three
+things do it: Finish round is reachable only from inside the panel, which opens
+only after the report arrived and only because the player asked; the panel owns
+its content, a snapshot taken at open, so clearing the card cannot blank it; and
+the page ends the round **first** and closes the panel only on an accepted
+answer, so a refusal leaves everything as it was.
+`web/src/delivery-panel-finish.test.ts` drives the real card flow and the real
+panel together and holds both halves — the reset still closes the card on the
+same tick, and the panel does not notice.
+
+**Where each proof value comes from, because picking the wrong source is how
+the panel and the card come to disagree.** The amount is the order's own, with
+the asset from the service the order names (an order carries no asset, and the
+panel must not become a fifth copy of the price). The transaction is the
+receipt, shortened 6 + 4 for display while the link is always built from the
+whole hash. The agent id is the **verdict's** token id, through `namedId`
+exported from `agent-card-view.ts` — so "Delivered by Agent #1309" and the
+card's own "Agent #1309" are one function's answer rather than two reads. A
+missing value hides its line; nothing is filled in.
+
+**Four findings worth carrying.**
+
+1. **A blanket "no `innerHTML` in the `ui` layer" was impossible**: the layer
+   already has three, in `agent-card.ts` and `service-window.ts`, parsing
+   repo-authored markup into a detached `<template>`. No report reaches them. So
+   the guard is in two halves — none of those APIs in the panel's own modules at
+   all, and `innerHTML` in **exactly** those two files and only assigned into a
+   `template`. A fourth use anywhere fails.
+2. **There are no colour-valued CSS variables to reuse.** Neither existing
+   stylesheet declares a `--vg-*` colour; every colour is a literal and the
+   variables are lengths and durations. So "no new colours" is a source test
+   that fails on any hex in `delivery-panel.css` absent from the other two.
+   Probed with a planted `#ff00ff`.
+3. **A one-home test can only be probed from the places that are not the home.**
+   Planting "Open report" in `agent-card-view.ts` left it green, correctly.
+4. **A premise in the plan was wrong**: a pending payment does **not** refuse a
+   finish — `round-runtime` says a payment awaiting an answer is not a payment
+   in flight. That test became the second-round claim instead, which is true and
+   was owed.
+
+**Two texts the brief does not spell** are named and explained in
+`web/src/ui/delivery-panel-view.ts`: the ×'s accessible name, and "Copied ✓",
+which mirrors the brief's own "Downloaded ✓" and its 1500 ms.
+
+**Owed: the by-hand round.** It spends 0.25 EUDemo and has not been taken. Until
+it has, this panel is proven by test and not by hand — and a stand-in and the
+real thing have disagreed about what decides an answer more than once in this
+project.
 
 ## Capabilities
 
-**26 capabilities, 375 requirements.** Each one's requirements live in
+**26 capabilities, 375 requirements** — **27 and 383 once `delivery-panel` is
+archived.** Each one's requirements live in
 `openspec/specs/<name>/spec.md` — read those, not a summary of them.
 
 | capability           | reqs | what it owns                                                  |
@@ -52,7 +129,7 @@ built, checked by hand and archived. **Nothing is active.**
 
 ## Tests
 
-2741 (1506 web, 939 server, 276 agent, 20 registry), plus 11 read-only live
+**2939** (1704 web, 939 server, 276 agent, 20 registry), plus 11 read-only live
 checks run by hand per workspace (`npm run test:network --workspace …`,
 excluded from `npm run check`) and **2 that spend real EUDemo**, gated again
 behind `VG_ALLOW_LIVE_PAYMENT=yes`. The agent's live checks sit behind that

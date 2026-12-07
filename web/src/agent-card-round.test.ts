@@ -19,6 +19,8 @@ import { describe, expect, it } from 'vitest';
 
 import {
   EUDEMO_DECIMALS,
+  MARKET_DATA_REPORT_PRICE,
+  ROUND_FINISHED,
   arrivingView,
   buildCastPlan,
   castAgentFor,
@@ -27,6 +29,7 @@ import {
   seededRandom,
   toAgentId,
   toAmount,
+  toRegistryTokenId,
   toServiceId,
   type Agent,
   type AgentId,
@@ -44,6 +47,8 @@ import { createCardFlow, type CardFlow } from './ui/agent-card-flow';
 import { cardPaymentOf, type CardPayment } from './ui/agent-card-payment';
 import { cardViewModel, type CardPhase } from './ui/agent-card-view';
 import { CHECKING_FLOOR_MS } from './ui/agent-card-maths';
+import { createDeliveryPanel } from './ui/delivery-panel';
+import { panelSnapshotFor } from './ui/delivery-panel-view';
 
 /**
  * A real-shaped transaction hash, so the card's explorer link is the real
@@ -58,7 +63,11 @@ const ANSWERS: { readonly [id: string]: VerificationResult } = {
   'agent-legit': {
     outcome: 'passed',
     role: 'legit',
-    tokenId: null,
+    // The id the live registry really answers with for the legit agent. It was
+    // `null` here until the delivery panel needed a proof block: "Delivered by
+    // Agent #1309" is the verdict's own id, so a fixture that named nobody
+    // could not exercise it.
+    tokenId: toRegistryTokenId('1309'),
     checks: [{ name: 'on_chain_agent_found', passed: true }],
     issues: [],
   },
@@ -138,8 +147,12 @@ function round(
             outcome: 'delivered',
             delivery: {
               deliveryRef: `delivery-for-${order}`,
-              viewHandle: 'view',
-              downloadHandle: 'download',
+              // The shape the real delivery port resolves: absolute URLs on
+              // the server's own origin, because the panel follows the
+              // download one as a link and a relative handle would resolve
+              // against whatever page it happened to be on.
+              viewHandle: `http://127.0.0.1:8787/delivery/view?delivery=${order}`,
+              downloadHandle: `http://127.0.0.1:8787/delivery/download?delivery=${order}`,
             },
           },
         );
@@ -681,5 +694,256 @@ describe('the card a player actually sees, through the real flow', () => {
 
     card.dispose();
     host.remove();
+  });
+});
+
+/**
+ * The whole journey, in the order a player clicks it: Verify, Pay, the report
+ * delivered, Open report, the report read, Download, Finish round, and a new
+ * round after it.
+ *
+ * The **runtime is real** and the **card flow is real**; so is the panel. What
+ * is stood in is the four network ports and the one that reads the report's
+ * text — and the page's own assembly step is performed here exactly as
+ * `game-page.ts` performs it, through `panelSnapshotFor`, so what this drives
+ * is the arrangement and not a rehearsal of it.
+ *
+ * **Nothing here pays.** The payment port answers; no chain is touched.
+ */
+describe('from Verify to a finished round, through the panel', () => {
+  const REPORT = [
+    '# Market data report',
+    '',
+    '## In short (AI-written)',
+    '',
+    'EUDemo held **steady** against a `0.25` floor.',
+    '',
+    '| metric | value |',
+    '| --- | --- |',
+    '| price | 0.25 EUDemo |',
+    '',
+  ].join('\n');
+
+  /** The panel the page would build, over this round's own runtime. */
+  function panelOver(r: ReturnType<typeof round>, reads: string[]) {
+    return createDeliveryPanel({
+      ports: {
+        readReport: (handle) => {
+          reads.push(handle);
+
+          return Promise.resolve({ markdown: REPORT });
+        },
+        // Exactly what the page does: ask the runtime, and answer the panel.
+        finishRound: () => {
+          const result = r.runtime.endRound();
+
+          return result.outcome === 'accepted'
+            ? { finished: true }
+            : {
+                finished: false,
+                reason: result.outcome === 'refused' ? result.refusal : result.reason,
+              };
+        },
+      },
+    });
+  }
+
+  it('ends with the report read, the file offered, and a new round possible', async () => {
+    document.body.replaceChildren();
+
+    const r = round();
+    const legit = toAgentId('agent-legit');
+    const slot = r.views.find((view) => view?.id === legit)?.slot ?? 0;
+
+    const host = document.createElement('div');
+    document.body.append(host);
+
+    const reads: string[] = [];
+    const panel = panelOver(r, reads);
+    const card = createAgentCard({
+      host,
+      reducedMotion: true,
+      onOpenReport: (id) => {
+        r.flow.openReport(id);
+      },
+    });
+
+    const render = (): void => {
+      const last = r.lastDrawnFor(legit);
+
+      if (last === undefined) {
+        return;
+      }
+
+      const model = cardViewModel({
+        slot,
+        claimed: true,
+        offer: MARKET_DATA_REPORT_PRICE,
+        decimals: EUDEMO_DECIMALS,
+        phase: last.phase,
+        result: last.result,
+        transaction: last.payment?.transaction ?? null,
+      });
+
+      if (card.shownAgent() === legit) card.update(legit, model);
+      else card.showFor(legit, model);
+    };
+
+    // Verify, pay, and let the delivery that follows a payment arrive.
+    r.flow.select(legit);
+    r.flow.verify(legit);
+    await r.settleAndPass();
+    r.flow.pay(legit);
+    await r.settlePayment();
+    render();
+
+    expect(card.element().textContent).toContain('Paid · report delivered');
+    expect(card.element().textContent).toContain('Open report');
+
+    // The player's press, on the real card.
+    card
+      .element()
+      .querySelector<HTMLButtonElement>('.vg-ac__button[data-kind="open-report"]')
+      ?.click();
+
+    const order = r.reportsOpened[0];
+    expect(order).toBeDefined();
+
+    if (order === undefined) {
+      throw new Error('Open report reached no order');
+    }
+
+    // The page's own assembly, over the real runtime's own state.
+    const held = r.runtime.orders()[order];
+
+    if (held === undefined) {
+      throw new Error('the runtime holds no such order');
+    }
+
+    const snapshot = panelSnapshotFor({
+      order: held,
+      delivery: r.runtime.deliveries()[order],
+      service: findService(MARKET_DATA),
+      verdict: r.runtime.findings()[held.agentId] ?? null,
+      decimals: EUDEMO_DECIMALS,
+    });
+
+    expect(snapshot).not.toBeNull();
+
+    if (snapshot === null) {
+      throw new Error('nothing to open');
+    }
+
+    panel.open(snapshot);
+    for (let i = 0; i < 10; i += 1) await Promise.resolve();
+
+    const panelNode = document.querySelector('.vg-dp');
+    expect(panelNode).not.toBeNull();
+    const panelText = panelNode?.textContent ?? '';
+
+    // The proof, over the real order the real runtime created.
+    expect(panelText).toContain('Market data report');
+    expect(panelText).toContain('DELIVERED');
+    expect(panelText).toContain('0.25 EUDemo');
+    expect(panelText).toContain('Agent #1309');
+    expect(panelText).toContain(order);
+    expect(panelText).toContain(`${PAID_TX.slice(0, 6)}…${PAID_TX.slice(-4)}`);
+    expect(panelNode?.querySelector('.vg-dp__link')?.getAttribute('href')).toBe(
+      `https://ccdexplorer.io/testnet/transaction/${PAID_TX}`,
+    );
+
+    // The report, rendered as nodes from the handle the runtime offered.
+    expect(reads).toEqual([`http://127.0.0.1:8787/delivery/view?delivery=${order}`]);
+    expect(panelNode?.querySelector('.vg-dp__report h1')?.textContent).toBe('Market data report');
+    expect(panelNode?.querySelector('.vg-dp__report h2')?.textContent).toBe(
+      'In short (AI-written)',
+    );
+    expect(
+      [...(panelNode?.querySelectorAll('.vg-dp__report td') ?? [])].map((cell) => cell.textContent),
+    ).toEqual(['price', '0.25 EUDemo']);
+
+    // Download: the server's own path, and no filename of ours.
+    const download = panelNode?.querySelector<HTMLAnchorElement>('[data-action="download"]');
+    expect(download?.getAttribute('href')).toBe(
+      `http://127.0.0.1:8787/delivery/download?delivery=${order}`,
+    );
+    expect(download?.hasAttribute('download')).toBe(false);
+
+    // Finish round: the real runtime ends, and the panel goes with it.
+    panelNode?.querySelector<HTMLElement>('[data-action="finish"]')?.click();
+
+    expect(panel.isOpen()).toBe(false);
+    expect(document.querySelector('.vg-dp')).toBeNull();
+    expect(r.runtime.round().phase).toBe(ROUND_FINISHED);
+
+    // And a new round can start, which is what a freed gate means.
+    expect(r.runtime.requestRound()).toEqual({ outcome: 'accepted' });
+    expect(r.runtime.chooseService(MARKET_DATA)).toEqual({ outcome: 'accepted' });
+
+    // The order outlived its round, as `round-runtime` requires, so the report
+    // is still there to be read.
+    expect(r.runtime.deliveries()[order]).toBeDefined();
+
+    panel.dispose();
+    card.dispose();
+    host.remove();
+  });
+
+  /**
+   * The second-round check `handoff/obligations.md` has owed since
+   * `agent-card-payment`, held by test.
+   *
+   * It is about the **ledger**, not the round: an order already paid for must
+   * not block a fresh one. The by-hand version of this is still owed, because
+   * only a browser against the real server settles whether the ledger agrees —
+   * but the claim is no longer unasserted.
+   */
+  it('lets a second round be paid for after the first was finished', async () => {
+    document.body.replaceChildren();
+
+    const r = round();
+    const legit = toAgentId('agent-legit');
+
+    r.flow.select(legit);
+    r.flow.verify(legit);
+    await r.settleAndPass();
+    r.flow.pay(legit);
+    await r.settlePayment();
+
+    const first = Object.keys(r.runtime.orders());
+    expect(first).toHaveLength(1);
+
+    const panel = panelOver(r, []);
+    panel.open({
+      serviceName: 'Market data report',
+      proof: [],
+      viewHandle: 'http://127.0.0.1:8787/delivery/view?delivery=order-1',
+      downloadHandle: 'http://127.0.0.1:8787/delivery/download?delivery=order-1',
+    });
+    for (let i = 0; i < 10; i += 1) await Promise.resolve();
+
+    document.querySelector<HTMLElement>('[data-action="finish"]')?.click();
+    expect(r.runtime.round().phase).toBe(ROUND_FINISHED);
+
+    // A whole second round, through the runtime the page uses.
+    expect(r.runtime.requestRound()).toEqual({ outcome: 'accepted' });
+    expect(r.runtime.chooseService(MARKET_DATA)).toEqual({ outcome: 'accepted' });
+
+    const again = castAgentFor('legit', legit);
+    expect(r.runtime.agentArrives(again)).toEqual({ outcome: 'accepted' });
+    expect(r.runtime.pickAgent(legit)).toEqual({ outcome: 'accepted' });
+    expect(r.runtime.verifyAgent(legit)).toEqual({ outcome: 'accepted' });
+    await r.settleAndPass();
+
+    expect(r.runtime.payAgent(legit, toAmount('250000'))).toEqual({ outcome: 'accepted' });
+    await r.settlePayment();
+
+    const both = Object.keys(r.runtime.orders());
+    expect(both).toHaveLength(2);
+    // Two references, and they are not the same one — which is the whole of
+    // "the ledger does not block a fresh round".
+    expect(new Set(both).size).toBe(2);
+
+    panel.dispose();
   });
 });
