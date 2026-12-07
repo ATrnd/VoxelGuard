@@ -88,8 +88,12 @@ describe("vite's input map", () => {
   it('names every page, so none is dropped from the build', async () => {
     const config = await file('vite.config.ts');
 
-    for (const page of ["'index.html'", "'game.html'", "'dev.html'"]) {
+    for (const page of ["'index.html'", "'dev.html'"]) {
       expect(config, `the build must name ${page}`).toContain(page);
     }
+
+    // And no page that no longer exists: the game page is the root document
+    // now, so a lingering `game.html` input would fail the build outright.
+    expect(config).not.toContain("'game.html'");
   });
 });

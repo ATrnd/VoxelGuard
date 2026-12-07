@@ -4,7 +4,7 @@
  * This is the only module in the harness that names the stand-in services or
  * the runtime implementation. It hands back the runtime as the game-layer
  * `RoundRuntime` interface — exactly what the real interface will be given by
- * `main.ts` — plus an opaque way to release held answers. The page module can
+ * `game-page.ts` — plus an opaque way to release held answers. The page can
  * therefore reach nothing but the interface, which is enforced by a lint rule
  * scoped to that module rather than left to good intentions.
  *

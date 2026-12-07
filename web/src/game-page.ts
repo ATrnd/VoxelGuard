@@ -5,8 +5,8 @@
  * only kind of file that may be: `eslint.config.mjs` classifies every top-level
  * file in `web/src` as an entry, and an entry is the only thing allowed to
  * import both `scene` and `services`. It may not import three, and it may not
- * import the development harness — `main.ts` is the only file that keeps that
- * last permission.
+ * import the development harness — `dev-page.ts`, the harness's own page, is the
+ * only file that keeps that last permission.
  *
  * The service window was the first thing to make that wiring real. The scene
  * says the gate was clicked and knows nothing more; this file opens the window
@@ -132,7 +132,7 @@ function sceneStateFor(
 const root = document.querySelector<HTMLElement>('#game');
 
 if (root === null) {
-  console.error('[voxel-guard/web] game.html is missing its #game element; the view has no home');
+  console.error('[voxel-guard/web] index.html is missing its #game element; the view has no home');
 } else {
   /**
    * The round.

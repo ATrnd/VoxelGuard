@@ -16,8 +16,7 @@ export default defineConfig({
       // what ships is an empty document. `dev-round-page`'s spec is what
       // requires that, and `web/src/dev-page.source.test.ts` holds it.
       input: {
-        main: resolve(import.meta.dirname, 'index.html'),
-        game: resolve(import.meta.dirname, 'game.html'),
+        game: resolve(import.meta.dirname, 'index.html'),
         dev: resolve(import.meta.dirname, 'dev.html'),
       },
     },

@@ -13,8 +13,9 @@ const PLAYER_LAYERS = ALL_LAYERS.filter((layer) => layer !== 'dev');
 /**
  * Layer policies for web/src. Every layer may import itself; anything not listed
  * is denied by `default: 'disallow'`. Note that `dev` appears in no layer's allow
- * list — the only module permitted to import it is web/src/main.ts, which loads
- * it behind import.meta.env.DEV via the `devEntryPolicy` below.
+ * list — the only module permitted to import it is web/src/dev-page.ts, the
+ * harness's own page, which loads it behind import.meta.env.DEV via the
+ * `devEntryPolicy` below.
  *
  * `shared-types` is the workspace package both the browser and the server share.
  * It is an element rather than an external module on purpose: npm links it into
@@ -43,7 +44,7 @@ const layerPolicies = [
  * makes them the composition roots.
  *
  * There are two kinds, because `dev` must not be one of those layers for all of
- * them. `web/src/main.ts` hosts the development harness behind
+ * them. `web/src/dev-page.ts` hosts the development harness behind
  * import.meta.env.DEV and so keeps every layer. Every other entry — the game
  * page's root among them — gets the same list without `dev`, because
  * `openspec/specs/dev-round-page/spec.md` requires that the real interface
@@ -109,15 +110,13 @@ export default defineConfig([
       // come back "unknown". Resolve against web's tsconfig instead.
       'import/resolver': { typescript: { project: 'web/tsconfig.json' } },
       'boundaries/include': ['web/src/**/*.ts', 'packages/shared-types/src/**/*.ts'],
-      // Ordered: the first pattern that matches wins, so these two are the only
-      // files that land in `dev-entry`. `dev-page.ts` is the harness's own page
-      // and the harness is the one thing that needs to see `dev`; `main.ts` is
-      // the page the harness used to share, kept here until it goes. Every
-      // other top-level file falls through to `entry`, which cannot import
-      // `dev` — the game page's root among them.
+      // Ordered: the first pattern that matches wins, so `dev-page.ts` is the
+      // only file that lands in `dev-entry` — it is the harness's own page, and
+      // the harness is the one thing that needs to see `dev`. Every other
+      // top-level file falls through to `entry`, which cannot import `dev` —
+      // the game page's root among them.
       'boundaries/files': [
         { pattern: 'web/src/dev-page.ts', category: 'dev-entry' },
-        { pattern: 'web/src/main.ts', category: 'dev-entry' },
         { pattern: 'web/src/*.ts', category: 'entry' },
       ],
       'boundaries/elements': [

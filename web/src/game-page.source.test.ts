@@ -1,15 +1,17 @@
 /**
  * The game page's own chrome, and that it is the game page's alone.
  *
- * `game.html` cannot be imported, and the four values in it are the one part of
+ * `index.html` cannot be imported, and the four values in it are the one part of
  * the brief that has to be right *before* the first paint — a background
  * applied from a module flashes the browser's white first. So it is read as
  * text, the way `services/wallet.source.test.ts` reads the wallet port.
  *
- * The second half of this file is about `index.html`: the development harness's
- * spec requires its page to stay plain and undecorated, and the cheapest way
- * for that to break is for someone to move this chrome into the document both
- * pages share.
+ * The game page is `index.html`, the root URL, and that is the whole point of
+ * the arrangement: the page the player opens needs no filename typed. It used
+ * to be `game.html` while the harness held the root; the harness now has
+ * `dev.html` of its own, and the guards that kept *that* page plain moved with
+ * it to `dev-page.source.test.ts`. The chrome below must stay on this page and
+ * off that one, which is the pair of assertions the two files make together.
  */
 
 import { readFile } from 'node:fs/promises';
@@ -32,22 +34,43 @@ async function page(name: string): Promise<string> {
  * run of the panel-state assertion below failed on a comment saying "Finish
  * round".
  */
+/**
+ * A page's markup with its comments taken out.
+ *
+ * The same trap as `pageCode` below, in the other language: this page's chrome
+ * carries a comment explaining that it must not be on `dev.html`, and an
+ * assertion that the word is absent finds it there. A comment is prose, not a
+ * way in.
+ */
+async function pageMarkup(name: string): Promise<string> {
+  return (await page(name)).replaceAll(/<!--[\s\S]*?-->/g, '');
+}
+
 async function pageCode(): Promise<string> {
   const source = await readFile(`${WEB}src/game-page.ts`, 'utf8');
 
   return source.replaceAll(/\/\*[\s\S]*?\*\//g, '').replaceAll(/\/\/.*$/gm, '');
 }
 
-describe('game.html', () => {
+describe('index.html, the game page at the root URL', () => {
   it('exists, so this test is about something', async () => {
-    expect(await page('game.html')).toContain('<!doctype html>');
+    expect(await page('index.html')).toContain('<!doctype html>');
+  });
+
+  it('is the one page there is no filename to type for', async () => {
+    // The root document is the game's, so `/` opens the game. Which file the
+    // server maps `/` to is Vite's, and only a browser proves it — what can be
+    // held here is that the root document is this one and the game page has no
+    // second address to be reached at instead.
+    expect(await page('index.html')).toContain('/src/game-page.ts');
+    await expect(page('game.html')).rejects.toThrow();
   });
 
   it("carries the brief's page chrome", async () => {
-    const html = await page('game.html');
+    const html = await page('index.html');
 
     for (const value of ['margin: 0', 'height: 100%', 'background: #14171f', 'overflow: hidden']) {
-      expect(html, `game.html must set ${value}`).toContain(value);
+      expect(html, `index.html must set ${value}`).toContain(value);
     }
     // On html, body and the element the view is mounted into — all three, as
     // the brief says, or the page can still scroll or show white at an edge.
@@ -55,15 +78,16 @@ describe('game.html', () => {
   });
 
   it('loads the composition root and nothing else', async () => {
-    const html = await page('game.html');
+    const html = await page('index.html');
 
     expect(html).toContain('<script type="module" src="/src/game-page.ts"></script>');
     expect(html).toContain('<div id="game"></div>');
     expect(html).not.toContain('/src/main.ts');
+    expect(html).not.toContain('/src/dev-page.ts');
   });
 
   it('brings in no stylesheet', async () => {
-    const html = await page('game.html');
+    const html = await page('index.html');
 
     // `web` does have a stylesheet now — the service window's — but it arrives
     // through `import './service-window.css'`, so Vite bundles and fingerprints
@@ -75,12 +99,14 @@ describe('game.html', () => {
   });
 
   it('has no way into the harness', async () => {
-    const html = await page('game.html');
+    const markup = await pageMarkup('index.html');
 
     // The harness's spec forbids the real interface reaching it. On this page
-    // there is not even a marker to type.
-    expect(html).not.toContain('dev-round');
-    expect(html).not.toContain('/src/dev');
+    // there is not even a marker to type — which is also why `?dev-round` on
+    // the root URL does nothing at all: there is no code here to read it.
+    expect(markup).not.toContain('dev-round');
+    expect(markup).not.toContain('/src/dev');
+    expect(markup).not.toContain('dev.html');
   });
 });
 
@@ -469,23 +495,16 @@ describe('game-page.ts', () => {
   });
 });
 
-describe('index.html', () => {
-  it('is untouched by the game page', async () => {
+describe('the page the harness mounts into', () => {
+  it('is no longer this one', async () => {
+    // These two assertions used to live here as `describe('index.html')`,
+    // guarding the page the harness shared: plain, no chrome, no colour. The
+    // harness moved to `dev.html` and they moved with it, in full, to
+    // `dev-page.source.test.ts`. This is the pointer, so the move is visible
+    // from the place they left rather than looking like a deletion.
     const html = await page('index.html');
 
-    expect(html).toContain('<div id="app"></div>');
-    expect(html).toContain('<script type="module" src="/src/main.ts"></script>');
-    expect(html).not.toContain('game-page');
-    expect(html).not.toContain('game.html');
-  });
-
-  it('stays plain: no chrome, no canvas, no colour', async () => {
-    const html = await page('index.html');
-
-    // The harness mounts into this page. Its spec requires it to look like a
-    // harness and nothing more, which starts with the page under it.
-    expect(html).not.toContain('<style');
-    expect(html).not.toContain('<canvas');
-    expect(html).not.toContain('#14171f');
+    expect(html).not.toContain('<div id="app"></div>');
+    expect(html).not.toContain('/src/main.ts');
   });
 });
