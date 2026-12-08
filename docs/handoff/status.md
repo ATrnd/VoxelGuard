@@ -47,13 +47,26 @@ submitted, **47 confirmed finalized**, none unresolved, by
 amounts, parties, sponsor and payload hash on each. Nothing was signed,
 submitted or spent to get it.
 
-**The count is 46, not 45.** Fifteen EUDemo payments, **twelve** `CCDVRA`
-request anchors, five `CCDVAA` audit anchors, thirteen trust-log checkpoints
-and one other `register-data`; the 47th confirmed hash is the **EUDemo faucet
-distribution** to the player — allow-list, mint, then a 100.0 EUDemo transfer
-with a "Faucet distribution" memo — which is not a Voxel Guard transaction and
-is recorded as such. The old figure of 45 was right about everything except
-the `CCDVRA` count, where B had eleven.
+**The count is 45, and it is 45 for a different reason than before.** Fifteen
+EUDemo payments, **twelve** `CCDVRA` request anchors, five `CCDVAA` audit
+anchors and thirteen trust-log checkpoints — 15 + 12 + 5 + 13. The old 45 had
+**eleven** `CCDVRA` and counted the research `register-data`; the twelfth
+anchor was recovered and the research transaction came out, so the total is
+unchanged and two of its parts are not.
+
+**Two of the 47 confirmed hashes are not Voxel Guard transactions**, and both
+are excluded from the 45 deliberately:
+
+- the **2026-11-04 research `register-data`**, signed by a third account
+  `3bQ7VWM6sve26SYdzVfN9RX4GRp65e9itK79Q3EkdQAcxJhCMC` — foreign prior art,
+  confirmed on chain and not ours;
+- the **EUDemo faucet's funding of the player** — allow-list, mint, then a
+  100.0 EUDemo transfer with a "Faucet distribution" memo, sent by the faucet
+  and not by anything in this repo.
+
+Both are confirmed finalized and both are recorded in `I-transactions.md` for
+what they are; neither is counted as a transaction this project made. **The
+judge-facing documents say 45** and this is the arithmetic behind it.
 
 **All eight hashes B recorded as missing or shortened are recovered** — five
 `CCDVRA` with no hash at all,
@@ -189,7 +202,10 @@ places.
 **They found what this file and `handoff/concordium.md` under-count.** The chain
 holds **45** real testnet transactions — 15 EUDemo payments (3.75 EUDemo), 11
 `CCDVRA`, 5 `CCDVAA`, 13 trust-log record anchors and one other `register-data` —
-against the four payments and four record anchors `concordium.md` names. A
+against the four payments and four record anchors `concordium.md` names.
+**This breakdown was superseded by `I-transactions.md`**: the total is still
+45, but there are twelve `CCDVRA` and the research `register-data` is not ours.
+See the section above. A
 **third age pass on 2026-12-07 at 19:32:22 UTC** is in no document, and nine
 record anchors from 12-06 and 12-07 are undocumented. Recorded rather than
 corrected: amending a record of by-hand evidence is its own change.

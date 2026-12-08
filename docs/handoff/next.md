@@ -17,7 +17,7 @@ carrying its source and anything uncertain marked unconfirmed:
 | `F-known-issues.md`        | everything owed and deferred as plain issues, test-held vs real limits            |
 | `G-build-facts.md`         | tests, specs, commits, dependencies, lint layers, how the work was done           |
 | `H-scene-and-ui.md`        | the scene's counted numbers, the UI's states, licences, screenshots               |
-| `I-transactions.md`        | all 46 transactions by category with full hashes, every one confirmed on chain    |
+| `I-transactions.md`        | all 45 transactions by category with full hashes, every one confirmed on chain    |
 
 Nothing in Phase 2 touched code or spent anything.
 
