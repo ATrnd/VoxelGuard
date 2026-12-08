@@ -27,12 +27,12 @@ Nothing in Phase 2 touched code or spent anything.
 
 **What batch 2 turned up is in `handoff/status.md`**, under "Phase 2 — the
 analyser files". The three worth knowing: there is **no WebGL fallback**, so an
-unsupported browser gets a blank page with no message; **no minimum screen size
-is stated anywhere**, and only two breakpoints exist — both now stated as issues
-in `docs/known-issues.md`; and **two of the four planned loops — pay-to-report
-and age-unlock — have no screenshot or video evidence at all**, against 39
-stills and no video in the repo. That last one is still true and is work for the
-capture sitting.
+unsupported browser gets a blank page with no message — **a row of its own** in
+`docs/known-issues.md`; **no minimum screen size is stated anywhere**, and only
+two breakpoints exist, which review decided the "No mobile support" row already
+covers; and **two of the four planned loops — pay-to-report and age-unlock —
+have no screenshot or video evidence at all**, against 39 stills and no video in
+the repo. That last one is still true and is work for the capture sitting.
 
 **The contradictions they found were real, and the chain ones are now fixed.**
 Batch 1 found four: the handoff files **under-counted what is on chain**, and
@@ -67,8 +67,9 @@ complete:
    fixed, and the age-lock round's cost measured rather than estimated.
 5. **`docs/facts/` is deleted**, in the same commit. It stays in history.
 
-**What the verification sweep found.** Seven real mismatches in the placed set,
-all fixed in the doc and never in the code: `07-proof-on-chain.md` said 250000
+**What the verification sweep found.** Seven real mismatches on the first pass
+and **one more on the second — eight in all**, every one fixed in the doc and
+never in the code. The first seven: `07-proof-on-chain.md` said 250000
 **EUDemo** where it meant 250000 atomic units, claimed `preflight:anchor` reads
 back trust-log checkpoints when it decodes only the two age-anchor kinds, and
 stated the 45 as a closed count without saying the twelve `CCDVRA` are a floor;
@@ -78,11 +79,14 @@ payment 2's transaction is carried by two later ones;
 the eighth element is `packages/shared-types`) and 17 source **tests** where 17
 is the count of **files**; and `01-agent-registry.md` stated the "N of M checks
 passed" line unconditionally when it shows only above four checks.
-`known-issues.md` gained the Agent Card's keyboard order and the absence of a
-stated minimum window size. **Mechanically clean**: all 45 transaction hashes
-present and full, 70 explorer URLs each a full 64 hex characters, 52 relative
-links and 3 anchors resolving, every setting name in `.env.example`, every
-`npm run` script real, every cited path present.
+`known-issues.md` also gained two rows at placement — the Agent Card's keyboard
+order, and the absence of a stated minimum window size folded into "No mobile
+support" — and **review removed both again on 2026-12-08**: the window size is
+covered by the "No mobile support" row as it was first written, and neither is a
+row of its own. **They are not to be re-added.** **Mechanically clean**: all 45
+transaction hashes present and full, 70 explorer URLs each a full 64 hex
+characters, 52 relative links and 3 anchors resolving, every setting name in
+`.env.example`, every `npm run` script real, every cited path present.
 
 **One lesson worth carrying.** A verifier given both `B-proof-on-chain.md` and
 `I-transactions.md` reported four mismatches that were not mismatches, because
@@ -90,6 +94,52 @@ it took B as authority where I supersedes it — the measured payment fees, the
 age-anchor range, the twelfth `CCDVRA` and the checkpoint mean. Each was checked
 against the placed tables by hand before being rejected. **A superseded source
 left in reach will be used.**
+
+**The verification is now complete.** The first pass ran out of budget with
+seven files carrying only mechanical checks; **a second pass on 2026-12-08
+finished them line by line** against the code, the specs and the deleted
+analysers read back from `3c9f999`: `README.md`, `docs/vision.md`,
+`planned-ui.md`, `chain-setup.md`, `how-to-play.md`, `showcase.md` and
+`.claude/commands/setup.md`, plus the two claims left open in
+`docs/concordium/02-payment-x402.md`.
+
+**It found one factual error in seven files.** `docs/vision.md:27` listed "a
+zero-knowledge 18+ proof that unlocks an age-restricted **service**" under
+"Now — built", while the same document's Next table promises "a real service
+behind the age lock" and the card behind the unlock reads "Coming soon"
+(`web/src/game/services.ts:121-127`, `web/src/ui/age-lock-maths.ts:89`). It
+says **card** now. Everything else was clean: every on-screen string quoted in
+the three player-facing documents exists in `web/src`, every counted scene
+number matches the data files, every setting name and shape in
+`.claude/commands/setup.md` matches `.env.example` and the two config modules,
+and that command neither reads, prints nor requires a value and spends nothing.
+
+**`02-payment-x402.md` steps 4–7 are confirmed against the code**, header
+spellings included — `PAYMENT-SIGNATURE`, `PAYMENT-REQUIRED` and
+`PAYMENT-RESPONSE` (`server/src/payer.ts:59-61`,
+`packages/shared-types/src/protocol.ts:24-30`) — along with the 402-then-retry
+sequence, `scheme: 'exact'` with `CONCORDIUM_TESTNET_CAIP2` on all three sides,
+and `/settle` taken inside the signing queue with a 60 s finalisation wait.
+**And the agent's refusal of a request with no order is confirmed**: `400` with
+"this request names no order" (`agent/src/merchant.ts:66,167-170`), placed
+_after_ the library has verified the payment and _before_ settlement, with a
+second guard behind it in `agent/src/deliver.ts:83-86` — and a bare `GET` with
+no order still gets its `402` and requirements, so price discovery still works
+(`agent/src/round-trip.test.ts:240-253`).
+
+**Nineteen judgement calls were reported rather than changed**, because each is
+a matter of emphasis or of a decision that is the operator's to make. The three
+worth acting on one day are recorded in `handoff/obligations.md`.
+
+**One of them is about the code and not a document.** `server/src/paying.ts:213`
+discards the `payee` and `price` the server established, while its own comment
+at `:214-219` says both "are checked against what the agent demands, and a
+disagreement is refused loudly". The only client-side check that runs is
+`spendControls.allowedAssets` — network, asset and `maxAmountPerPayment`
+(`server/src/payer.ts:143-156`); the demand's `payTo` is never compared with the
+`get_agent_wallet` answer. **The guard that matters is server-side and does run**
+(`server/src/payment.ts:292-299`), so nothing is unsafe and no document claims
+otherwise — but that comment overclaims and should be corrected or made true.
 
 **Then, in order:** make the repo **public**; take the **captures** — the hero
 screenshot and the four loops (portal arrival, verdict looks, pay to report,

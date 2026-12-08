@@ -2,6 +2,37 @@
 
 ## Owed work, not yet scheduled
 
+- **`server/src/paying.ts`'s comment overclaims what the client side checks.**
+  Found by the document verification on 2026-12-08, and it is about the code
+  rather than a document. `paying.ts:213`'s `buy` adapter takes only `order`
+  and discards the `payee` and `price` the server established, while the
+  comment at `:214-219` says both "are checked against what the agent demands,
+  and a disagreement is refused loudly". The only client-side check that runs
+  is `spendControls.allowedAssets` — network, asset and `maxAmountPerPayment`
+  (`server/src/payer.ts:143-156`); the demand's `payTo` is never compared with
+  the registry's `get_agent_wallet` answer. **Nothing is unsafe and no document
+  is wrong**: the payee guard that matters is server-side and does run
+  (`server/src/payment.ts:292-299`), which is also how the judge-facing
+  documents describe it. What is owed is to **make the comment true or correct
+  it** — a comment claiming a guard that is not there is how a later change
+  comes to rely on it.
+
+- **`.claude/commands/setup.md:19` quotes about 25+ CCD "for an age check".**
+  The measured figures are **~9–11 CCD for a passing check** and ~4.4–5.6 for a
+  refusal, and 25 appears nowhere else in the repo. It is defensible as
+  headroom — a reviewer wants to run several checks and a checkpoint — but it
+  reads as the cost of one. **Left as written on purpose**: changing it is a
+  wording decision and the figure is not wrong as advice. Decide whether it
+  should say "headroom for several checks" or carry the measured cost.
+
+- **`.claude/commands/setup.md:19`'s step 7 will say "NOT ready" on a fresh
+  clone, whatever the balances are.** `preflight:anchor` fails when the record
+  is empty — `.log.jsonl` is git-ignored, so there is nothing an anchor could
+  pin yet — and also when the merchant agent is not answering. The step
+  presents it as a balance check, so a reviewer following it on a clean
+  checkout meets a red answer that is not about their funding. Found
+  2026-12-08.
+
 - **Finish round does not reset the game — a reload is needed.** Found while
   checking the documents on 2026-12-08. Pressing **Finish round** in the
   delivery panel ends the round, which is what it promises and what

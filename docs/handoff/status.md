@@ -35,12 +35,24 @@ touched and nothing spent. They are **working material for the submission
 documents and are removed when the final docs land**; nothing else in the repo
 may come to depend on them.
 
-**The judge-facing document set is placed, verified and `docs/facts/` is
+**The judge-facing document set is placed, fully verified, and `docs/facts/` is
 deleted** — 2026-12-08. `handoff/next.md`, "Phase 3", has the file list, what
-the verification sweep found and fixed, and the one lesson it produced. The nine
-analyser files are **gone from the working tree and remain in git history**;
-every reference to `docs/facts/…` in these handoff files from here on is a
-historical attribution, not a path to follow.
+the verification found and fixed, and the lessons it produced. The nine analyser
+files are **gone from the working tree and remain in git history**; every
+reference to `docs/facts/…` in these handoff files from here on is a historical
+attribution, not a path to follow.
+
+**The verification is complete and took two passes.** The first ran out of
+budget with seven files holding only mechanical checks; the second finished them
+line by line and closed the two claims left open in
+`docs/concordium/02-payment-x402.md`. **Eight factual errors in all, every one
+fixed in a document and never in the code** — seven on the first pass, and
+`docs/vision.md:27` on the second, which listed the age unlock as opening a
+service when the card behind it reads "Coming soon". **Nineteen judgement calls
+were reported rather than changed**; three are recorded in
+`handoff/obligations.md`, including one about the code — `paying.ts`'s comment
+claims a client-side payee and price check that is not there, while the
+server-side guard that matters does run.
 
 ### `I-transactions.md` — the chain, read rather than recalled
 

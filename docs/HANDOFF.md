@@ -39,10 +39,18 @@ historical attribution rather than something to open.**
 `known-issues.md`, `showcase.md`, `planned-ui.md`, `vision.md`,
 `docs/concordium/` with `transactions/` inside it, `.claude/commands/setup.md`,
 and the old README's developer content carried over whole into
-`docs/development.md`. It was verified fact by fact against the code: seven real
-mismatches were found and fixed **in the docs, never in the code**, and the
-mechanical checks — 45 transaction hashes, 70 explorer URLs, 52 links, every
-setting name, every script, every cited path — came out clean.
+`docs/development.md`.
+
+**It is verified fact by fact against the code, and the verification is
+finished** — it took two passes, the second on 2026-12-08 closing seven files
+that the first could only check mechanically, plus the two open claims in
+`02-payment-x402.md`. **Eight factual errors in all, every one fixed in a
+document and never in the code.** The mechanical checks — 45 transaction
+hashes, 70 explorer URLs, 52 links, every setting name, every script, every
+cited path — came out clean, and so did every on-screen string, every counted
+scene number and the whole of `.claude/commands/setup.md`. **Nineteen judgement
+calls were reported rather than changed**, three of them recorded in
+`handoff/obligations.md`; one is about the code, not a document.
 `handoff/next.md`, "Phase 3", has the detail.
 
 **`docs/handoff/concordium.md` is corrected** from the chain reads: **45**
@@ -51,8 +59,11 @@ fee measured rather than estimated, the four record anchors written out in full
 with two one-character errors fixed, and the age-lock round's cost measured.
 
 The findings that still bear on the submission: there is **no WebGL fallback**,
-so an unsupported browser gets a blank page with no message; **no minimum screen
-size is stated anywhere** — both are now listed in `docs/known-issues.md`; and
+so an unsupported browser gets a blank page with no message — that one **is**
+listed in `docs/known-issues.md`; **no minimum screen size is stated anywhere**,
+which review decided is covered well enough by that file's "No mobile support"
+row and is **deliberately not a row of its own**, as is the Agent Card's
+keyboard order; and
 **pay-to-report and age-unlock have no captured evidence at all**, against 39
 stills and no video in the repo, which is work for the capture sitting.
 

@@ -327,6 +327,16 @@ follows is only the _why_ that no spec states, and that would be guessed wrong.
   is in the documents** so that what a judge clones is what was submitted, and
   the git history proves it either way.
 
+  **Which issues are rows of their own is the operator's call, and two were
+  taken out again on 2026-12-08.** Placement added the **Agent Card's keyboard
+  order** and, folded into the "No mobile support" row, the **absence of a
+  stated minimum window size**; review removed both. The window size is covered
+  by "No mobile support" as that row was first written, and the card's Tab order
+  did not earn a row. Both remain true of the code and both are still owed at
+  the video run via `handoff/obligations.md` — **this is a decision about what
+  the judge-facing list says, not a claim that either was fixed.** They are not
+  to be re-added by a later pass that re-derives the list from the code.
+
 - **The Agent Cards' public sources are the two gists**, recorded here because
   the repo never held them. Agent **1309**'s card is gist `8767e8b7…` and
   impostor **1484**'s is gist `3138383e…`, supplied by the operator on

@@ -24,7 +24,7 @@ Voxel Guard is a game where players practise the habit that keeps them safe: **v
 - Agent verification against the Concordium Agent Registry, with a staged impostor and an unregistered agent
 - x402 payment in EUDemo with a sponsored fee
 - A delivered report whose figures name the blocks they were read at
-- A zero-knowledge 18+ proof that unlocks an age-restricted service
+- A zero-knowledge 18+ proof that unlocks the age-restricted card
 - A hash-chained trust log, its state written to Concordium after each paid round
 - 45 testnet transactions, 3,188 tests
 
