@@ -26,7 +26,8 @@ page**, with the harness on a plain page of its own and a torii gate in the tab.
 
 ## Phase 2 — the analyser files, complete 2026-12-08
 
-**Nine analyser files in `docs/facts/`, A–I.** Batch 1 (A–D) landed
+**Nine analyser files in `docs/facts/`, A–I — deleted 2026-12-08, in history
+only.** Batch 1 (A–D) landed
 2026-12-07; **batch 2 (E–H) on 2026-12-08** — `E-controls-and-flow.md`,
 `F-known-issues.md`, `G-build-facts.md`, `H-scene-and-ui.md` — and
 **`I-transactions.md` the same day**. All nine were written read-only, no code
@@ -34,9 +35,12 @@ touched and nothing spent. They are **working material for the submission
 documents and are removed when the final docs land**; nothing else in the repo
 may come to depend on them.
 
-**The judge-facing document set is written and reviewed outside the repo, and
-is ready to place.** `handoff/next.md` lists the files and the order. Placing
-it is the next step, and `docs/facts/` is deleted at the end of it.
+**The judge-facing document set is placed, verified and `docs/facts/` is
+deleted** — 2026-12-08. `handoff/next.md`, "Phase 3", has the file list, what
+the verification sweep found and fixed, and the one lesson it produced. The nine
+analyser files are **gone from the working tree and remain in git history**;
+every reference to `docs/facts/…` in these handoff files from here on is a
+historical attribution, not a path to follow.
 
 ### `I-transactions.md` — the chain, read rather than recalled
 

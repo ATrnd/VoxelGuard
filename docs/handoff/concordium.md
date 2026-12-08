@@ -53,6 +53,55 @@ ever.**
   `3X1KoThneXvcquLG34ywC6jXDx9KNcVmyUSNiD4sQTYXauC5Y1` — which here **equals**
   its owner, which is why a fixture must have wallet ≠ owner.
 
+## What is on chain, counted (corrected 2026-12-08)
+
+**This file under-counted the chain, and the figures below replace the ones it
+carried.** Every transaction was confirmed with a free `getBlockItemStatus` read
+against `grpc.testnet.concordium.com:20000`; nothing was signed, submitted or
+spent to establish them. The per-transaction detail — full hashes, block slot
+times, finalizing blocks and measured fees — was in `docs/facts/I-transactions.md`,
+which was working material and has been deleted; the judge-facing copy is
+`docs/concordium/07-proof-on-chain.md` and `docs/concordium/transactions/`.
+
+**45 transactions are this project's**, and the breakdown is:
+
+| category                        | count  |
+| ------------------------------- | ------ |
+| EUDemo payments (`tokenUpdate`) | **15** |
+| `CCDVRA` age request anchors    | **12** |
+| `CCDVAA` age audit anchors      | **5**  |
+| trust-log record anchors        | **13** |
+| **total**                       | **45** |
+
+**Two further confirmed transactions are deliberately not counted.** The
+2026-11-04 research `register-data`, signed by a third account
+`3bQ7VWM6sve26SYdzVfN9RX4GRp65e9itK79Q3EkdQAcxJhCMC` and unsponsored, is prior
+art on a foreign account and not ours; and the EUDemo faucet's funding of the
+player was sent by the faucet. 47 hashes were confirmed finalized in total.
+
+**Twelve `CCDVRA`, not eleven** — the count this file and
+`docs/facts/B-proof-on-chain.md` carried. Seven were recovered: the four
+2026-12-04 anchors recorded here with no hash, one carried shortened, and two
+that appear in **no repo file at all**.
+
+**Every fee is measured rather than estimated.** The 30 facilitator anchors cost
+**166.319324 CCD** — `CCDVRA` 58.575126, `CCDVAA` 25.441641, record anchors
+82.302557 — and the sponsored payment fees total **116.048987 CCD**, so the
+whole on-chain cost of this project is **282.368311 CCD**. **The sender's own
+cost was `0` on all fifteen payments**, which is what the sponsorship design
+intends and had only been inferred from balances before.
+
+**One thing stays open, and is said plainly here as well.** Twelve `CCDVRA` is
+an **established floor, not a count**: the installed SDK cannot enumerate an
+account's transactions, so twelve confirmed reads cannot prove there is no
+thirteenth. Two of the twelve, both on 2026-12-07 and both 5.485203 CCD, are
+**unattributed** —
+`5fdcf0093895d913316fc506197ca45c316ecef8d6f7abc7c7524d8439fb877c` at 11:29:35
+and `b4b590c70aff0e4d6f3f24c91df42c485694c327a1eb8339f097739534eaf2be` at
+11:36:11. One of them is the age-lock round's declined proof; **nothing on chain
+can say which**, because a request anchor carries a hash and no outcome and no
+back-link. The ordering argument for `b4b590c7…` is circumstantial only.
+
 ## Anchoring the record
 
 - The trust log's latest hash is written with a **register-data** transaction,
@@ -69,28 +118,66 @@ ever.**
   `handoff/obligations.md`.
 - The anchored bytes are at most 167 of the 256 a transaction may carry: a
   version, a position and two hashes. **No order reference and no address.**
-- **An anchor costs about 5.8 CCD.** Measured by hand on 2026-12-03: the fee
-  account went 19966.644427 → 19936.742820 CCD over four anchors and one
-  settlement. Not sponsored, so it is the facilitator's own fee.
+  **What was actually written is narrower** (node read, 2026-12-08): twelve of
+  the thirteen record anchors are **exactly 164 bytes at 627 NRG**, and the
+  first, seq 12, is **90 bytes at 553 NRG** carrying **one** hash because it has
+  no `prev` key. **None is 165–167.** `prev` is the previous anchor's
+  **transaction** hash, not the previous head hash.
+- **A record anchor costs 6.330965 CCD on average**, measured over all thirteen
+  (82.302557 CCD in total, node read 2026-12-08). The **~5.8 CCD** this file
+  carried came from one by-hand balance reading on 2026-12-03 — the fee account
+  went 19966.644427 → 19936.742820 CCD over four anchors and one settlement —
+  and it was a fair reading of that day only: those four anchors cost 5.127314,
+  5.813429, 5.813429 and 5.813429, while the 2026-12-06 and 12-07 anchors cost
+  between 6.563402 and 6.711293. Not sponsored, so it is the facilitator's own
+  fee throughout.
 
 ## Anchors written for real
 
 All on 2026-12-03, by hand, from the harness. Each `prev` is the one above it,
 which is the chain of anchors read from the chain alone.
 
-- `986c98fc…feeb9` — the first, at entry 12. Names no predecessor.
-- `1d6d90f1…4bbb3` — at entry 13, `prev` = `986c98fc…feeb9`. Decoded on
-  ccdexplorer to confirm it.
-- `7f16efdd…2e326` — **written with nobody pressing anything**, after the paid
-  round below settled.
-- `293c9345…b3f49` — at entry 18, pressed after the report was viewed and
-  downloaded, to pin the three entries the automatic anchor could not reach.
+**The hashes are in full below, and two of the shortened forms this file carried
+were wrong by one character** — corrected 2026-12-08 against the chain. `2e326`
+should have been `2d326`, and `b3f49` should have been `b3b49`; both wrong forms
+were repeated in `docs/facts/A-concordium-features.md`, and the claim that every
+shortened form in this repo matched its full counterpart was false as written.
+Shortening a hash by hand is how that happens, which is why the full forms are
+here now.
+
+- `986c98fc4ef8e77d2b8a833b81e4cba30210a633b73b39b53ee093568f7feeb9` — the
+  first, at seq 12, 5.127314 CCD. Names no predecessor, and is the one 90-byte
+  anchor.
+- `1d6d90f15f11bf95358e1c5be746d253c03386994838e2efbf26488a1514bbb3` — at seq
+  13, 5.813429 CCD, `prev` = `986c98fc…feeb9`. Decoded on ccdexplorer to
+  confirm it.
+- `7f16efddd48863fe7823a08e13d4dc50b724e7a3b78062173945b4e17ce2d326` — at seq
+  **15**, 5.813429 CCD, **written with nobody pressing anything**, after the
+  paid round below settled.
+- `293c93453353edbd4f85677c7eb4b17b1db5fc359ec5d96fe828d034af2b3b49` — at seq
+  18, 5.813429 CCD, pressed after the report was viewed and downloaded, to pin
+  the three entries the automatic anchor could not reach.
+
+**Nine more record anchors followed on 2026-12-06 and 12-07** and were
+undocumented here until 2026-12-08: seq 41, 57, 60, 64, 70, 75, 83, 90 and 95,
+thirteen in total. The record is 103 entries and anchored up to **seq 95**, so
+entries 96–103 are unanchored, including the 19:32 age pass at seq 103.
 
 The paid round that triggered the third: order
 `ord-20261203-105006-yuzfgjujcz`, payment `f0476a73…20059`, 250000 EUDemo to
 agent 1309's wallet.
 
 ## Payments made for real
+
+**Fifteen EUDemo payments in total**, 3.75 EUDemo, every one of them a
+`tokenUpdate` carrying one `TokenTransfer` to agent 1309's own wallet, every one
+confirmed finalized and every fee measured — **116.048987 CCD, all of it the
+facilitator's**, with the **sender's own cost `0` on all fifteen**. The first
+two were on 2026-11-28, at 13:57:19.830Z and 15:50:21.830Z, dates this file
+previously left unconfirmed. **Twelve of the fifteen reach the trust log** as
+`kind: payment` entries with a transaction, not fourteen: of the fourteen
+`kind: payment` entries in `server/.log.jsonl`, two are `outcome: refused` and
+carry no transaction, and three settled payments are absent as paid events.
 
 `3fd36b2f…13605` (from the dev page) and `775fcf9f…e946` (a by-hand live
 check): both finalized, each one `TokenTransfer` of 250000 EUDemo from the
@@ -206,13 +293,30 @@ no longer does. The line is findable in scrollback, says which record the anchor
 covers, and arrives after the page has already said passed — which is the whole
 reason it was labelled.
 
-**What was not captured, and so is not claimed.** The two transactions above are
-as the operator reported them, shortened. The **request** anchors that preceded
-each pass, and the one the declined check wrote, were not recorded — so this
-round's anchor count is five by construction (three `CCDVRA`, two `CCDVAA`) but
-only two of the five are named here, and **the fee total was not measured**. At
-~4.43 CCD per anchor it is about 22 CCD; that is the estimate from
-2026-12-04's nine measured anchors and not a reading taken today. The whole
+**What was not captured on the day, and what the chain has since supplied.** The
+two transactions above are as the operator reported them, shortened; in full
+they are
+`105055b46486a248f49e350e0d37ce0899b9de916430d4bdd86d4606a87af3b5` (11:29:05,
+trust-log seq 77) and
+`b11797164f2b0e23bd2325626d5ccf7f9e3346d560d6444ce55f7a2e02a54678` (11:30:47,
+seq 78). The **request** anchors that preceded each pass, and the one the
+declined check wrote, were not recorded on the day — **they were read off the
+chain on 2026-12-08**, and the round's cost is now measured rather than
+estimated.
+
+The 11:28–11:36 window holds **four `CCDVRA` and two `CCDVAA`, six anchors at
+5.485203 CCD each — 32.911218 CCD measured**, against the ~22 CCD this file
+estimated. **The round accounts for only three of the four `CCDVRA`** — two
+passes and the declined proof — so one of
+`5fdcf0093895d913316fc506197ca45c316ecef8d6f7abc7c7524d8439fb877c` (11:29:35)
+and `b4b590c70aff0e4d6f3f24c91df42c485694c327a1eb8339f097739534eaf2be`
+(11:36:11) is the declined check's and the other is unexplained; see "What is on
+chain, counted" above. Either way the round's own floor is **27.426015 CCD over
+five anchors**.
+
+**The ~22 CCD estimate was low because the ~4.43 rate was a 2026-12-04 rate**,
+and a 2026-12-07 `CCDVRA` cost 5.485203 — about 24 % more. Across the whole of
+2026-12-07 there were **eight age anchors costing 44.128818 CCD**. The whole
 hashes are in the server's own index, `server/.age-anchors.jsonl`, and any of
 them can be read back for nothing:
 
@@ -262,10 +366,13 @@ which supersedes the "nothing has been run yet" this section used to say.
   `{type: 'CCDVRA', version: 1, hash: <32 bytes>, public?}`, written **before**
   the request reaches the wallet; the audit anchor is `CCDVAA`, written after a
   pass. Both carry a hash and no personal data. Estimated here at 5.8 CCD per
-  register-data and so ~11.6 per check; **both numbers turned out too high —
-  measured at ~4.43 per anchor and ~8.85 per passing check**, because an age
-  anchor's CBOR is 61 bytes against the record anchor's 164–167 of JSON. See
-  the by-hand section at the end.
+  register-data and so ~11.6 per check; **both numbers turned out wrong rather
+  than merely high — an age anchor is cheaper than a record anchor, but its
+  price moved.** On 2026-12-04 an age anchor cost ~4.43 and a passing check
+  ~8.86; on 2026-12-07 a `CCDVRA` cost 5.485203 or 5.608800, so a passing check
+  cost **10.970406 or 11.217600** — within a few per cent of the ~11.6 first
+  estimated. An age anchor's CBOR is 61 bytes against the record anchor's 164.
+  See the by-hand section at the end.
 - **`createAndAnchor` and `registerAnchor` are not used.** Both read
   `getNextAccountNonce` and sign internally, outside the signing queue — the
   nonce race the queue exists to prevent. The anchors go out as bytes from
@@ -401,13 +508,18 @@ entry 19's record hash**, which is the equality the whole audit trail claims. It
 went out **14 s** after the request anchor. Both are 61-byte CBOR payloads,
 524 NRG.
 
-**The cost was wrong in this file, and the real figure is lower.** An age anchor
-costs **~4.43 CCD**, not 5.8, so a **passing check is ~8.85 CCD** and a refusal
-~4.43 — not the ~11.6 estimated above. The 5.8 figure was measured on the trust
-log's anchors, whose payload is 164–167 bytes of JSON; an age anchor's CBOR is
-61 bytes, and a register-data fee follows its payload. The estimate was honest
-and the arithmetic was right; the per-anchor input was from a different kind of
-anchor.
+**The cost was wrong in this file, and on this day the real figure was lower.**
+On **2026-12-04** an age anchor cost **~4.43 CCD**, not 5.8, so a **passing
+check cost ~8.86 CCD** and a refusal ~4.43 — not the ~11.6 estimated above. The
+5.8 figure was measured on the trust log's anchors, whose payload is 164 bytes
+of JSON; an age anchor's CBOR is 61 bytes, and a register-data fee follows its
+payload. The estimate was honest and the arithmetic was right; the per-anchor
+input was from a different kind of anchor.
+
+**That ~4.43 is a 2026-12-04 rate and not a constant** — corrected 2026-12-08.
+By 2026-12-07 a `CCDVRA` cost 5.485203 or 5.608800, about 24 % more, putting a
+passing check at **10.970406 or 11.217600**. Quoting ~8.86 for any later round
+under-states it.
 
 **Every age anchor so far, oldest first**, from the facilitator's account
 history on testnet:
@@ -508,9 +620,14 @@ unlocked. **A real proof is `Content-Length` 6,377 bytes**, so
   `0af95df827233a66e767390c7a953addb0f7c25df5f7c1fa85175424a6037f70` is a
   `CCDVAA` carrying `d6c86cf830754f2205bae19ec9cdaaf2e40799109e9b754bbe13dfea4c647304`
   — **exactly** entry 20's record hash.
-- **`3281a4ab…e11cb` is a `CCDVRA`**, carrying `0bc2376c…`, a different hash.
-  The record hash appears **only** in the audit anchor, which is the shape the
-  design intends and is worth stating because the two are easily conflated.
+- **`3281a4abaf27e6b4c123522ba76c6168d6c67cabb4f70a5cc661aa4d236e11cb` is a
+  `CCDVRA`**, carrying
+  `0bc2376c4c091e9a614dedcbb943daa8fb315924eeca51ca3bc5ecf4546fb65d` — a
+  different hash, and a **payload** hash rather than a transaction, which is why
+  it never resolves on an explorer. Both forms were shortened here until
+  2026-12-08. The record hash appears **only** in the audit anchor, which is the
+  shape the design intends and is worth stating because the two are easily
+  conflated.
 
 **The request→audit gap was 72 s, against 14 s on §4.2.** Nothing depends on
 it — the audit anchor submits and does not wait for finalisation — and the
@@ -540,9 +657,16 @@ Five request anchors have no audit anchor after them — four findings and one
 refusal — which is exactly what a check that did not pass looks like from the
 chain alone, and is itself a readable fact about this account's history.
 
-**So: ~4.43 CCD per anchor, ~8.87 per passing check, ~4.43 per refusal.** The
-~5.8 and ~11.6 this file carried before the round were honest estimates taken
-from the trust log's larger JSON anchors; an age anchor's CBOR is 61 bytes.
+**So, on 2026-12-04: ~4.43 CCD per anchor, ~8.86 per passing check, ~4.43 per
+refusal** — nine anchors, 39.887949 CCD, mean 4.431994, so twice the mean is
+8.863988 and the ~8.85 and ~8.87 this file quoted in two places were both
+roundings of it. The ~5.8 and ~11.6 it carried before the round were honest
+estimates taken from the trust log's larger JSON anchors; an age anchor's CBOR
+is 61 bytes.
+
+**These are that day's rates.** The 2026-12-07 anchors cost 5.485203 and
+5.608800, so a passing check cost 10.970406 or 11.217600 — see the correction
+above and "What is on chain, counted" at the top of this file.
 
 ## Reading an audit anchor back, by hand and for nothing
 

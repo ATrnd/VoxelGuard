@@ -27,18 +27,34 @@ tests.
 2026-12-07 as the **35th** archived change — the third of the day, after
 `age-lock` and `delivery-panel`.
 
-**Phase 2 is complete, and it touched no code.** Eight analyser files, A–H, are
-in `docs/facts/` — batch 1 on 2026-12-07, **batch 2 (E–H) on 2026-12-08** —
-written read-only with a source on every fact. They are **working material and
-are removed when the final documents land**; **writing those documents is what
-comes next.** `handoff/status.md` has what batch 2 turned up and
-`handoff/next.md` has the table. The three findings that bear on the submission:
-there is **no WebGL fallback**, so an unsupported browser gets a blank page with
-no message; **no minimum screen size is stated anywhere**; and **pay-to-report
-and age-unlock have no captured evidence at all**, against 39 stills and no
-video in the repo. Three stale lines in these handoff files were corrected in
-place — `main.ts` is gone, the video run owes **24** checks and not fourteen,
-and the Agent Card and delivery panel are no longer unbuilt.
+**Phases 2 and 3 are both complete, and neither touched code.** Nine analyser
+files, A–I, were written read-only in `docs/facts/` with a source on every fact
+— batch 1 on 2026-12-07, batch 2 and `I-transactions.md` on 2026-12-08 — and
+**then deleted on 2026-12-08**, as working material always was going to be. They
+are in git history; **every `docs/facts/…` path in these handoff files is now a
+historical attribution rather than something to open.**
+
+**The judge-facing document set is placed.** `README.md` rewritten for a judge,
+`LICENSE` (MIT), `docs/setup.md`, `chain-setup.md`, `how-to-play.md`,
+`known-issues.md`, `showcase.md`, `planned-ui.md`, `vision.md`,
+`docs/concordium/` with `transactions/` inside it, `.claude/commands/setup.md`,
+and the old README's developer content carried over whole into
+`docs/development.md`. It was verified fact by fact against the code: seven real
+mismatches were found and fixed **in the docs, never in the code**, and the
+mechanical checks — 45 transaction hashes, 70 explorer URLs, 52 links, every
+setting name, every script, every cited path — came out clean.
+`handoff/next.md`, "Phase 3", has the detail.
+
+**`docs/handoff/concordium.md` is corrected** from the chain reads: **45**
+transactions that are this project's, **12** `CCDVRA` rather than eleven, every
+fee measured rather than estimated, the four record anchors written out in full
+with two one-character errors fixed, and the age-lock round's cost measured.
+
+The findings that still bear on the submission: there is **no WebGL fallback**,
+so an unsupported browser gets a blank page with no message; **no minimum screen
+size is stated anywhere** — both are now listed in `docs/known-issues.md`; and
+**pay-to-report and age-unlock have no captured evidence at all**, against 39
+stills and no video in the repo, which is work for the capture sitting.
 
 **What it is.** `/` opens the game page: `index.html` carries the chrome that
 was in `game.html`, and `game.html`, `main.ts` and the placeholder it rendered
@@ -219,5 +235,6 @@ player could read it.
 - [`next.md`](handoff/next.md) — the next changes, in order
 - [`game-page-plan.md`](handoff/game-page-plan.md) — the real game page
 
-**Working rules** `CLAUDE.md` · **running it** `README.md`,
-`web/src/dev/README.md` · **open decisions** `openspec/config.yaml`.
+**Working rules** `CLAUDE.md` · **running it** `docs/development.md`,
+`web/src/dev/README.md` · **the judge's way in** `README.md`, `docs/setup.md` ·
+**open decisions** `openspec/config.yaml`.

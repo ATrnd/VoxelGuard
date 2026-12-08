@@ -1,0 +1,25 @@
+# Payments
+
+Every EUDemo payment this project made (from the game and its development checks): **15**, all `TokenTransfer` of 0.25 EUDemo from the player to agent 1309's wallet, all finalized. The facilitator sponsored every fee; the player's own cost was 0 on all fifteen. Times are UTC (block time).
+
+| #   | UTC              | Transaction                                                                                                                    | Order                            | Sponsored fee (CCD) | Report figures read at block |
+| --- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------ | -------------------------------- | ------------------- | ---------------------------- |
+| 1   | 2026-11-28 13:57 | [`775fcf9f…e946`](https://ccdexplorer.io/testnet/transaction/775fcf9f786efbe281d942a1b4958276d7ff0846c3e4d6436082fc8378a4e946) | `live-100000000`                 | 6.738369            | —                            |
+| 2   | 2026-11-28 15:50 | [`3fd36b2f…3605`](https://ccdexplorer.io/testnet/transaction/3fd36b2f629019238cdb56d5edd14ba26385d5724f735c181f558aa0afc13605) | `order-1`                        | 6.713476            | —                            |
+| 3   | 2026-12-01 19:48 | [`b6c67b6d…c8ea`](https://ccdexplorer.io/testnet/transaction/b6c67b6dc12e3443245411f9e6b70db49d4ce108f3a69d29e6a6ca7fb07ec8ea) | `order-2`                        | 6.585019            | `483932db…2ae0`              |
+| 4   | 2026-12-02 17:55 | [`b79bd968…5b88`](https://ccdexplorer.io/testnet/transaction/b79bd9684593f802532cbcf4358c8ebfe28954686a9e57668965e96d02dc5b88) | `order-3`                        | 6.628508            | `db880a57…4032`              |
+| 5   | 2026-12-02 20:11 | [`53576190…58c7`](https://ccdexplorer.io/testnet/transaction/53576190aa99fe1a559723b20bcb4866c515ea7e7d5a1aaf57377926b5d058c7) | `ord-20261202-201101-tiafcaue5t` | 6.690201            | `99bc8ee2…6ce4`              |
+| 6   | 2026-12-03 10:50 | [`f0476a73…0059`](https://ccdexplorer.io/testnet/transaction/f0476a738f97ca19a224ff15a2828d3494d3373b45de5de733722acdf4020059) | `ord-20261203-105006-yuzfgjujcz` | 7.334006            | `b4d71e58…d69f`              |
+| 7   | 2026-12-06 20:34 | [`236f50b6…01ce`](https://ccdexplorer.io/testnet/transaction/236f50b62e5596c9c83ab490b93460550026bf1e5d17c10db119cafd897a01ce) | `ord-20261206-203405-wsczeocerh` | 8.337649            | `a2fd437e…c89c`              |
+| 8   | 2026-12-06 20:46 | [`0494731b…75ed`](https://ccdexplorer.io/testnet/transaction/0494731b70b21ac124e07c5adccf935497fd52ccef117d7947c3d87d49a775ed) | `ord-20261206-204624-2du4rxjuuo` | 8.337649            | `e9a4031a…c33a`              |
+| 9   | 2026-12-07 07:53 | [`b54c90c1…3986`](https://ccdexplorer.io/testnet/transaction/b54c90c12035aec352e813cd89118e45d4d6bb04ef977f2cdec38b04c1aa3986) | `ord-20261207-075344-ugfypohxvn` | 8.409029            | `cf456b30…1213`              |
+| 10  | 2026-12-07 08:05 | [`65d82d80…0da4`](https://ccdexplorer.io/testnet/transaction/65d82d808bd32d83a1e4bb873c70baec02473974919a76a3148ec45faa130da4) | `ord-20261207-080525-tdns67mspt` | 8.411794            | `eebb047b…a65c`              |
+| 11  | 2026-12-07 09:22 | [`4d593440…9887`](https://ccdexplorer.io/testnet/transaction/4d59344092d3131598581801bf893a9ca6ccebcdac151cbf04540f951f7d9887) | `ord-20261207-092243-epcy7kossy` | 8.407250            | `a03056d1…1e1a`              |
+| 12  | 2026-12-07 09:27 | [`89f75f89…1fea`](https://ccdexplorer.io/testnet/transaction/89f75f89565eafff4aeeef6c8c2aea3cb5a35da58a7b51a2978fd5e44ad91fea) | `ord-20261207-092729-4to5cigjwz` | 8.411247            | `bd9a05f8…b5d4`              |
+| 13  | 2026-12-07 11:31 | [`961d953d…797c`](https://ccdexplorer.io/testnet/transaction/961d953d6bdb7940e4bdff267b58de710fbb47a961e593fbe741e10681a8797c) | `ord-20261207-113137-zzknpdw4v4` | 8.280145            | several (see report)         |
+| 14  | 2026-12-07 13:38 | [`706bce32…bcd4`](https://ccdexplorer.io/testnet/transaction/706bce32dd2d19a99093df2c3e869713638868332eb454623be1d1430d6bbcd4) | `ord-20261207-133847-g6rrfmstb6` | 8.297926            | `68d77cad…1b6a`              |
+| 15  | 2026-12-07 19:30 | [`5be4259c…b8ee`](https://ccdexplorer.io/testnet/transaction/5be4259c4517b6aa6526dc0430f2fae7653be97abdb1f30e8326cac8d441b8ee) | `ord-20261207-193003-fl4hvbdf5x` | 8.466719            | `35ff21e5…bdef`              |
+
+Total: **3.75 EUDemo**, sponsored fees **116.05 CCD**, and the player's own cost was **0 on all fifteen**. Payments 1 and 2 predate the report store, so neither has a report of its own — payment 2's transaction is nonetheless carried by two later reports, which is where its finalizing block comes from. Each report also carries its payment's finalizing block.
+
+Player `4JPYw1tFceEy9WbkstsKgKFLJhThnhUvfAK8azupgCBkXTrCsG` → agent 1309 wallet `3X1KoThneXvcquLG34ywC6jXDx9KNcVmyUSNiD4sQTYXauC5Y1`; fee sponsor (facilitator) `39N2jBEw45qkKLwJ836R43t4nsSwkjUWyruF1jsSbE3b2thNdL`.

@@ -1,197 +1,107 @@
 # Voxel Guard
 
-A browser voxel game (Three.js) with a small Node backend.
+A game that makes trusting AI agents simple for everyday users, built on Concordium testnet.
 
-## Install
+<!-- hero screenshot + demo video link -->
 
-Requires Node 26.13.1 (see `.nvmrc`).
+## The round in 60 seconds
 
-```sh
-nvm use
-npm install
-```
+1. **Click the torii gate** to see the services on offer.
+2. **Choose Market data report** (0.25 EUDemo). Three agents walk out of the portal.
+3. **Click an agent** to open its card. All three look the same; one offers a lower price.
+4. **Press Verify** on each. The verdict comes from the Concordium Agent Registry and shows on the card and on the robot:
+   - **Agent #1309** — verified: blue, smiling, gold marker.
+   - **Impostor** — its Agent Card no longer matches the chain: red X eyes, red marker.
+   - **Unknown agent** — not in the registry: grey, red marker.
+5. **Pay 0.25 EUDemo** to the verified agent. Pay is blocked on the other two.
+6. **Open report** to read and download it, with its proof on chain.
+7. **Finish round**, then reload the page to start a new one.
 
-## Run
+Separately, the **Age-restricted shop** unlocks only with a zero-knowledge proof that you are over 18, without sharing a birthdate.
 
-The server needs its settings before it will start:
+## Technical implementation
 
-```sh
-cp .env.example .env   # placeholders are enough for testnet
-```
+**Concordium features used:**
 
-`.env` is git-ignored; `.env.example` names every setting and holds placeholder
-values only. Node loads the file itself via `--env-file` — there is no `dotenv`
-and nothing in the code reads it.
+- **Agent Registry (CIS-8004)** — every agent is verified over the registry's MCP endpoint before payment; the server re-verifies before signing.
+- **x402 payment in EUDemo (protocol-level token)** — the player pays the agent's registry wallet; a facilitator sponsors the transaction fee.
+- **Node reads pinned to blocks** — the delivered report's figures each name the block they were read at.
+- **V1 verifiable presentations** — an 18+ range proof from Concordium Wallet for Web, with Concordium's request and audit anchors on chain.
+- **register-data transactions** — the server's hash-chained trust log is checkpointed on chain after paid rounds.
+- **Concordium Wallet for Web** — wallet connection and the age proof.
 
-```sh
-npm run dev:web      # Vite dev server       — 127.0.0.1:5173
-npm run dev:server   # Node server, watched  — 127.0.0.1:8787 (+ facilitator on 8789)
-npm run dev:agent    # the merchant agent    — 127.0.0.1:8788
-```
+**Documents:**
 
-**Three processes, started in any order.** The agent sells the market data
-report, states its own price, and establishes its own payment on the chain
-before delivering; the server buys from it and owns the facilitator that
-sponsors the chain fee. Nothing depends on a startup order: the agent comes up
-whether or not the facilitator is there, answers `/health` with a reason while
-it cannot sell, and becomes ready on its own once it can.
+- [Concordium integration overview](docs/concordium/README.md) — architecture, keys, SDK versions
+- [Agent Registry and verification](docs/concordium/01-agent-registry.md)
+- [x402 payment in EUDemo](docs/concordium/02-payment-x402.md)
+- [Delivery and the report](docs/concordium/03-delivery-report.md)
+- [Zero-knowledge 18+ proof](docs/concordium/04-age-proof.md)
+- [Trust log and on-chain checkpoints](docs/concordium/05-trust-log.md)
+- [Wallet and keys](docs/concordium/06-wallet-and-keys.md)
+- [Proof on chain](docs/concordium/07-proof-on-chain.md) — 45 testnet transactions
+- [Security and failure handling](docs/concordium/08-security.md)
+- [How it was built](docs/concordium/09-how-it-was-built.md)
+- [Setup](docs/setup.md)
+- [On-chain setup](docs/chain-setup.md)
+- [How to play](docs/how-to-play.md)
+- [The game world](docs/showcase.md)
+- [Vision and roadmap](docs/vision.md)
+- [Planned UI](docs/planned-ui.md)
+- [Known issues](docs/known-issues.md)
+- [Development](docs/development.md) — the three processes, the by-hand harness, the live checks and their gates, the layer boundaries
 
-```sh
-curl http://127.0.0.1:8788/health
-# {"ready":true}
-# or, before the facilitator is up:
-# {"ready":false,"reason":"the agent cannot reach the facilitator — check that the server is running"}
-```
+## Quick start
 
-**What the agent needs**, all in `.env.example`: `AGENT_PORT`,
-`AGENT_TOKEN_ID`, `AGENT_URL`, `AGENT_FACILITATOR_URL` (must match
-`CCD_FACILITATOR_PORT`), `AGENT_SUMMARY_TIMEOUT_MS`, and the `CCD_NETWORK`,
-`CCD_NODE_*` and `CCD_REGISTRY_*` settings it shares with the server.
+### Requirements
 
-**It holds no Concordium key and no account** — the merchant role signs
-nothing, so its settings have no field one could go in, and its payment wallet
-is asked of the registry rather than configured. The one secret it can hold is
-`ANTHROPIC_API_KEY`, which is **optional**: without it the agent runs normally
-and reports simply carry no AI summary. See `agent/README.md`.
+| Requirement | Detail                                                                                                                       |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Node        | 26.13.1 (`nvm use`)                                                                                                          |
+| Browser     | desktop Chrome with WebGL2                                                                                                   |
+| Wallet      | Concordium Wallet for Web, set to testnet, with a testnet identity at least 18 years old (not restored from a legacy backup) |
 
-The server **listens on `127.0.0.1` only** — never on the network. That is a
-constant in the code rather than a setting, because it will hold the facilitator
-key later. Two endpoints:
+### On-chain parties
 
-```sh
-curl http://127.0.0.1:8787/health
-# {"up":true,"network":"testnet"}
+| Party          | Account / token                                                                                               | Must be                                                                                                           | Holds                                                           |
+| -------------- | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| Player         | account `4JPYw1tFceEy9WbkstsKgKFLJhThnhUvfAK8azupgCBkXTrCsG`                                                  | a testnet account, **allow-listed for EUDemo**                                                                    | **EUDemo** (0.25 per round); no CCD needed — fees are sponsored |
+| Facilitator    | account `39N2jBEw45qkKLwJ836R43t4nsSwkjUWyruF1jsSbE3b2thNdL`                                                  | a testnet account                                                                                                 | **CCD** for fees and on-chain records; no EUDemo                |
+| Verified agent | token **1309** (`JyP9USAPxy4jtXQMrtKT9`), payment wallet `3X1KoThneXvcquLG34ywC6jXDx9KNcVmyUSNiD4sQTYXauC5Y1` | **registered** in the Agent Registry; its Agent Card matches the on-chain record; wallet on the EUDemo allow list | receives EUDemo                                                 |
+| Impostor       | token **1484** (`JyP9XjhfyVMA6MyyU4S8Y`)                                                                      | **registered**, then its Agent Card **edited** so it no longer matches the on-chain record                        | —                                                               |
+| Stranger       | none                                                                                                          | **not registered**; claims nothing                                                                                | —                                                               |
 
-curl http://127.0.0.1:8787/status
-# {"up":true,"network":"testnet",
-#  "chain":{"reachable":true,"nodeVersion":"10.0.11","blockHeight":"51289680"}}
-```
+How each party was set up on chain: [on-chain setup](docs/chain-setup.md). Test CCD comes from the wallet extension; EUDemo from the [Allow List dApp](https://allowlist.testnet.concordium.com/).
 
-`/status` reads one block height from the Concordium testnet node on every
-request. A node that is slow or unreachable is reported as unavailable with a
-reason — the server keeps running and keeps answering.
-
-If a required setting is missing or malformed the server refuses to start and
-names the settings it rejected. It never prints their values: the only setting
-values it ever writes are the port and the network.
-
-Browser requests are accepted from the one origin in `WEB_ORIGIN` and no other.
-
-### Trying real verification in the browser
-
-Both halves have to be running, and their settings have to agree.
+### Run
 
 ```sh
-cp .env.example .env     # placeholders are enough to verify; paying needs real keys
-npm run dev:server       # terminal 1 — 127.0.0.1:8787
-npm run dev:web          # terminal 2 — 127.0.0.1:5173
-npm run dev:agent        # terminal 3 — 127.0.0.1:8788, needed to buy a report
+nvm use && npm install
+cp .env.example .env     # then add your own keys and settings: docs/setup.md
+npm run dev:server       # terminal 1
+npm run dev:agent        # terminal 2
+npm run dev:web          # terminal 3 → http://localhost:5173/
 ```
 
-<http://localhost:5173/> opens the game page. To play a round against the
-stand-in services instead, open <http://localhost:5173/dev.html?dev-round> —
-the harness's own page — tick **verify against the real
-server**, and play a round: request → choose → arrives → pick → **verify**. The
-legit agent passes as legit, having really been checked on Concordium testnet;
-payment and delivery are stood in, so the round still reaches a collected
-delivery.
+Claude Code helper — checks your setup by setting name only, never reads or asks for keys:
 
-To pay for real as well, tick **pay for real** — which **spends real testnet
-EUDemo** and needs the four paying settings filled in, not placeholders. The two
-switches move together: the server verifies the agent again before it pays, so
-paying for real requires verifying for real. See `web/src/dev/README.md`.
-
-To end the round in the report the agent really produced, tick **collect the
-real report from the server**. It spends nothing of its own — the report is
-bought when the order is paid for, so this only decides who hands it over — but
-it needs **pay for real**, and so all three switches move together. A delivered
-order then offers **view report** and **download report**; the latter saves
-`voxel-guard-report-<order>.json`.
-
-The server keeps every report it buys in `server/.reports/`, one file per order,
-beside the payment ledger in `server/.payments.jsonl`. Both are local runtime
-state and gitignored. The store is on disk rather than in memory because the
-agent sells nothing for free: a report lost on a restart is 0.25 EUDemo that
-cannot be spent again, since the ledger correctly refuses to pay a settled
-order twice.
-
-Each cast member claims its own on-chain token, so against the real server the
-**claimed token decides the verdict** — the cast's role is ignored, because the
-answer comes from the chain:
-
-| cast member      | claims                  | real verdict                 |
-| ---------------- | ----------------------- | ---------------------------- |
-| `agent-legit`    | `JyP9USAPxy4jtXQMrtKT9` | passed, legit                |
-| `agent-villain`  | `JyP9XjhfyVMA6MyyU4S8Y` | failed, villain              |
-| `agent-stranger` | nothing                 | failed, stranger             |
-| `agent-outage`   | an invalid address      | unavailable (see dev README) |
-
-So to see the villain, tick `villain` in the cast and verify it: it fails as a
-villain, and the activity list shows `hash_matches_on_chain` as the failing
-check. **To see a genuine outage, stop the server** — an outage is a property of
-the service, not of an agent.
-
-**The dev server is pinned to port 5173** (`strictPort`), so a clash fails
-loudly at startup instead of drifting to another port — because the server
-accepts browser requests from `WEB_ORIGIN` only, and a drifted port would break
-verification with CORS as the real cause. If you change either the port or
-`WEB_ORIGIN`, change both.
-
-**`npm run preview -w web` is pinned to 5173 too**, so a by-hand round against
-the production build uses the same single `WEB_ORIGIN`. The two therefore
-**cannot run at the same time** — stop `npm run dev:web` before previewing, and
-the clash will say so at startup rather than moving to another port.
-
-### Checking the real testnet
-
-```sh
-npm run test:network --workspace @voxel-guard/server
+```
+/setup
 ```
 
-Deliberately **not** part of `npm run check` or the pre-commit hook, so commits
-never need the internet. Expect it to fail when the testnet is down. These read
-the chain and the registry; none of them spends anything.
+Full guide: [setup](docs/setup.md). Without funded accounts and the wallet, only part of the flow can be reached: see [what works with what](docs/setup.md#what-works-with-what). `/dev.html?dev-round` is a development harness, not part of the demo.
 
-The one check that **does** spend — a real EUDemo payment — needs a second,
-explicit opt-in on top of that:
+## Repository
 
-```sh
-VG_ALLOW_LIVE_PAYMENT=yes npm run test:network --workspace @voxel-guard/server
-```
+| Path        | Contents                                                           |
+| ----------- | ------------------------------------------------------------------ |
+| `web/`      | the game: scene (three.js), UI, services                           |
+| `server/`   | verification, payment, delivery, age check, facilitator, trust log |
+| `agent/`    | the merchant agent that sells the report                           |
+| `packages/` | shared types, the Agent Registry MCP client                        |
+| `openspec/` | specs and the 35 archived changes                                  |
+| `docs/`     | the documentation above                                            |
 
-Without the setting it skips, so a routine check of whether the testnet is
-answering cannot move money by accident. It needs the four paying settings
-filled in with real values, and it asserts on chain — the transaction is
-settled, the player is poorer by exactly the price, and the facilitator still
-holds no EUDemo.
+## Licence
 
-## Check
-
-```sh
-npm run check        # typecheck + lint + format check + tests, both packages
-```
-
-The same command runs on every commit via the `pre-commit` hook, which loads nvm
-and switches to the `.nvmrc` version itself — so commits run the checks on the
-project's Node even from a shell using a different one.
-
-## Layout
-
-`web/src` is split into layers whose import directions are enforced by ESLint
-(`eslint-plugin-boundaries`); each folder's `README.md` says what belongs there.
-
-| Layer      | May import                 | `three` |
-| ---------- | -------------------------- | ------- |
-| `shared`   | —                          | no      |
-| `game`     | `shared`                   | no      |
-| `assets`   | `shared`                   | yes     |
-| `services` | `game`, `shared`           | no      |
-| `scene`    | `game`, `assets`, `shared` | yes     |
-| `ui`       | `game`, `assets`, `shared` | no      |
-| `dev`      | anything                   | no      |
-
-`scene` and `ui` cannot import each other or `services`. Nothing imports `dev`
-except `web/src/dev-page.ts`, the harness's own page, which loads it behind
-`import.meta.env.DEV` so it is
-tree-shaken out of production builds. Other npm packages are unrestricted; only
-`three` is confined, to the two layers that render.
+[MIT](LICENSE). Third-party: `three` (MIT), `@concordium/web-sdk` and `@concordium/browser-wallet-api-helpers` (Apache-2.0), Inter and JetBrains Mono fonts (OFL-1.1).

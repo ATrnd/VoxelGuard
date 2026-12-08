@@ -1,11 +1,15 @@
 # The next changes, in order
 
-## Phase 2 — the submission documents
+## Phase 2 — the submission documents — **closed, and its working material deleted**
 
-**The analyser files are complete.** Batch 1 (A–D) on 2026-12-07, **batch 2
-(E–H) and `I-transactions.md` on 2026-12-08** — nine files in `docs/facts/`,
-written read-only against the code, the handoff files and the chain, each fact
-carrying its source and anything uncertain marked unconfirmed:
+**The analyser files did their job and are gone.** Batch 1 (A–D) on 2026-12-07,
+**batch 2 (E–H) and `I-transactions.md` on 2026-12-08** — nine files in
+`docs/facts/`, written read-only against the code, the handoff files and the
+chain, each fact carrying its source and anything uncertain marked unconfirmed.
+**They were deleted on 2026-12-08** as the last step of Phase 3, having been
+working material from the start; they remain in git history, and what survives
+of them is in the placed documents and in the corrections to
+`handoff/concordium.md`. The table is kept as the record of what each held:
 
 | file                       | what it holds                                                                     |
 | -------------------------- | --------------------------------------------------------------------------------- |
@@ -22,24 +26,19 @@ carrying its source and anything uncertain marked unconfirmed:
 Nothing in Phase 2 touched code or spent anything.
 
 **What batch 2 turned up is in `handoff/status.md`**, under "Phase 2 — the
-analyser files". The three worth knowing before writing anything: there is **no
-WebGL fallback**, so an unsupported browser gets a blank page with no message;
-**no minimum screen size is stated anywhere**, and only two breakpoints exist;
-and **two of the four planned loops — pay-to-report and age-unlock — have no
-screenshot or video evidence at all**, against 39 stills and no video in the
-repo.
+analyser files". The three worth knowing: there is **no WebGL fallback**, so an
+unsupported browser gets a blank page with no message; **no minimum screen size
+is stated anywhere**, and only two breakpoints exist — both now stated as issues
+in `docs/known-issues.md`; and **two of the four planned loops — pay-to-report
+and age-unlock — have no screenshot or video evidence at all**, against 39
+stills and no video in the repo. That last one is still true and is work for the
+capture sitting.
 
-**These files are working material, not deliverables.** They exist so the final
-submission documents can be written from sourced facts rather than from memory,
-and they are **removed when the final docs land**. Nothing else in the repo
-should come to depend on them.
-
-**The contradictions they found are real, and most are not yet fixed.** Batch 1
-found four: the handoff files **under-count what is on chain**, and
-`docs/handoff/concordium.md` is the file that needs correcting — see
-`docs/facts/B-proof-on-chain.md`, "Contradictions and stale claims between
-sources", and `A`'s section 11. Batch 2 found six more between the handoff files
-themselves, listed in `docs/facts/F-known-issues.md`, plus three wrong figures
+**The contradictions they found were real, and the chain ones are now fixed.**
+Batch 1 found four: the handoff files **under-counted what is on chain**, and
+`docs/handoff/concordium.md` was the file that needed correcting — **it was
+corrected on 2026-12-08**, see its "What is on chain, counted" section. Batch 2
+found six more between the handoff files themselves, plus three wrong figures
 about the build in `handoff/status.md`. **Three were corrected in place on
 2026-12-08**, because they are facts about code rather than records of by-hand
 evidence: `main.ts` is gone, the video run owes **24** checks and not fourteen,
@@ -47,29 +46,50 @@ and the Agent Card and the delivery panel are no longer unbuilt. The rest are
 recorded rather than corrected, because correcting a record of by-hand evidence
 is its own change.
 
-## Phase 3 — placing the judge-facing document set
+## Phase 3 — placing the judge-facing document set — **done 2026-12-08**
 
-**The document set is written and reviewed outside the repo. Placing it is the
-next step**, and it is the one thing standing between here and a public repo.
+**The set is placed, verified, and `docs/facts/` is gone.** All five steps are
+complete:
 
-1. **Place the files**: `README.md` (rewritten for a judge), `LICENSE` (MIT),
-   `docs/setup.md`, `docs/chain-setup.md`, `docs/how-to-play.md`,
-   `docs/known-issues.md`, `docs/showcase.md`, `docs/planned-ui.md`,
-   `docs/vision.md`, `docs/concordium/` with `transactions/` inside it, and
-   `.claude/commands/setup.md`.
-2. **Move the old README's developer content to `docs/development.md`** rather
-   than deleting it — the README becomes judge-facing and the developer
-   instructions keep a home.
-3. **Verify every fact and every link** in the placed set against the code and
-   `docs/facts/`. A fact that cannot be sourced comes out or is marked
-   unconfirmed; a link that 404s is not shipped.
-4. **Correct `docs/handoff/concordium.md` from `I-transactions.md`** — the
-   twelfth `CCDVRA`, the measured fees, the research transaction's real date
-   and signer, and the two shortened forms with a wrong character. This
-   correction has been deferred twice, because amending a record of by-hand
-   evidence is its own piece of work; the chain reads now make it mechanical.
-5. **Delete `docs/facts/`.** It is working material and nothing may depend on
-   it. This is the last step of placing the set, not the first.
+1. **Placed**: `README.md` (rewritten for a judge, replacing the developer one),
+   `LICENSE` (MIT), `docs/setup.md`, `docs/chain-setup.md`,
+   `docs/how-to-play.md`, `docs/known-issues.md`, `docs/showcase.md`,
+   `docs/planned-ui.md`, `docs/vision.md`, `docs/concordium/` with
+   `transactions/` inside it, and `.claude/commands/setup.md`.
+2. **The old README's developer content is `docs/development.md`** — the three
+   processes, the by-hand harness, the `test:network` gates, the `npm run check`
+   details and the layer boundaries, all carried over rather than deleted, and
+   linked from the new README's Documents list.
+3. **Verified.** What the sweep found and fixed is below.
+4. **`docs/handoff/concordium.md` is corrected** — a new "What is on chain,
+   counted" section at the top, twelve `CCDVRA` rather than eleven, the measured
+   fee totals, the four record anchors in full with the two wrong characters
+   fixed, and the age-lock round's cost measured rather than estimated.
+5. **`docs/facts/` is deleted**, in the same commit. It stays in history.
+
+**What the verification sweep found.** Seven real mismatches in the placed set,
+all fixed in the doc and never in the code: `07-proof-on-chain.md` said 250000
+**EUDemo** where it meant 250000 atomic units, claimed `preflight:anchor` reads
+back trust-log checkpoints when it decodes only the two age-anchor kinds, and
+stated the 45 as a closed count without saying the twelve `CCDVRA` are a floor;
+`transactions/payments.md` said payments 1 and 2 have no report at all, where
+payment 2's transaction is carried by two later ones;
+`09-how-it-was-built.md` said 8 lint-enforced layers in `web/src` (seven are,
+the eighth element is `packages/shared-types`) and 17 source **tests** where 17
+is the count of **files**; and `01-agent-registry.md` stated the "N of M checks
+passed" line unconditionally when it shows only above four checks.
+`known-issues.md` gained the Agent Card's keyboard order and the absence of a
+stated minimum window size. **Mechanically clean**: all 45 transaction hashes
+present and full, 70 explorer URLs each a full 64 hex characters, 52 relative
+links and 3 anchors resolving, every setting name in `.env.example`, every
+`npm run` script real, every cited path present.
+
+**One lesson worth carrying.** A verifier given both `B-proof-on-chain.md` and
+`I-transactions.md` reported four mismatches that were not mismatches, because
+it took B as authority where I supersedes it — the measured payment fees, the
+age-anchor range, the twelfth `CCDVRA` and the checkpoint mean. Each was checked
+against the placed tables by hand before being rejected. **A superseded source
+left in reach will be used.**
 
 **Then, in order:** make the repo **public**; take the **captures** — the hero
 screenshot and the four loops (portal arrival, verdict looks, pay to report,
