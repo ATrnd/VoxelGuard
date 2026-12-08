@@ -104,4 +104,4 @@ Full guide: [setup](docs/setup.md). Without funded accounts and the wallet, only
 
 ## Licence
 
-[MIT](LICENSE). Third-party: `three` (MIT), `@concordium/web-sdk` and `@concordium/browser-wallet-api-helpers` (Apache-2.0), Inter and JetBrains Mono fonts (OFL-1.1).
+[MIT](LICENSE). Third-party: `three` (MIT), `@concordium/web-sdk` and `@concordium/browser-wallet-api-helpers` (Apache-2.0), `@x402/core` and `@x402/concordium` (Apache-2.0), Inter and JetBrains Mono fonts (OFL-1.1).

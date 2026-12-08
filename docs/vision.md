@@ -10,12 +10,12 @@ Voxel Guard is a game where players practise the habit that keeps them safe: **v
 
 ## Who it is for
 
-**Partner projects selected by Concordium.** Each selected partner receives a themed version of the game: the same backend mechanics, with the gate, the grid and the characters switched to an environment that reflects the partner's brand.
+**Partner projects selected by Concordium.** Each selected partner would receive a themed version of the game: the same backend mechanics, with the gate, the grid and the characters switched to an environment that reflects the partner's brand.
 
 | Benefit                                                                                       | For                  |
 | --------------------------------------------------------------------------------------------- | -------------------- |
 | Education — players learn to verify before they buy, by doing it                              | users, the ecosystem |
-| Onboarding — a first wallet connection, payment and identity proof inside a game              | partners, Concordium |
+| Onboarding — a first wallet connection, a paid service and an identity proof inside a game    | partners, Concordium |
 | Marketing — the 3D scenes are reusable for a partner's social channels with little extra work | partners             |
 | Themeable — gate, grid and characters take a partner's look                                   | partners             |
 

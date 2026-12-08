@@ -3,7 +3,7 @@
 ## The experience
 
 - **The core idea.** Trusting an AI agent should be a visible, physical act. You walk up to a portal, agents step out to offer a service, and you check each one on Concordium before you pay. What the chain says about an agent is shown on the agent itself.
-- **The torii gate — the portal to services.** The central object of the scene. Clicking it opens the services on offer; choosing one calls agents through it. Its light shows the state: green when free, amber while a round is running.
+- **The torii gate — the portal to services.** The central object of the scene. Clicking it opens the services on offer; choosing one calls agents through it. Its portal shows the state: green when free, amber while a round is running.
 - **The robots — the agents.** Each robot is an agent offering the chosen service. They arrive identical: only verification tells them apart, and the price they ask.
 - **The robot themes — trust signals.** A robot's look is driven by its on-chain verification result. The change is instant and leaves no doubt:
   - **Unverified** — grey, neutral face, lights off, silver "!" marker. Nothing is known yet.
@@ -21,7 +21,7 @@
 
 | Element    | Built from                                                                                    |
 | ---------- | --------------------------------------------------------------------------------------------- |
-| Torii gate | 233 boxes with 8 pillar lights; a shader portal with flowing light                            |
+| Torii gate | 233 boxes, 8 of them pillar lights; a shader portal with flowing light                        |
 | Robot      | 7,224 voxels (2,212 drawn), 18 lights, a 57-cube flame jet, a "!" marker and a selection ring |
 | Grid       | one shader plane; lines line up with the gate's pillars                                       |
 | Interface  | service window, agent card, delivery panel, age lock, wallet badge                            |

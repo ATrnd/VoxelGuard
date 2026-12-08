@@ -213,9 +213,13 @@ export async function createPaying(
     buy: async (order) => {
       // The agent is a long-lived service this server does not start and does
       // not own. It states its own price in the `402`, so the payee and price
-      // established here are no longer passed to a merchant — they are checked
-      // against what the agent demands, and a disagreement is refused loudly
-      // rather than reconciled.
+      // established here are no longer passed to a merchant, and this adapter
+      // takes the order alone. Nothing re-checks them against the agent's
+      // demand either: the guards that hold are the server-side ones in
+      // `payment.ts`, which takes the payee from the registry and checks the
+      // price against the catalogue, the cap and the balance before anything
+      // is signed, plus the payer's own spend controls, which enforce the
+      // network, the asset and a maximum amount per payment.
       const bought = await buy(payer, reportUrlFor(settings.agentUrl, order));
 
       switch (bought.outcome) {
