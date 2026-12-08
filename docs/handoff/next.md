@@ -2,29 +2,50 @@
 
 ## Phase 2 — the submission documents
 
-**Batch 1 (A–D) is done, 2026-12-07.** Four analyser files are in `docs/facts/`,
-written read-only against the code and the handoff files, each fact carrying its
-source:
+**The analyser files are complete.** Batch 1 (A–D) on 2026-12-07 and **batch 2
+(E–H) on 2026-12-08** — eight files in `docs/facts/`, written read-only against
+the code and the handoff files, each fact carrying its source and anything
+uncertain marked unconfirmed:
 
-| file                       | what it holds                                                           |
-| -------------------------- | ----------------------------------------------------------------------- |
-| `A-concordium-features.md` | every Concordium feature used, the staged cast, SDK versions, stand-ins |
-| `B-proof-on-chain.md`      | all 45 real testnet transactions, one best example per type             |
-| `C-architecture.md`        | processes, ports, every route, keys by setting name, two data flows     |
-| `D-setup.md`               | prerequisites, funding, all 27 settings, scripts, capability matrix     |
+| file                       | what it holds                                                                     |
+| -------------------------- | --------------------------------------------------------------------------------- |
+| `A-concordium-features.md` | every Concordium feature used, the staged cast, SDK versions, stand-ins           |
+| `B-proof-on-chain.md`      | all 45 real testnet transactions, one best example per type                       |
+| `C-architecture.md`        | processes, ports, every route, keys by setting name, two data flows               |
+| `D-setup.md`               | prerequisites, funding, all 27 settings, scripts, capability matrix               |
+| `E-controls-and-flow.md`   | every input and its limits, the round and the age lock step by step, requirements |
+| `F-known-issues.md`        | everything owed and deferred as plain issues, test-held vs real limits            |
+| `G-build-facts.md`         | tests, specs, commits, dependencies, lint layers, how the work was done           |
+| `H-scene-and-ui.md`        | the scene's counted numbers, the UI's states, licences, screenshots               |
 
-**Batch 2 (E–H) is next.**
+**Writing the final submission documents is next.** Nothing in Phase 2 touched
+code or spent anything.
+
+**What batch 2 turned up is in `handoff/status.md`**, under "Phase 2 — the
+analyser files". The three worth knowing before writing anything: there is **no
+WebGL fallback**, so an unsupported browser gets a blank page with no message;
+**no minimum screen size is stated anywhere**, and only two breakpoints exist;
+and **two of the four planned loops — pay-to-report and age-unlock — have no
+screenshot or video evidence at all**, against 39 stills and no video in the
+repo.
 
 **These files are working material, not deliverables.** They exist so the final
 submission documents can be written from sourced facts rather than from memory,
 and they are **removed when the final docs land**. Nothing else in the repo
 should come to depend on them.
 
-**Four contradictions they found are real and not yet fixed** — the handoff files
-under-count what is on chain, and `docs/handoff/concordium.md` is the file that
-needs correcting. See `docs/facts/B-proof-on-chain.md`, "Contradictions and stale
-claims between sources", and `A`'s section 11. They are recorded rather than
-corrected, because correcting a record of by-hand evidence is its own change.
+**The contradictions they found are real, and most are not yet fixed.** Batch 1
+found four: the handoff files **under-count what is on chain**, and
+`docs/handoff/concordium.md` is the file that needs correcting — see
+`docs/facts/B-proof-on-chain.md`, "Contradictions and stale claims between
+sources", and `A`'s section 11. Batch 2 found six more between the handoff files
+themselves, listed in `docs/facts/F-known-issues.md`, plus three wrong figures
+about the build in `handoff/status.md`. **Three were corrected in place on
+2026-12-08**, because they are facts about code rather than records of by-hand
+evidence: `main.ts` is gone, the video run owes **24** checks and not fourteen,
+and the Agent Card and the delivery panel are no longer unbuilt. The rest are
+recorded rather than corrected, because correcting a record of by-hand evidence
+is its own change.
 
 **Nothing is active.** The most recent change is `root-and-favicon`, archived on
 2026-12-07 as the **35th** after its by-hand round passed: the game page took
@@ -299,8 +320,13 @@ under 900 px, and the Tab order. **The robots' leaving and verdict looks are no
 longer among them**: `agent-card`'s round took the leaving, and
 `delivery-panel`'s round settled the verdict looks — the villain a red X with a
 red marker, the legit agent blue, the stranger grey.
-`handoff/obligations.md` carries the full list. Nothing from `game-scene`'s own
-backlog is left.
+
+**Those fourteen are not the whole video run.** `handoff/obligations.md` is the
+authority and it carries **24**, in six groups: these fourteen plus the five
+payment states and the age lock's five. A sitting planned off this paragraph
+alone would be ten checks short — corrected on 2026-12-08, after
+`docs/facts/F-known-issues.md` found the disagreement. Nothing from
+`game-scene`'s own backlog is left.
 
 **The round flow now stops short of nothing.** A whole round plays on the
 player-facing page: the gate opens the window, a service brings three robots
@@ -316,10 +342,13 @@ reaches the robot and its card on the same frame; Send away sends one home.
 **Pay reports "pay requested" and nothing else** — see section 0, which is the
 next change.
 
-Still unbriefed, and so unbuilt: the roadmap bar, the Agent Card (spec 07,
-which must also remove the card's role clues), the delivery panel, the order
-tracker, the guide hand and the walkthrough. Never invent their layout —
-`openspec/config.yaml`.
+Still unbriefed, and so unbuilt: **the roadmap bar, the order tracker, the
+guide hand and the walkthrough.** Never invent their layout —
+`openspec/config.yaml`. **The Agent Card and the delivery panel have left this
+list**: spec 07 and spec 10 were written and both are built and archived
+(`agent-card`, `agent-card-payment`, `delivery-panel`) — corrected on
+2026-12-08, after `docs/facts/H-scene-and-ui.md` found the sentence still
+listing them.
 
 **`start-pose` is archived (2026-12-05).** The game opens on a **front view**:
 camera **(0, 17.5, 123)** looking at **(0, 32, 8.5)**, field of view unchanged

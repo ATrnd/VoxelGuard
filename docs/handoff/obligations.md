@@ -55,7 +55,11 @@
   anchor with `npm run preflight:anchor`, and a back-link in the anchor is still
   the remedy.
 
-- **`main.ts` is half wired** — the dev direction only.
+- **Settled by deletion: `main.ts` is gone.** It was half wired — the dev
+  direction only — and `root-and-favicon` removed it on 2026-12-07 along with
+  `game.html` and the placeholder it rendered. A `find` over the repo returns
+  nothing. Corrected on 2026-12-08, after `docs/facts/F-known-issues.md` found
+  this entry still claiming otherwise.
 - **A stuck pending has no way to become failed.** Since `agent-delivery` §1,
   every answer after the payment signature has been sent is `pending` rather
   than `refused`, which is what stops an order being paid for twice. The cost

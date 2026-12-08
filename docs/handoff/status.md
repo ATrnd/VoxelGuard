@@ -24,13 +24,105 @@ page**, with the harness on a plain page of its own and a torii gate in the tab.
 `agent-card-payment`, `agent-card`, `agents`, `service-window`, `start-pose` and
 `game-torii` are all built, checked by hand and archived. **Nothing is active.**
 
-## Phase 2, batch 1 — done 2026-12-07
+## Phase 2 — the analyser files, complete 2026-12-08
 
-Four analyser files in `docs/facts/` — `A-concordium-features.md`,
-`B-proof-on-chain.md`, `C-architecture.md`, `D-setup.md` — written read-only, no
-code touched and nothing spent. They are **working material for the submission
-documents and are removed when the final docs land**; `handoff/next.md` has the
-table and says batch 2 (E–H) is next.
+**Eight analyser files in `docs/facts/`, A–H.** Batch 1 (A–D) landed
+2026-12-07; **batch 2 (E–H) on 2026-12-08** — `E-controls-and-flow.md`,
+`F-known-issues.md`, `G-build-facts.md`, `H-scene-and-ui.md`. All eight were
+written read-only, no code touched and nothing spent. They are **working
+material for the submission documents and are removed when the final docs
+land**; nothing else in the repo may come to depend on them. **What is next is
+writing the final documents from them** — `handoff/next.md` has the table.
+
+**Batch 2 found three things about the code that no document said.**
+
+1. **There is no WebGL fallback at all.** `createGameScene` is called
+   un-caught (`web/src/game-page.ts:185`), so a browser without a context
+   throws, the module stops, and nothing else on the page is ever built — the
+   player gets a bare #14171f document with no message. No feature detection
+   and no `noscript` anywhere in `web/src`. The largest gap batch 2 found.
+2. **No minimum screen size is stated anywhere**, and only two breakpoints
+   exist: 760 px (the service window to one column) and 900 px (the delivery
+   panel to full width less 16 px). The agent card is a fixed 300 px with no
+   width query.
+3. **The agent card has no focus trap and no Tab order of its own**, so its ×
+   is reached before Verify and Pay. Two of the four panels control their
+   order: the service window overrides the document (its × is earlier in the
+   DOM) and the delivery panel keeps document order deliberately. The card's
+   keyboard pass is owed at the video run anyway, which is where it would have
+   been seen.
+
+**And two smaller ones.** The click/drag threshold is **6 CSS pixels**
+(`web/src/scene/gate-maths.ts:434`), suppressing the click and never the orbit.
+And the four narration texts **have nowhere to appear** — no caption bar
+exists, so they go to `console.info`, and pressing a coming-soon card tells the
+player nothing on screen.
+
+**The scene's numbers are now counted rather than quoted.** The gate is **233
+boxes** (225 lit, 8 lights), one variant; a robot is **7,224 voxels of which
+2,212 are drawn**, with 18 lights, 57 flame cubes and a 40-segment ring; the
+grid's rim makes **4 lobes** measured at 4,000 samples, which is what
+`grid-maths.test.ts:231` already asserts against the brief's "about 10 bumps"
+prose. Both voxel data files are `diff`-identical to their copies under
+`docs/visual-spec/`.
+
+**Nothing visual is third-party art.** No loaders, no textures, no models,
+`scene.environment = null`, and the favicon is generated from the gate's own
+box list. What is bundled is **three 0.187.0 (MIT)** and **two fonts** —
+`@fontsource/inter` 400/600 and `jetbrains-mono` 400/700, both OFL-1.1, 46
+woff/woff2 files in the build. `@concordium/web-sdk` ships no LICENSE file,
+only an Apache-2.0 `license` field.
+
+**The build window holds, and the limit of that claim is stated.** 227
+commits, one author, **18 consecutive days** from 2026-11-20 20:25 to
+2026-12-07 22:00; 678 tracked files; 31,797 lines of source TypeScript against
+46,080 of test TypeScript; every dependency pinned exactly, no `^` or `~`
+anywhere. The first commit is `.gitignore` and an empty `.env.example` — not an
+initial import — there is no vendored tree, no submodule, and the two largest
+files are the project's own voxel data and its own screenshots. **What git
+cannot prove is authorship rather than paste**, so the stronger "every line
+written in-window" is marked unconfirmed with no evidence against it.
+
+**Three figures in this repo's own documents are wrong, and two are in this
+file.** `npm run check` is **four** gates and not three — typecheck, lint,
+**`format:check`**, test (`package.json:25`), and it is the pre-commit hook.
+The capability **table** below at `status.md:330-357` is **stale**: 28 rows
+summing to 381, missing `delivery-panel`'s row entirely and under-counting
+`agent-card` (13 for 17) and `round-runtime` (25 for 26) — the three defects
+account for exactly the missing 13, so the **29 capabilities / 394
+requirements** headline is right and the table is not. And `status.md:364`'s
+"11 read-only live checks" is **not reproducible** — 7 live files, 36 cases, 10
+ungated describes — so it is unconfirmed. Recorded rather than corrected, the
+same way batch 1 recorded the chain's under-count.
+
+**One gap in the test setup.** `web` has no `vitest.config.mjs`, so the
+`*.network.test.ts` exclusion that keeps live checks out of `npm run check` in
+`server`, `agent` and `registry` **does not exist for `web`**. Harmless today,
+because `web` has no live test; a web live check added later would land inside
+`check` without anybody choosing that.
+
+**Six contradictions between the handoff files themselves** are listed in
+`docs/facts/F-known-issues.md`. The ones that would have cost something: the
+owed by-hand checks number **24** in `obligations.md`, which is the authority,
+against "fourteen" at `next.md:292` — a video run taken from `next.md` would
+have been ten checks short; and `main.ts` is **gone**, deleted by
+`root-and-favicon`, so the obligation calling it half-wired was stale. Both are
+corrected in place, because they are facts about code and not records of
+by-hand evidence. The other four are figures in `concordium.md` and in this
+file and stay recorded.
+
+**Two of the four planned loops have no screenshot evidence whatsoever.** The
+repo holds **39 PNGs and no video at all**; `10-delivery-panel.md`,
+`07b-payment.md` and `11-age-lock.md` reference no image, so **pay-to-report**
+and **age-unlock** are uncaptured, and portal arrival and the verdict looks are
+covered only by stills. Three briefs' start-pose screenshots are still at the
+superseded `(34, 22, 86)` → `(0, 13, 14)` pose and labelled as such in four
+places.
+
+### Batch 1 — done 2026-12-07
+
+`A-concordium-features.md`, `B-proof-on-chain.md`, `C-architecture.md`,
+`D-setup.md`.
 
 **They found what this file and `handoff/concordium.md` under-count.** The chain
 holds **45** real testnet transactions — 15 EUDemo payments (3.75 EUDemo), 11

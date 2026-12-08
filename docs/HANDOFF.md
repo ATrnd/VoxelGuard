@@ -27,6 +27,19 @@ tests.
 2026-12-07 as the **35th** archived change — the third of the day, after
 `age-lock` and `delivery-panel`.
 
+**Phase 2 is complete, and it touched no code.** Eight analyser files, A–H, are
+in `docs/facts/` — batch 1 on 2026-12-07, **batch 2 (E–H) on 2026-12-08** —
+written read-only with a source on every fact. They are **working material and
+are removed when the final documents land**; **writing those documents is what
+comes next.** `handoff/status.md` has what batch 2 turned up and
+`handoff/next.md` has the table. The three findings that bear on the submission:
+there is **no WebGL fallback**, so an unsupported browser gets a blank page with
+no message; **no minimum screen size is stated anywhere**; and **pay-to-report
+and age-unlock have no captured evidence at all**, against 39 stills and no
+video in the repo. Three stale lines in these handoff files were corrected in
+place — `main.ts` is gone, the video run owes **24** checks and not fourteen,
+and the Agent Card and delivery panel are no longer unbuilt.
+
 **What it is.** `/` opens the game page: `index.html` carries the chrome that
 was in `game.html`, and `game.html`, `main.ts` and the placeholder it rendered
 are gone. The harness has `dev.html` of its own — an empty document, so "the
