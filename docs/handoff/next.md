@@ -2,10 +2,10 @@
 
 ## Phase 2 — the submission documents
 
-**The analyser files are complete.** Batch 1 (A–D) on 2026-12-07 and **batch 2
-(E–H) on 2026-12-08** — eight files in `docs/facts/`, written read-only against
-the code and the handoff files, each fact carrying its source and anything
-uncertain marked unconfirmed:
+**The analyser files are complete.** Batch 1 (A–D) on 2026-12-07, **batch 2
+(E–H) and `I-transactions.md` on 2026-12-08** — nine files in `docs/facts/`,
+written read-only against the code, the handoff files and the chain, each fact
+carrying its source and anything uncertain marked unconfirmed:
 
 | file                       | what it holds                                                                     |
 | -------------------------- | --------------------------------------------------------------------------------- |
@@ -17,9 +17,9 @@ uncertain marked unconfirmed:
 | `F-known-issues.md`        | everything owed and deferred as plain issues, test-held vs real limits            |
 | `G-build-facts.md`         | tests, specs, commits, dependencies, lint layers, how the work was done           |
 | `H-scene-and-ui.md`        | the scene's counted numbers, the UI's states, licences, screenshots               |
+| `I-transactions.md`        | all 46 transactions by category with full hashes, every one confirmed on chain    |
 
-**Writing the final submission documents is next.** Nothing in Phase 2 touched
-code or spent anything.
+Nothing in Phase 2 touched code or spent anything.
 
 **What batch 2 turned up is in `handoff/status.md`**, under "Phase 2 — the
 analyser files". The three worth knowing before writing anything: there is **no
@@ -46,6 +46,37 @@ evidence: `main.ts` is gone, the video run owes **24** checks and not fourteen,
 and the Agent Card and the delivery panel are no longer unbuilt. The rest are
 recorded rather than corrected, because correcting a record of by-hand evidence
 is its own change.
+
+## Phase 3 — placing the judge-facing document set
+
+**The document set is written and reviewed outside the repo. Placing it is the
+next step**, and it is the one thing standing between here and a public repo.
+
+1. **Place the files**: `README.md` (rewritten for a judge), `LICENSE` (MIT),
+   `docs/setup.md`, `docs/chain-setup.md`, `docs/how-to-play.md`,
+   `docs/known-issues.md`, `docs/showcase.md`, `docs/planned-ui.md`,
+   `docs/vision.md`, `docs/concordium/` with `transactions/` inside it, and
+   `.claude/commands/setup.md`.
+2. **Move the old README's developer content to `docs/development.md`** rather
+   than deleting it — the README becomes judge-facing and the developer
+   instructions keep a home.
+3. **Verify every fact and every link** in the placed set against the code and
+   `docs/facts/`. A fact that cannot be sourced comes out or is marked
+   unconfirmed; a link that 404s is not shipped.
+4. **Correct `docs/handoff/concordium.md` from `I-transactions.md`** — the
+   twelfth `CCDVRA`, the measured fees, the research transaction's real date
+   and signer, and the two shortened forms with a wrong character. This
+   correction has been deferred twice, because amending a record of by-hand
+   evidence is its own piece of work; the chain reads now make it mechanical.
+5. **Delete `docs/facts/`.** It is working material and nothing may depend on
+   it. This is the last step of placing the set, not the first.
+
+**Then, in order:** make the repo **public**; take the **captures** — the hero
+screenshot and the four loops (portal arrival, verdict looks, pay to report,
+age unlock), two of which have no evidence at all today; record the **video**;
+build the **pitch deck**; and make the **submission**.
+
+## The game, where it stands
 
 **Nothing is active.** The most recent change is `root-and-favicon`, archived on
 2026-12-07 as the **35th** after its by-hand round passed: the game page took

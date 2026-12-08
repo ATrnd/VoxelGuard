@@ -2,6 +2,44 @@
 
 ## Owed work, not yet scheduled
 
+- **Finish round does not reset the game — a reload is needed.** Found while
+  checking the documents on 2026-12-08. Pressing **Finish round** in the
+  delivery panel ends the round, which is what it promises and what
+  `delivery-panel`'s by-hand round confirmed, and the gate is free again. What
+  it does not do is return the page to the state a player started from, so a
+  player who wants a clean second round reloads. **Who it affects: a reviewer
+  playing twice**, which is exactly what the owed "second paid round in one
+  session" check does — and a reload is the one thing that **loses every paid
+  order**, per the item below, so the two gaps compound. The planned fix is the
+  order-persistence work already owed before the real game page; until then it
+  is a known issue in the judge-facing documents rather than a bug being
+  chased.
+
+- **There is no WebGL fallback: an unsupported browser gets a blank page with
+  no message.** `createGameScene` is called un-caught at
+  `web/src/game-page.ts:185`, so a missing context throws, the module stops and
+  nothing else on the page is ever built — the player sees a bare #14171f
+  document. There is no feature detection and no `noscript` anywhere in
+  `web/src`. **Who it affects: anyone opening the game without WebGL** — an old
+  browser, a locked-down machine, a VM with no GPU passthrough, or a judge on
+  hardware nobody tested. The fix is small and not yet built: detect the
+  context before building the scene and render a plain message naming the
+  requirement, which is also the natural place to say what the game needs.
+  Found by `docs/facts/E-controls-and-flow.md` on 2026-12-08.
+
+- **There is no mobile support, and no minimum screen size is stated
+  anywhere.** Only two breakpoints exist — 760 px takes the service window to
+  one column and 900 px takes the delivery panel to full width less 16 px — and
+  the agent card is a fixed 300 px with no width query. Touch is wired for
+  orbit and dolly/pan (`TOUCH.ROTATE`, `TOUCH.DOLLY_PAN`) but **no by-hand
+  touch round has ever been taken**, so whether the game is playable by touch
+  is unconfirmed rather than claimed either way. The wallet settles it anyway:
+  the age lock needs the Concordium Wallet for Web, a desktop Chrome extension,
+  so **a phone cannot complete an age check at all**. **Who it affects: a judge
+  who opens the link on a phone.** The planned fix is to say so plainly in the
+  judge-facing documents rather than to build a mobile layout, which no brief
+  specifies and which must never be invented.
+
 - **Settled: `age-lock`'s by-hand round passed on 2026-12-07, and five of its
   checks are owed at the video run.** What passed: the locked card with its
   amber 18+ pill and the other two tiles still coming soon; Connect wallet, with

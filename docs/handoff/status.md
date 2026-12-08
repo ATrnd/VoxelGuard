@@ -26,13 +26,75 @@ page**, with the harness on a plain page of its own and a torii gate in the tab.
 
 ## Phase 2 — the analyser files, complete 2026-12-08
 
-**Eight analyser files in `docs/facts/`, A–H.** Batch 1 (A–D) landed
+**Nine analyser files in `docs/facts/`, A–I.** Batch 1 (A–D) landed
 2026-12-07; **batch 2 (E–H) on 2026-12-08** — `E-controls-and-flow.md`,
-`F-known-issues.md`, `G-build-facts.md`, `H-scene-and-ui.md`. All eight were
-written read-only, no code touched and nothing spent. They are **working
-material for the submission documents and are removed when the final docs
-land**; nothing else in the repo may come to depend on them. **What is next is
-writing the final documents from them** — `handoff/next.md` has the table.
+`F-known-issues.md`, `G-build-facts.md`, `H-scene-and-ui.md` — and
+**`I-transactions.md` the same day**. All nine were written read-only, no code
+touched and nothing spent. They are **working material for the submission
+documents and are removed when the final docs land**; nothing else in the repo
+may come to depend on them.
+
+**The judge-facing document set is written and reviewed outside the repo, and
+is ready to place.** `handoff/next.md` lists the files and the order. Placing
+it is the next step, and `docs/facts/` is deleted at the end of it.
+
+### `I-transactions.md` — the chain, read rather than recalled
+
+**Every transaction is now confirmed on chain with a free read.** 47 hashes
+submitted, **47 confirmed finalized**, none unresolved, by
+`getBlockItemStatus` and `getBlockInfo` against
+`grpc.testnet.concordium.com:20000` — type, 6-byte tag, finalizing block,
+amounts, parties, sponsor and payload hash on each. Nothing was signed,
+submitted or spent to get it.
+
+**The count is 46, not 45.** Fifteen EUDemo payments, **twelve** `CCDVRA`
+request anchors, five `CCDVAA` audit anchors, thirteen trust-log checkpoints
+and one other `register-data`; the 47th confirmed hash is the **EUDemo faucet
+distribution** to the player — allow-list, mint, then a 100.0 EUDemo transfer
+with a "Faucet distribution" memo — which is not a Voxel Guard transaction and
+is recorded as such. The old figure of 45 was right about everything except
+the `CCDVRA` count, where B had eleven.
+
+**All eight hashes B recorded as missing or shortened are recovered** — five
+`CCDVRA` with no hash at all,
+`7a250b26f5d869435142c877ca71c3cc677e5760943637c924c46748569f0595`, and
+`28c393c1fb80d979ab7f8d81bfa1052ec128049e0a912826ba6c941ef8f07871`. The route
+was **CCDScan testnet GraphQL**, `https://api-ccdscan.testnet.concordium.com/api/graphql`
+by POST: the node can confirm a hash but can never find one, because the
+installed SDK cannot enumerate an account's transactions. **ccdexplorer was no
+use** — v1 answered 404 and v2 401, exactly as `obligations.md` already
+recorded. Matching was on exact UTC second plus exact six-decimal fee for the
+four of 2026-12-04, and on both ends of the hash for `28c393c1…`. The method
+validated blind twice: the nine `register-data` of 2026-12-04 sum to
+**39.887949 CCD**, the hand-measured figure to the digit.
+
+**Every fee is now measured rather than estimated** — **166.319324 CCD** of
+`register-data` and **116.048987 CCD** of sponsored payment fees, against the
+~146 this file's sources used to estimate. **The sender's own cost was 0 on all
+fifteen payments**, which is what the sponsorship design intends and had only
+been inferred from balances before.
+
+**Twenty contradictions with `B-proof-on-chain.md`** are itemised there with
+line cites. The ones that change a claim: twelve `CCDVRA` and not eleven; the
+research transaction is **2026-11-04**, signed by a **third account**
+`3bQ7VWM6sve26SYdzVfN9RX4GRp65e9itK79Q3EkdQAcxJhCMC`, and not 2026-12-03 by the
+facilitator — it is foreign prior art, not ours; two of B's shortened forms
+carry a **wrong suffix character**; **twelve** payments reached the trust log,
+not fourteen; `prev` in a checkpoint is the previous anchor's **transaction**
+hash and not the previous head hash; and `agent/.reports/` exists and B never
+mentions it.
+
+**One thing stays open and is said plainly.** The repo expects one unrecorded
+`CCDVRA` for 2026-12-07; **the chain has two**,
+`5fdcf0093895…` at 11:29:35 and `b4b590c7…` at 11:36:11, both recovered and
+neither in any repo file before today. Nothing on chain separates them, and the
+ordering argument for the second is circumstantial only. **Twelve is therefore
+a floor rather than a count**, because an account's transactions cannot be
+enumerated with what is installed.
+
+**`handoff/concordium.md` is still the file that needs correcting**, now from
+`I-transactions.md` rather than from B alone. That correction is part of
+placing the document set.
 
 **Batch 2 found three things about the code that no document said.**
 

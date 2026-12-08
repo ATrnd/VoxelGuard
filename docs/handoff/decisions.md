@@ -290,3 +290,54 @@ follows is only the _why_ that no spec states, and that would be guessed wrong.
   upturned tips and an antenna above it. The requirement was written from an
   idea of a torii rather than from this one, and it was unsatisfiable until it
   was corrected against the brief. A spec can invent a visual just as code can.
+
+- **The licence is MIT.** Decided 2026-12-08, with the judge-facing document
+  set. It is the licence the stack already is — three is MIT, and the fonts are
+  OFL-1.1, which MIT does not conflict with — and a hackathon entry that asks a
+  judge to read it should not also ask them to reason about a copyleft
+  obligation. `LICENSE` is placed with the set.
+
+- **"Anchor" is Concordium's word, and the docs keep it that way.** The chain
+  has two things this project calls anchors and both are Concordium's own
+  terms: the **request anchor** (`CCDVRA`) written before a wallet sees an age
+  request, and the **audit anchor** (`CCDVAA`) written after a check passes.
+  The trust log's own `register-data` transactions are **checkpoints** in the
+  judge-facing documents, not anchors.
+
+  The reason is that a reader meeting "anchor" three times in two paragraphs
+  cannot tell which of three unrelated things is meant, and the two age ones
+  are already hard enough to keep apart. The code is **not** renamed —
+  `log-anchor`, `.anchors.jsonl` and `preflight:anchor` keep their names, and
+  `openspec/specs/` is authoritative for requirements — so this is a
+  vocabulary decision about the documents only, and the one place it has to be
+  stated or somebody will "fix" the inconsistency in the wrong direction.
+
+- **The judge-facing documents list the known issues, with the planned fix for
+  each, and promise no commits after the deadline.** Decided 2026-12-08.
+  `docs/known-issues.md` is written from `docs/facts/F-known-issues.md`, which
+  separates what is **held by test because a working testnet will not produce
+  the state** from what is a **real limitation a reviewer could hit** — and
+  both groups are shipped rather than only the flattering one.
+
+  Two reasons. A reviewer who finds an undisclosed limitation discounts
+  everything else in the document; a reviewer handed the list reads the rest as
+  measured. And this repo's own record is full of gaps recorded deliberately
+  rather than hidden, so a submission that concealed them would misrepresent
+  how the work was actually done. **The no-commits-after-the-deadline promise
+  is in the documents** so that what a judge clones is what was submitted, and
+  the git history proves it either way.
+
+- **The Agent Cards' public sources are the two gists**, recorded here because
+  the repo never held them. Agent **1309**'s card is gist `8767e8b7…` and
+  impostor **1484**'s is gist `3138383e…`, supplied by the operator on
+  2026-12-08; the full URLs go into `docs/chain-setup.md`.
+
+  This closes a gap the lookup of 2026-12-08 found and could not close from the
+  repo: the card URL appears in **no tracked file and has no setting**, because
+  the **registry** fetches the card and compares its SHA-256 to the on-chain
+  `metadata_hash` — this server never fetches it, which was a deliberate
+  decision recorded above. So the URL was knowable only to a human, and 1484's
+  broken badge — a card edited after its hash was pinned — could not be
+  demonstrated to a judge without it. **Nothing in the code gains a dependency
+  on these URLs**; they are documentation of how the two tokens were set up
+  outside this repo.
