@@ -1,6 +1,6 @@
 # Trust-log checkpoints
 
-Every checkpoint of the server's hash-chained trust log: **13**, `register-data` from the facilitator. Each holds the log's position (`seq`), its head hash and the previous checkpoint's transaction (`prev`), so the sequence can be walked from the chain alone. Times are UTC (block time).
+Every checkpoint of the server's hash-chained trust log: **16**, `register-data` from the facilitator. Each holds the log's position (`seq`), its head hash and the previous checkpoint's transaction (`prev`), so the sequence can be walked from the chain alone. Times are UTC (block time).
 
 | #   | UTC              | Transaction                                                                                                                    | Log position | Previous checkpoint                                                                                                            | Fee (CCD) |
 | --- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------ | ------------------------------------------------------------------------------------------------------------------------------ | --------- |
@@ -17,5 +17,8 @@ Every checkpoint of the server's hash-chained trust log: **13**, `register-data`
 | 11  | 2026-12-07 11:32 | [`7c2bef1d…f8cf`](https://ccdexplorer.io/testnet/transaction/7c2bef1d191da618df23e027bdebd5cf2f16c45cc2371f3043570f4dd23cf8cf) | 83           | [`5ce945fe…dfe5`](https://ccdexplorer.io/testnet/transaction/5ce945fefd329a2c16424e65872426cf20c5f5b79fe5a5053f6a28db2267dfe5) | 6.563402  |
 | 12  | 2026-12-07 13:39 | [`96013438…5bec`](https://ccdexplorer.io/testnet/transaction/96013438acdedb622593f4fb6488314acd614a992cbc46a56601ddae16a75bec) | 90           | [`7c2bef1d…f8cf`](https://ccdexplorer.io/testnet/transaction/7c2bef1d191da618df23e027bdebd5cf2f16c45cc2371f3043570f4dd23cf8cf) | 6.577496  |
 | 13  | 2026-12-07 19:30 | [`c12ca8c3…0083`](https://ccdexplorer.io/testnet/transaction/c12ca8c3b354d8b2e29224c895cef9d574cf70fcdd744dc811b04cbf1a810083) | 95           | [`96013438…5bec`](https://ccdexplorer.io/testnet/transaction/96013438acdedb622593f4fb6488314acd614a992cbc46a56601ddae16a75bec) | 6.711293  |
+| 14  | 2026-12-08 16:17 | [`35762f6a…dacd`](https://ccdexplorer.io/testnet/transaction/35762f6a1e2fbba759a0c99bc480470aedc9a097e65a5e4b2e5fc600289ddacd) | 107          | [`c12ca8c3…0083`](https://ccdexplorer.io/testnet/transaction/c12ca8c3b354d8b2e29224c895cef9d574cf70fcdd744dc811b04cbf1a810083) | 6.647897  |
+| 15  | 2026-12-08 20:05 | [`0fdc27e7…2b45`](https://ccdexplorer.io/testnet/transaction/0fdc27e77b86195a720586ec3819d19af6ed5d47e2af3fafa6c7f574aefe2b45) | 115          | [`35762f6a…dacd`](https://ccdexplorer.io/testnet/transaction/35762f6a1e2fbba759a0c99bc480470aedc9a097e65a5e4b2e5fc600289ddacd) | 6.685263  |
+| 16  | 2026-12-09 09:13 | [`70b2ba3f…2257`](https://ccdexplorer.io/testnet/transaction/70b2ba3f304b44382b51d6cb06e7b022dd42fd8e82be717387cadd36edcb2257) | 124          | [`0fdc27e7…2b45`](https://ccdexplorer.io/testnet/transaction/0fdc27e77b86195a720586ec3819d19af6ed5d47e2af3fafa6c7f574aefe2b45) | 6.089963  |
 
-Fees: 82.30 CCD in total, about 6.3 CCD each. The first checkpoint is 90 bytes (no `prev`); the others 164 bytes.
+Fees: 101.73 CCD in total, about 6.4 CCD each. The first checkpoint is 90 bytes (no `prev`); the rest are 164 bytes up to position 95 and **165** from 107 on, because a three-digit `seq` is one byte longer than a two-digit one.

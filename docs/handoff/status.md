@@ -56,6 +56,15 @@ server-side guard that matters does run.
 
 ### `I-transactions.md` — the chain, read rather than recalled
 
+> **Superseded on 2026-12-09, and kept as the record of that pass.** Three more
+> paid rounds and two more passed age checks have since been played, so the
+> count is **55** — 18 payments, 14 `CCDVRA`, 7 `CCDVAA`, 16 checkpoints. The
+> figures in this section are the 2026-12-08 ones and are correct for that day;
+> `handoff/concordium.md` carries the current count, the ten new transactions
+> and the measured fees. **The enumeration caveat below is also closed**: the
+> testnet wallet proxy lists an account's whole history, so the three
+> `register-data` counts are now counts rather than floors.
+
 **Every transaction is now confirmed on chain with a free read.** 47 hashes
 submitted, **47 confirmed finalized**, none unresolved, by
 `getBlockItemStatus` and `getBlockInfo` against
@@ -164,11 +173,13 @@ box list. What is bundled is **three 0.187.0 (MIT)** and **two fonts** —
 woff/woff2 files in the build. `@concordium/web-sdk` ships no LICENSE file,
 only an Apache-2.0 `license` field.
 
-**The build window holds, and the limit of that claim is stated.** 227
-commits, one author, **18 consecutive days** from 2026-11-20 20:25 to
-2026-12-07 22:00; 678 tracked files; 31,797 lines of source TypeScript against
-46,080 of test TypeScript; every dependency pinned exactly, no `^` or `~`
-anywhere. The first commit is `.gitignore` and an empty `.env.example` — not an
+**The build window holds, and the limit of that claim is stated.** Remeasured
+2026-12-09: 235 commits, one author, **20 consecutive days** from 2026-11-20
+20:25 to 2026-12-09; 697 tracked files; 31,801 lines of source TypeScript
+against 46,080 of test TypeScript; every dependency pinned exactly, no `^` or
+`~` anywhere. (The figures first recorded here were 227 commits over 18 days to
+2026-12-07, 678 tracked files and 31,797 source lines; the document set and this
+pass account for the difference.) The first commit is `.gitignore` and an empty `.env.example` — not an
 initial import — there is no vendored tree, no submodule, and the two largest
 files are the project's own voxel data and its own screenshots. **What git
 cannot prove is authorship rather than paste**, so the stronger "every line

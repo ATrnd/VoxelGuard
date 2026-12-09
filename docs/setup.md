@@ -28,7 +28,7 @@ Two testnet accounts, each holding a different asset:
 | Test CCD | Request it in Concordium Wallet for Web on testnet                                                                                                        |
 | EUDemo   | Get the player account allow-listed and funded through the Allow List dApp: [allowlist.testnet.concordium.com](https://allowlist.testnet.concordium.com/) |
 
-Costs: one paid round 0.25 EUDemo (the player pays no CCD; the facilitator sponsors a 6.6–8.5 CCD fee) · one trust-log checkpoint about 6.3 CCD · one age check about 9–11 CCD if it passes, about 4.4–5.6 if not. **An order does not survive a page reload**, so a reload mid-round means paying again.
+Costs: one paid round 0.25 EUDemo (the player pays no CCD; the facilitator sponsors a 6.6–8.5 CCD fee) · one trust-log checkpoint about 6.4 CCD · one age check about 9–11.4 CCD if it passes, about 4.4–5.7 if not. **An order does not survive a page reload**, so a reload mid-round means paying again.
 
 ## 3. Install
 
@@ -72,7 +72,7 @@ Three terminals, any order (server first avoids a short not-ready wait):
 ```sh
 npm run dev:server   # 127.0.0.1:8787, facilitator on 8789
 npm run dev:agent    # 127.0.0.1:8788
-npm run dev:web      # 127.0.0.1:5173
+npm run dev:web      # localhost:5173 — the origin `WEB_ORIGIN` must name
 ```
 
 Open **http://localhost:5173/**. Controls and the round are in [how to play](how-to-play.md).

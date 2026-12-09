@@ -2,7 +2,7 @@
 
 | Item         | Value                                                                                                                                                                                         |
 | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Window       | 2026-11-20 → 2026-12-07: 227 commits on 18 consecutive days, one author. The first commit is an empty `.env.example` and a `.gitignore`                                                       |
+| Window       | 2026-11-20 → 2026-12-09: 235 commits on 20 consecutive days, one author. The first commit is an empty `.env.example` and a `.gitignore`                                                       |
 | Method       | Spec-driven with OpenSpec: each change proposed, applied, manual testing on testnet, archived                                                                                                 |
 | Specs        | 35 archived changes · 29 capabilities · 394 requirements · 1,091 scenarios (`openspec/specs`)                                                                                                 |
 | Tests        | 3,188 across 138 files (web 1,953 · server 939 · agent 276 · registry 20), plus 7 live testnet test files run by hand                                                                         |

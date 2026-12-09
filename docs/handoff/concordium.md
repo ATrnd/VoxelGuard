@@ -53,7 +53,7 @@ ever.**
   `3X1KoThneXvcquLG34ywC6jXDx9KNcVmyUSNiD4sQTYXauC5Y1` — which here **equals**
   its owner, which is why a fixture must have wallet ≠ owner.
 
-## What is on chain, counted (corrected 2026-12-08)
+## What is on chain, counted (corrected 2026-12-08, recounted 2026-12-09)
 
 **This file under-counted the chain, and the figures below replace the ones it
 carried.** Every transaction was confirmed with a free `getBlockItemStatus` read
@@ -63,44 +63,121 @@ times, finalizing blocks and measured fees — was in `docs/facts/I-transactions
 which was working material and has been deleted; the judge-facing copy is
 `docs/concordium/07-proof-on-chain.md` and `docs/concordium/transactions/`.
 
-**45 transactions are this project's**, and the breakdown is:
+**55 transactions are this project's** as of 2026-12-09, and the breakdown is:
 
-| category                        | count  |
-| ------------------------------- | ------ |
-| EUDemo payments (`tokenUpdate`) | **15** |
-| `CCDVRA` age request anchors    | **12** |
-| `CCDVAA` age audit anchors      | **5**  |
-| trust-log record anchors        | **13** |
-| **total**                       | **45** |
+| category                        | count  | added since 2026-12-08 |
+| ------------------------------- | ------ | ---------------------- |
+| EUDemo payments (`tokenUpdate`) | **18** | 3                      |
+| `CCDVRA` age request anchors    | **14** | 2                      |
+| `CCDVAA` age audit anchors      | **7**  | 2                      |
+| trust-log checkpoints           | **16** | 3                      |
+| **total**                       | **55** | **10**                 |
+
+Older prose below calls a checkpoint a "record anchor". **Only Concordium's
+`CCDVRA` and `CCDVAA` are anchors**; ours are checkpoints, which is the wording
+the judge-facing documents use throughout. The code's own names (`anchor.ts`,
+`POST /anchor`, `preflight:anchor`) are unchanged and stay as they are.
 
 **Two further confirmed transactions are deliberately not counted.** The
 2026-11-04 research `register-data`, signed by a third account
 `3bQ7VWM6sve26SYdzVfN9RX4GRp65e9itK79Q3EkdQAcxJhCMC` and unsponsored, is prior
 art on a foreign account and not ours; and the EUDemo faucet's funding of the
-player was sent by the faucet. 47 hashes were confirmed finalized in total.
+accounts was sent by the faucet.
 
 **Twelve `CCDVRA`, not eleven** — the count this file and
-`docs/facts/B-proof-on-chain.md` carried. Seven were recovered: the four
-2026-12-04 anchors recorded here with no hash, one carried shortened, and two
-that appear in **no repo file at all**.
+`docs/facts/B-proof-on-chain.md` carried, and the right count for 2026-12-08.
+Seven were recovered then: the four 2026-12-04 anchors recorded here with no
+hash, one carried shortened, and two that appear in **no repo file at all**.
 
-**Every fee is measured rather than estimated.** The 30 facilitator anchors cost
-**166.319324 CCD** — `CCDVRA` 58.575126, `CCDVAA` 25.441641, record anchors
-82.302557 — and the sponsored payment fees total **116.048987 CCD**, so the
-whole on-chain cost of this project is **282.368311 CCD**. **The sender's own
-cost was `0` on all fifteen payments**, which is what the sponsorship design
+**Every fee is measured rather than estimated.** The facilitator's 37
+`register-data` transactions cost **206.940593 CCD** — `CCDVRA` 69.174199,
+`CCDVAA` 36.040714, checkpoints
+101.725680 — and the sponsored payment fees total **140.513462 CCD**, so the
+whole on-chain cost of this project is **347.454055 CCD**. **The sender's own
+cost was `0` on all eighteen payments**, which is what the sponsorship design
 intends and had only been inferred from balances before.
 
-**One thing stays open, and is said plainly here as well.** Twelve `CCDVRA` is
-an **established floor, not a count**: the installed SDK cannot enumerate an
-account's transactions, so twelve confirmed reads cannot prove there is no
-thirteenth. Two of the twelve, both on 2026-12-07 and both 5.485203 CCD, are
-**unattributed** —
+### The enumeration gap is closed (2026-12-09)
+
+**The three `register-data` counts are now counts rather than floors.** This
+file said twelve `CCDVRA` was "an established floor, not a count" because the
+installed SDK cannot enumerate an account's transactions. The **testnet wallet
+proxy can**, and it is a free public read:
+
+```
+https://wallet-proxy.testnet.concordium.com/v1/accTransactions/<account>?limit=1000&order=descending
+```
+
+The facilitator's whole history is **38 transactions**: one incoming faucet
+transfer and **37 `register-data`** — 16 checkpoints, 14 `CCDVRA`, 7 `CCDVAA`,
+which is exactly what `docs/concordium/transactions/` lists and nothing more.
+There is no undocumented thirteenth request anchor, and there never was.
+
+**Payments are the one count this does not settle.** A protocol-level-token
+`tokenUpdate` does not appear in that index at all: the player's history there
+is one faucet transfer and agent 1309's is three transactions, none of them the
+eighteen incoming EUDemo transfers. So the **set** of payments still comes from
+`server/.payments.jsonl` and each **hash** is confirmed against the node. If a
+payment were made that the ledger never recorded, nothing here would find it.
+
+**Two `CCDVRA` stay unattributed**, both on 2026-12-07 and both 5.485203 CCD —
 `5fdcf0093895d913316fc506197ca45c316ecef8d6f7abc7c7524d8439fb877c` at 11:29:35
 and `b4b590c70aff0e4d6f3f24c91df42c485694c327a1eb8339f097739534eaf2be` at
 11:36:11. One of them is the age-lock round's declined proof; **nothing on chain
 can say which**, because a request anchor carries a hash and no outcome and no
-back-link. The ordering argument for `b4b590c7…` is circumstantial only.
+back-link. The ordering argument for `b4b590c7…` is circumstantial only. The
+enumeration closes the question of whether there is a thirteenth, not the
+question of which of these two was the decline.
+
+**Two transactions of ours are in none of the four categories**, and are not
+counted in the 55 — agent 1309's own CIS-8004 calls on contract `<12802,0>`,
+both 2026-11-19, which put the agent in the registry in the first place:
+`66a8fbd6ce9f8367a8ab212b63a49ff6549be24ba50a39d2e3442d7dd2c54e3b`
+(`register`, 15.358596 CCD) and
+`545c614646c0ef173ddd2fa3230046065769508566588b70014b4aacf2214133`
+(`setAgentURI`, 14.286229 CCD, pointing at the Agent Card gist). They predate
+every documented transaction, they are the subject of `docs/chain-setup.md`
+rather than of a round, and whether a judge-facing count should include them is
+a judgement call rather than a correction — so they are recorded here and
+nowhere changed.
+
+## The ten transactions of 2026-12-08 and 12-09
+
+Three more paid rounds and two more passed age checks, all read back off the
+chain on 2026-12-09 and all finalized. Nothing was signed or spent to document
+them.
+
+| UTC              | type       | transaction                                                        | fee CCD  | what                             |
+| ---------------- | ---------- | ------------------------------------------------------------------ | -------- | -------------------------------- |
+| 2026-12-08 16:17 | payment    | `f3cabd2d58047f354469745da02b3ef14e0f5636ca41879b50a95b2eacbe4c92` | 8.373386 | `ord-20261208-161658-pbwscuuzbc` |
+| 2026-12-08 16:17 | checkpoint | `35762f6a1e2fbba759a0c99bc480470aedc9a097e65a5e4b2e5fc600289ddacd` | 6.647897 | seq 107, the first 165-byte one  |
+| 2026-12-08 20:04 | payment    | `32d4c47b5ad6711e09bb5b68c702a78b696b182664f28942be23bf0add731802` | 8.420451 | `ord-20261208-200451-kdwwkb5ocy` |
+| 2026-12-08 20:05 | checkpoint | `0fdc27e77b86195a720586ec3819d19af6ed5d47e2af3fafa6c7f574aefe2b45` | 6.685263 | seq 115                          |
+| 2026-12-08 20:35 | `CCDVRA`   | `a03912c90528a49b928ae04e921a34891536a9cd26caa5cddbda626320e35a38` | 5.686873 | the pass at trust-log seq 118    |
+| 2026-12-08 20:36 | `CCDVAA`   | `85fdd866eb1264d499d78181a50dea06a89464a8a1e28ca3e80d7f90ac087b89` | 5.686873 | covers seq 118's record hash     |
+| 2026-12-09 06:55 | `CCDVRA`   | `c4e2a4383b9794e2127bbf0e6beaebf43c17d7894474d967fb212597057172bb` | 4.912200 | the pass at trust-log seq 119    |
+| 2026-12-09 06:55 | `CCDVAA`   | `1fddcf0a820d325314b7d58003877952ba9f6501886a79ebb311131faf8c5f35` | 4.912200 | covers seq 119's record hash     |
+| 2026-12-09 09:13 | payment    | `aeb3b9d8469588e527f95b2ca91de9a5026f759ca570a8cf63b9d5b8f44bae9e` | 7.670638 | `ord-20261209-091329-7glmoyk36z` |
+| 2026-12-09 09:13 | checkpoint | `70b2ba3f304b44382b51d6cb06e7b022dd42fd8e82be717387cadd36edcb2257` | 6.089963 | seq 124                          |
+
+**Both age checks passed and both wrote their audit anchor**, and each
+`CCDVAA`'s payload hash is exactly its trust-log entry's `recordHash` —
+`dc24a1cb…32de` for seq 118 and `4764d163…1b39` for seq 119. The gap from
+request to audit was **22 s** and **20 s**, against 14 s on 2026-12-04 and 72 s
+on §4.3: the variance is block inclusion and the shared signing queue, as
+before.
+
+**Every one of the three payments shows the sponsorship arrangement.** Sender
+cost `0`, sponsor the facilitator, one `TokenTransfer` of 250000 atomic `EUDemo`
+from the player to agent 1309's wallet, 791 NRG each.
+
+**Two fee movements worth recording.** The 2026-12-09 `CCDVRA`/`CCDVAA` pair
+cost **4.912200** each — below the 2026-12-07 rate and the cheapest age anchors
+since 12-04 — while the 12-08 pair at **5.686873** is the **dearest age anchor
+measured so far** and took the request-anchor range's top end up from 5.608800.
+A passing check therefore now costs between **9.824400 and 11.373746 CCD**. The
+checkpoint and payment ranges did not move: 6.089963–6.685263 and
+7.670638–8.420451 both sit inside what was already measured.
 
 ## Anchoring the record
 
@@ -118,13 +195,17 @@ back-link. The ordering argument for `b4b590c7…` is circumstantial only.
   `handoff/obligations.md`.
 - The anchored bytes are at most 167 of the 256 a transaction may carry: a
   version, a position and two hashes. **No order reference and no address.**
-  **What was actually written is narrower** (node read, 2026-12-08): twelve of
-  the thirteen record anchors are **exactly 164 bytes at 627 NRG**, and the
-  first, seq 12, is **90 bytes at 553 NRG** carrying **one** hash because it has
-  no `prev` key. **None is 165–167.** `prev` is the previous anchor's
-  **transaction** hash, not the previous head hash.
-- **A record anchor costs 6.330965 CCD on average**, measured over all thirteen
-  (82.302557 CCD in total, node read 2026-12-08). The **~5.8 CCD** this file
+  **What was actually written is narrower** (node read, 2026-12-08, extended
+  2026-12-09): the first, seq 12, is **90 bytes at 553 NRG** carrying **one**
+  hash because it has no `prev` key; the twelve checkpoints from seq 13 to
+  seq 95 are **exactly 164 bytes at 627 NRG**; and the three from seq 107 on are
+  **165 bytes at 628 NRG**. **The one byte is the third digit of `seq`** — the
+  2026-12-08 reading said "none is 165–167" and that was true of a log under 100
+  entries and is not a property of the format. Nothing is 166–167.
+  `prev` is the previous anchor's **transaction** hash, not the previous head
+  hash.
+- **A record anchor costs 6.357855 CCD on average**, measured over all sixteen
+  (101.725680 CCD in total, node reads 2026-12-08 and 12-09). The **~5.8 CCD** this file
   carried came from one by-hand balance reading on 2026-12-03 — the fee account
   went 19966.644427 → 19936.742820 CCD over four anchors and one settlement —
   and it was a fair reading of that day only: those four anchors cost 5.127314,
@@ -160,8 +241,9 @@ here now.
 
 **Nine more record anchors followed on 2026-12-06 and 12-07** and were
 undocumented here until 2026-12-08: seq 41, 57, 60, 64, 70, 75, 83, 90 and 95,
-thirteen in total. The record is 103 entries and anchored up to **seq 95**, so
-entries 96–103 are unanchored, including the 19:32 age pass at seq 103.
+thirteen in total. **Three more followed on 2026-12-08 and 12-09** — seq 107,
+115 and 124, sixteen in total. The record is now **125 entries** and anchored up
+to **seq 124**, so only entry 125 (a delivery served) is unanchored.
 
 The paid round that triggered the third: order
 `ord-20261203-105006-yuzfgjujcz`, payment `f0476a73…20059`, 250000 EUDemo to
@@ -169,15 +251,16 @@ agent 1309's wallet.
 
 ## Payments made for real
 
-**Fifteen EUDemo payments in total**, 3.75 EUDemo, every one of them a
+**Eighteen EUDemo payments in total**, 4.50 EUDemo, every one of them a
 `tokenUpdate` carrying one `TokenTransfer` to agent 1309's own wallet, every one
-confirmed finalized and every fee measured — **116.048987 CCD, all of it the
-facilitator's**, with the **sender's own cost `0` on all fifteen**. The first
+confirmed finalized and every fee measured — **140.513462 CCD, all of it the
+facilitator's**, with the **sender's own cost `0` on all eighteen**. The first
 two were on 2026-11-28, at 13:57:19.830Z and 15:50:21.830Z, dates this file
-previously left unconfirmed. **Twelve of the fifteen reach the trust log** as
-`kind: payment` entries with a transaction, not fourteen: of the fourteen
-`kind: payment` entries in `server/.log.jsonl`, two are `outcome: refused` and
-carry no transaction, and three settled payments are absent as paid events.
+previously left unconfirmed. **Fifteen of the eighteen reach the trust log** as
+`kind: payment` entries with a transaction: of the seventeen `kind: payment`
+entries in `server/.log.jsonl`, two are `outcome: refused` and carry no
+transaction, and three settled payments — `live-100000000`, `order-1` and
+`order-2` — are absent as paid events.
 
 `3fd36b2f…13605` (from the dev page) and `775fcf9f…e946` (a by-hand live
 check): both finalized, each one `TokenTransfer` of 250000 EUDemo from the

@@ -26,7 +26,7 @@ Voxel Guard is a game where players practise the habit that keeps them safe: **v
 - A delivered report whose figures name the blocks they were read at
 - A zero-knowledge 18+ proof that unlocks the age-restricted card
 - A hash-chained trust log, its state written to Concordium after each paid round
-- 45 testnet transactions, 3,188 tests
+- 55 testnet transactions, 3,188 tests
 
 ## Next — after the hackathon
 

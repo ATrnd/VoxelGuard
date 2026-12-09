@@ -50,8 +50,8 @@ The browser holds no key. It asks the server to pay.
 
 `refused` is possible only before the signature exists. After it, the worst case is `pending`.
 
-**Fee sponsorship, read off the chain:** on all 15 payments the facilitator `39N2jBEw…bE3b2thNdL` paid the fee (6.6–8.5 CCD) and the player's own cost was `0`.
+**Fee sponsorship, read off the chain:** on all 18 payments the facilitator `39N2jBEw…bE3b2thNdL` paid the fee (6.6–8.5 CCD) and the player's own cost was `0`.
 
 **Code:** `server/src/payment.ts`, `payer.ts`, `paying.ts`, `facilitator.ts`, `ledger.ts`, `signing-queue.ts` · `agent/src/merchant.ts`, `deliver.ts`, `payment-check.ts`
 **Tests:** `payer.test.ts`, `facilitator.test.ts`, `payment.test.ts`, `paying.test.ts`, `x402-gate.test.ts`, `agent/src/round-trip.test.ts`; live (gated `VG_ALLOW_LIVE_PAYMENT=yes`): `payment.network.test.ts`, `agent-sells.network.test.ts`
-**Proof:** 15 settled payments, 3.75 EUDemo in total. Best example: [`236f50b62e5596c9c83ab490b93460550026bf1e5d17c10db119cafd897a01ce`](https://ccdexplorer.io/testnet/transaction/236f50b62e5596c9c83ab490b93460550026bf1e5d17c10db119cafd897a01ce). Full list: [payments](transactions/payments.md).
+**Proof:** 18 settled payments, 4.50 EUDemo in total. Best example: [`236f50b62e5596c9c83ab490b93460550026bf1e5d17c10db119cafd897a01ce`](https://ccdexplorer.io/testnet/transaction/236f50b62e5596c9c83ab490b93460550026bf1e5d17c10db119cafd897a01ce). Full list: [payments](transactions/payments.md).

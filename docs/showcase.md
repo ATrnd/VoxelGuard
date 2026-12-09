@@ -15,8 +15,6 @@
 - **The interface — part of the same world.** The service window, the agent card that follows its robot, and the delivery panel use the same colours and type as the scene. The delivered report — with its proof of payment and the blocks its figures were read at — opens in the panel, so the end of a round stays inside the game.
 - **Swappable services.** The market data report is the first service. The same gate, agents and checks carry any service: the age-restricted shop is already wired behind its 18+ lock, with more listed as coming soon.
 
-<!-- Loops to capture: portal arrival · verdict looks · pay to report · age unlock -->
-
 ## Elements at a glance
 
 | Element    | Built from                                                                                    |

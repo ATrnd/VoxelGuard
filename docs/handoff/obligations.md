@@ -121,7 +121,7 @@
   so the card links the request anchor and says "Age proven · request recorded
   on chain", with a scenario asserting the words audit anchor appear nowhere on
   it. **The discovery gap below is unchanged**: an operator still reads an audit
-  anchor with `npm run preflight:anchor`, and a back-link in the anchor is still
+  anchor with `npm run preflight:anchor -w @voxel-guard/server`, and a back-link in the anchor is still
   the remedy.
 
 - **Settled by deletion: `main.ts` is gone.** It was half wired — the dev

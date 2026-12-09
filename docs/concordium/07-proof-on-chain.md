@@ -1,16 +1,18 @@
 # 7 · Proof on chain
 
-Every Concordium testnet transaction this project made: **45**, all finalized. Each one was confirmed with a free node read; times are block times (UTC). Links open ccdexplorer.io.
+Every Concordium testnet transaction this project made: **55**, all finalized. Each one was confirmed with a free node read; times are block times (UTC). Links open ccdexplorer.io.
 
-Two further confirmed transactions are deliberately **not** counted here: a 2026-11-04 `register-data` signed by a third account, which is prior art and not this project's, and the EUDemo faucet's funding of the player, which the faucet sent. The 12 request anchors are an established floor rather than a proven ceiling — the SDK in use cannot enumerate an account's transactions, so each one is confirmed individually and the count is bounded above by the explorer's own total for the account.
+Two further confirmed transactions are deliberately **not** counted here: a 2026-11-04 `register-data` signed by a third account, which is prior art and not this project's, and the EUDemo faucet's funding of the accounts, which the faucet sent.
+
+The three `register-data` counts are complete rather than a floor: the testnet wallet proxy lists a whole account's transactions, and the facilitator's list holds exactly these 37 — nothing undocumented. Payments are the one count that cannot be read that way, because a protocol-level-token `tokenUpdate` does not appear in that index; each payment hash is confirmed on chain individually, and the set of them comes from the server's own ledger.
 
 | Type                             | Count  | Full list                                                          |
 | -------------------------------- | ------ | ------------------------------------------------------------------ |
-| EUDemo payment (`TokenTransfer`) | 15     | [payments](transactions/payments.md)                               |
-| Age request anchor `CCDVRA`      | 12     | [age anchors](transactions/age-anchors.md)                         |
-| Age audit anchor `CCDVAA`        | 5      | [age anchors](transactions/age-anchors.md#audit-anchors-ccdvaa--5) |
-| Trust-log checkpoint             | 13     | [checkpoints](transactions/trust-log-checkpoints.md)               |
-| **Total**                        | **45** |                                                                    |
+| EUDemo payment (`TokenTransfer`) | 18     | [payments](transactions/payments.md)                               |
+| Age request anchor `CCDVRA`      | 14     | [age anchors](transactions/age-anchors.md)                         |
+| Age audit anchor `CCDVAA`        | 7      | [age anchors](transactions/age-anchors.md#audit-anchors-ccdvaa--7) |
+| Trust-log checkpoint             | 16     | [checkpoints](transactions/trust-log-checkpoints.md)               |
+| **Total**                        | **55** |                                                                    |
 
 ## Parties
 
@@ -34,10 +36,10 @@ Two further confirmed transactions are deliberately **not** counted here: a 2026
 | Item                 | Cost                                                                                    |
 | -------------------- | --------------------------------------------------------------------------------------- |
 | One paid round       | 0.25 EUDemo; the player pays no CCD. Sponsored fee 6.6–8.5 CCD, paid by the facilitator |
-| Age anchor           | 4.4–5.6 CCD each, so a passed check (request + audit) 8.9–11.2 CCD                      |
-| Trust-log checkpoint | 5.1–6.7 CCD, about 6.3 on average                                                       |
-| All 45               | 3.75 EUDemo; 282.37 CCD of fees (116.05 sponsored payment fees, 166.32 register-data)   |
+| Age anchor           | 4.4–5.7 CCD each, so a passed check (request + audit) 8.9–11.4 CCD                      |
+| Trust-log checkpoint | 5.1–6.7 CCD, about 6.4 on average                                                       |
+| All 55               | 4.50 EUDemo; 347.45 CCD of fees (140.51 sponsored payment fees, 206.94 register-data)   |
 
-Fees rose between 4 and 7 December, which is why the ranges are wide.
+Fees moved with the network between 4 and 9 December — a `CCDVRA` cost 4.421784 CCD at the low end and 5.686873 at the high — which is why the ranges are wide.
 
 Any **age** anchor can be read back for free, and the tool says which of the two kinds it is: `npm run preflight:anchor -w @voxel-guard/server -- <transaction>`. A trust-log checkpoint is registered data too, but it carries no age-anchor tag, so the same command reports it as "registered data, but neither kind of age anchor" — which confirms the chain has it and does not decode it.

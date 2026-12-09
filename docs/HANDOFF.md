@@ -58,6 +58,17 @@ transactions that are this project's, **12** `CCDVRA` rather than eleven, every
 fee measured rather than estimated, the four record anchors written out in full
 with two one-character errors fixed, and the age-lock round's cost measured.
 
+**Recounted on 2026-12-09: the chain holds 55.** Three more paid rounds and two
+more passed age checks were played on 2026-12-08 and 12-09, adding 3 payments, 2
+`CCDVRA`, 2 `CCDVAA` and 3 checkpoints — **18 + 14 + 7 + 16**, 347.454055 CCD of
+fees and 4.50 EUDemo. All ten were verified finalized against the node and are
+listed in `handoff/concordium.md` and `docs/concordium/transactions/`. **The
+"twelve `CCDVRA` is a floor, not a count" caveat is closed**: the testnet wallet
+proxy enumerates an account's whole history, and the facilitator's holds exactly
+the 37 `register-data` the documents list. Payments remain the one count that
+cannot be enumerated on chain, because a PLT `tokenUpdate` is absent from that
+index.
+
 The findings that still bear on the submission: there is **no WebGL fallback**,
 so an unsupported browser gets a blank page with no message — that one **is**
 listed in `docs/known-issues.md`; **no minimum screen size is stated anywhere**,

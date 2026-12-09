@@ -88,6 +88,15 @@ transaction hashes present and full, 70 explorer URLs each a full 64 hex
 characters, 52 relative links and 3 anchors resolving, every setting name in
 `.env.example`, every `npm run` script real, every cited path present.
 
+**Re-swept 2026-12-09, and two of those findings have moved on.** The count is
+**55** rather than 45, and **the floor caveat is closed** — the testnet wallet
+proxy enumerates an account's whole history, so the request-anchor count is a
+count. The sweep itself was re-run over the whole repo: **94 explorer URLs,
+every one of the 55 transactions linked and nothing else**, 84 shortened hashes
+each matching its full form, every relative link and anchor in 278 markdown
+files resolving, every setting name still in `.env.example`, every `npm run`
+script still real. `handoff/concordium.md` has the new transactions.
+
 **One lesson worth carrying.** A verifier given both `B-proof-on-chain.md` and
 `I-transactions.md` reported four mismatches that were not mismatches, because
 it took B as authority where I supersedes it — the measured payment fees, the

@@ -59,7 +59,7 @@ the roadmap bar (04), the caption bar (06).
    the server and reaches only its own log line and `server/.age-anchors.jsonl`; no route serves it, and
    `age-anchor-visibility` rejected adding it to `AgeOutcome` or to a trust-log entry, because the same compile-time
    proofs fix those field lists and keep personal data out. **The audit anchor stays off the browser entirely.** An
-   operator reads it with `npm run preflight:anchor`.
+   operator reads it with `npm run preflight:anchor -w @voxel-guard/server`.
 
 7. **The server stays the authority.** The page shows unlocked only when the server's check says so. Report what the
    server keeps after a passed check and whether anything there should gate the shop later.

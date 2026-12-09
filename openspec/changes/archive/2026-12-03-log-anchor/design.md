@@ -25,8 +25,8 @@ What already exists and shapes the approach:
   `packages/concordium-registry/src/registry.ts`, deliberately, with reasons
   written locally rather than taken from a library.
 
-What the research proved, in `/Users/eth3l/Desktop/CONCORDIUM/research/tier1/lib/anchor.ts`
-— a sibling folder, not part of this repo:
+What the research proved, in the author's own `research/tier1/lib/anchor.ts`
+— a sibling folder on the build machine, not part of this repo:
 
 - `sendRegisterData` builds `Transaction.registerData({ data: new DataBlob(…) })`,
   adds `{sender, nonce, expiry: now + 300 s}`, signs with

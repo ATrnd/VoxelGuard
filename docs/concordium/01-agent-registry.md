@@ -43,6 +43,17 @@ The impostor also offers a lower price (0.10 EUDemo vs 0.25) as bait. Prices are
 
 Verification signs and submits nothing. It spends nothing.
 
+## Registration
+
+Agent 1309 was put in the registry by two CIS-8004 calls on contract `12802.0`, both signed by its own wallet on 2026-11-19, before any round was played. Times are UTC (block time).
+
+| UTC              | Call          | Transaction                                                                                                                    | Fee (CCD) |
+| ---------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------ | --------- |
+| 2026-11-19 20:55 | `register`    | [`66a8fbd6…4e3b`](https://ccdexplorer.io/testnet/transaction/66a8fbd6ce9f8367a8ab212b63a49ff6549be24ba50a39d2e3442d7dd2c54e3b) | 15.358596 |
+| 2026-11-19 21:03 | `setAgentURI` | [`545c6146…4133`](https://ccdexplorer.io/testnet/transaction/545c614646c0ef173ddd2fa3230046065769508566588b70014b4aacf2214133) | 14.286229 |
+
+`setAgentURI` points the registry at the Agent Card gist, and its bytes carry the `metadata_hash` every later check compares against. **These are setup calls, not part of the 55 in-game transactions** in [proof on chain](07-proof-on-chain.md): they built the identity the game then verifies. How both agents were set up by hand: [on-chain setup](../chain-setup.md).
+
 **Code:** `packages/concordium-registry/src/registry.ts` · `server/src/badge-check.ts` · `server/src/payee.ts` · `agent/src/own-wallet.ts` · `web/src/game/cast-identities.ts`
 **Tests:** `registry.test.ts`, `badge-check.test.ts`, `payee.test.ts`, `own-wallet.test.ts`, `verification.test.ts`; live: `badge-check.network.test.ts` (asserts the three answers above against the real registry)
 **Proof:** no transaction by design. See the live test above.

@@ -13,7 +13,7 @@ Voxel Guard runs on Concordium **testnet**. Every Concordium feature listed here
 | 5   | [Trust log checkpoints (register-data)](05-trust-log.md)             | Write the state of the server's hash-chained log to the chain | [all checkpoints](transactions/trust-log-checkpoints.md)     |
 | 6   | [Concordium Wallet for Web](06-wallet-and-keys.md)                   | Connect, then produce the age proof                           | Confirmed by manual testing                                  |
 
-Supporting pages: [proof on chain](07-proof-on-chain.md) (45 testnet transactions) · [security and failure handling](08-security.md) · [how it was built](09-how-it-was-built.md) · [known issues](../known-issues.md).
+Supporting pages: [proof on chain](07-proof-on-chain.md) (55 testnet transactions) · [security and failure handling](08-security.md) · [how it was built](09-how-it-was-built.md) · [known issues](../known-issues.md).
 
 ## Architecture
 

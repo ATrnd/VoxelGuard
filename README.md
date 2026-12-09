@@ -2,7 +2,7 @@
 
 A game that makes trusting AI agents simple for everyday users, built on Concordium testnet.
 
-<!-- hero screenshot + demo video link -->
+![Voxel Guard: verify before you pay](docs/img/voxel-guard-banner.png)
 
 ## The round in 60 seconds
 
@@ -39,7 +39,7 @@ Separately, the **Age-restricted shop** unlocks only with a zero-knowledge proof
 - [Zero-knowledge 18+ proof](docs/concordium/04-age-proof.md)
 - [Trust log and on-chain checkpoints](docs/concordium/05-trust-log.md)
 - [Wallet and keys](docs/concordium/06-wallet-and-keys.md)
-- [Proof on chain](docs/concordium/07-proof-on-chain.md) — 45 testnet transactions
+- [Proof on chain](docs/concordium/07-proof-on-chain.md) — 55 testnet transactions
 - [Security and failure handling](docs/concordium/08-security.md)
 - [How it was built](docs/concordium/09-how-it-was-built.md)
 - [Setup](docs/setup.md)
